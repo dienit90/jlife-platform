@@ -646,7 +646,11 @@ function jlife_auth_consent_body( $error = '' ) {
 		__( 'If you choose daily reminders, we email you each morning\'s reading. You can turn them off at any time from My Marathon or the link in any reminder.', 'jlife-auth' ),
 		__( 'You can delete your account and everything you have written at any time.', 'jlife-auth' ),
 	);
-	$list   = '';
+	if ( jlife_auth_consent_is_for_pilot( get_current_user_id() ) ) {
+		// Pilot retention (#186, owner decision D4-A on #174).
+		$points[] = __( 'Reflections you write in the Nov 29–Dec 13 practice period are kept privately for 60 days after it closes on Dec 14, then deleted; your account is kept.', 'jlife-auth' );
+	}
+	$list = '';
 	foreach ( $points as $p ) {
 		$list .= '<li>' . esc_html( $p ) . '</li>';
 	}

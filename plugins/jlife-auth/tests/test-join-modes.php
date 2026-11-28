@@ -299,6 +299,45 @@ class Test_Join_Modes extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Consent for the pilot says how long its reflections are kept (#186), in English
+	 * and Vietnamese; consent for any other campaign does not.
+	 */
+	public function test_consent_text_says_pilot_retention_only_for_the_pilot() {
+		$now = static fn() => new DateTimeImmutable( '2026-11-29 18:00:00', new DateTimeZone( 'UTC' ) );
+		$en  = 'kept privately for 60 days after it closes on Dec 14, then deleted; your account is kept.';
+		add_filter( 'jlife_challenges_now', $now );
+		$this->assertStringNotContainsString( $en, jlife_auth_consent_body(), 'no pilot' );
+
+		$pilot = jlife_challenges_create_campaign(
+			$this->organizer,
+			array(
+				'campaign_key' => 'pilot-' . wp_generate_password( 6, false ),
+				'plan_id'      => 'rpl-test',
+				'title'        => 'Pilot',
+				'start_date'   => '2026-11-29',
+				'end_date'     => '2026-12-13',
+				'status'       => 'active',
+			)
+		);
+		$this->assertIsInt( $pilot );
+		$this->assertStringContainsString( $en, jlife_auth_consent_body(), 'new people join the pilot' );
+
+		$force = static fn() => 'vi';
+		add_filter( 'determine_locale', $force, 99 );
+		jlife_auth_refresh_translations();
+		$this->assertStringContainsString( 'trong 60 ngày sau khi giai đoạn này kết thúc vào ngày 14 tháng 12', jlife_auth_consent_body() );
+		remove_filter( 'determine_locale', $force, 99 );
+		jlife_auth_refresh_translations();
+
+		// Someone enrolled only in the Marathon is not consenting to the pilot.
+		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['One']['invite_code'] ) ) );
+		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		wp_set_current_user( $r['user_id'] );
+		$this->assertStringNotContainsString( $en, jlife_auth_consent_body(), 'enrolled in the Marathon only' );
+		remove_filter( 'jlife_challenges_now', $now );
+	}
+
+	/**
 	 * The reminder box is on the join form for every way in, and it is unticked.
 	 */
 	public function test_join_form_has_an_unticked_reminder_box() {

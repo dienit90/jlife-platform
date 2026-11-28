@@ -164,7 +164,7 @@ class Test_Help_Links extends WP_UnitTestCase {
 		$text = html_entity_decode( implode( "\n", array_merge( $items[1], array( $label[1] ) ) ), ENT_QUOTES );
 
 		$this->assertCount( 7, $items[1], 'seven consent bullets' );
-		$this->assertSame( 'draft-2026-11-24', JLIFE_AUTH_CONSENT_VERSION, 'the version the wording below belongs to' );
+		$this->assertSame( 'draft-2026-11-28', JLIFE_AUTH_CONSENT_VERSION, 'the version the wording below belongs to' );
 		$this->assertSame( '9adb651b35797d4b23dede9f93a39825', md5( $text ), 'the consent wording changed: bump JLIFE_AUTH_CONSENT_VERSION' );
 
 		// The privacy link is a link, not wording: it is outside the bullets and the label.

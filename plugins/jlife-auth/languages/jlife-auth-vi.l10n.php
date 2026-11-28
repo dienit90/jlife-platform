@@ -91,5 +91,7 @@ return array(
 		'You are on the list' => 'Bạn đã có tên trong danh sách',
 		'Your account is ready. The Marathon starts Dec 20. We will sign you up for it, so there is nothing else to do. Sign in then with an emailed code.' => 'Tài khoản của bạn đã sẵn sàng. Marathon bắt đầu ngày 20 tháng 12. Chúng tôi sẽ ghi danh bạn, nên bạn không cần làm gì thêm. Đến lúc đó hãy đăng nhập bằng mã gửi qua email.',
 		'That choice is no longer offered. You can join the Marathon now instead.' => 'Lựa chọn này không còn nữa. Bạn có thể tham gia Marathon ngay bây giờ.',
+		// Consent: pilot retention (#186). DRAFT: for the Vietnamese reviewers.
+		'Reflections you write in the Nov 29–Dec 13 practice period are kept privately for 60 days after it closes on Dec 14, then deleted; your account is kept.' => 'Các bài suy ngẫm bạn viết trong giai đoạn thực hành (29 tháng 11–13 tháng 12) được giữ riêng tư trong 60 ngày sau khi giai đoạn này kết thúc vào ngày 14 tháng 12, rồi sẽ bị xóa; tài khoản của bạn vẫn được giữ lại.',
 	),
 );
