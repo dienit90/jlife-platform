@@ -61,3 +61,20 @@ This repository is starting as a planning and prototype space. The first source 
 ## Repository Safety
 
 This repository may eventually become public. Do not commit private partner names, contact details, private relationship maps, donor/support information, travel details, sensitive ministry context, credentials, deployment secrets, tenant exports, or exports from private systems.
+
+## License
+
+The J-Life Platform **software** (the plugins under `plugins/`, the tooling under `bin/` and the tests) is licensed under the **GNU General Public License, version 2 or (at your option) any later version** (SPDX: `GPL-2.0-or-later`). The full GPLv2 text is in [LICENSE](LICENSE). This is the license already declared in each plugin header and in the Composer metadata. Copyright in each contribution stays with its author; there is no copyright assignment ([CONTRIBUTING.md](CONTRIBUTING.md)).
+
+What the software license covers, and what it does not:
+
+| Part | Terms |
+|---|---|
+| **Source code** of the first-party plugins, tooling, tests, technical documentation and software UI translations | GPL-2.0-or-later |
+| **Independently licensed components**: vendored or dependent third-party code | Their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). MIT is used for a first-party component only when that component says so explicitly; no component is currently designated that way. |
+| **Ministry content**: devotionals, curriculum, lessons, reading-plan editorial content, translations of ministry content | **Not licensed by this repository.** Authors and rights holders keep their rights. No Creative Commons or GPL grant is made. Author and source credit (including for the 2026-2027 LATOC devotionals) is attribution, not a grant. See [content/README.md](content/README.md) and the [Content Rights Register](docs/content-rights.md). |
+| **Scripture text** | Public-domain text, or text used under each publisher's terms ([Bible quotation permissions](docs/bible-quotation-permissions.md)). Not relicensed by this repository. |
+| **Brand assets and images**: logos, illustrations, photography | Not licensed by this repository. Rights stay with their owners. |
+| **User data**: participant reflections, private notes, photographs, accounts | Never licensed by the software license. Governed by the consent, the privacy policy and applicable law. |
+
+Publishing a file here, or deploying it with the platform, does not transfer copyright or grant reuse rights over anything that is not software. Contributing? Read [CONTRIBUTING.md](CONTRIBUTING.md) (DCO sign-off, `git commit -s`).

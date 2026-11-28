@@ -63,6 +63,30 @@ The corpus has three tiers; don't mix them when ingesting:
    provenance. **Not authoritative; do not load by default.** Read a file
    there only when re-examining the decision it fed; rules in its README.
 
+## Licensing boundaries (#278)
+
+First-party **software** is GPL-2.0-or-later ([LICENSE](LICENSE); MIT only for a
+component that is explicitly designated and owner-approved). Contributions come
+in under the Developer Certificate of Origin ([CONTRIBUTING.md](CONTRIBUTING.md)),
+with no copyright assignment.
+
+- **Software license ≠ content license.** It does not cover devotionals,
+  curriculum, Scripture, translations of ministry content, reading-plan editorial
+  content, illustrations, logos, photography, or participant data. Never add a
+  CC/GPL grant for content, and never state or imply a copyright holder or joint
+  ownership. Unknown holders stay "unknown" or **[OWNER TO CONFIRM]**.
+- **No unapproved relicensing.** Don't change a license header, SPDX tag,
+  `composer.json`/`package.json` license field or `LICENSE` without the owner's
+  say-so. Never relicense third-party code (including GPL code) as MIT.
+- **Dependencies and assets.** Before adding a package, vendored file, font, image
+  or data file, check its actual license file, confirm it is compatible with
+  GPL-2.0-or-later, and record it in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+  or the content-rights register in the same PR.
+- **Provenance.** Disclose copied code, third-party assets and AI-assisted
+  material in the PR. Never introduce unlicensed content or private user data.
+  Content inside plugin `data/` and `assets/` follows the same rules as `content/`.
+- Commit with sign-off (`git commit -s`) when contributing under this policy.
+
 ## Repository safety (PRD §21)
 
 This repo may become public. Never commit partner-identifying information, real

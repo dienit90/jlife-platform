@@ -2,6 +2,7 @@
   "name": "jlife-platform",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-2.0-or-later",
   "description": "J-Life Platform — dev environment and tooling (WordPress multisite + Disciple.Tools)",
   "engines": {
     "node": ">=22.13.0"
