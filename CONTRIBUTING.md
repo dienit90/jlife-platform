@@ -82,15 +82,15 @@ Use the pull request template and fill in its checklists, including the sign-off
 
 ## Existing submissions (for example #271)
 
-Work offered before this policy existed cannot be merged until its author confirms the terms. The simplest path:
+Work offered before this policy existed (a pull request, or material attached to or linked from an issue such as the demo HTML in #271) cannot be incorporated until its author confirms the terms. The path works the same for either:
 
-1. The owner asks the contributor to reply on the pull request with the confirmation text below. Replying from the account that opened the pull request is enough.
-2. The contributor re-signs the commits (`git rebase --signoff`, then force-push their branch), or the owner records the written confirmation against the pull request.
-3. Any non-software asset in the submission (illustrations, text, images) is listed with its source, author and license. Illustration provenance is tracked in [#276](https://github.com/i12know/jlife-platform/issues/276).
+1. The owner asks the contributor to reply on the pull request or issue with the confirmation text below. Replying from the account that made the submission is enough.
+2. For a pull request, the contributor also re-signs the commits (`git rebase --signoff`, then force-push), or the owner records the written confirmation against the pull request. For an issue attachment there are no commits to re-sign: any code we adapt from it lands in our own signed-off commits, with credit to the contributor.
+3. Any non-software asset (illustrations, text, images) is listed with its source, author and license. Illustration provenance is tracked in [#276](https://github.com/i12know/jlife-platform/issues/276).
 
-Confirmation text:
+Confirmation text (adjust "my contribution" to name the pull request, or "the material I attached to or linked from #NNN"):
 
-> I have read CONTRIBUTING.md. I confirm that my contribution in this pull request is my own work or is clearly identified below with its source and license, that I have the right to submit it under GPL-2.0-or-later (software) under the Developer Certificate of Origin 1.1, and that I understand I keep my copyright and am not assigning it. Third-party material, AI-assisted material and non-software assets are listed below: [list, or "none"].
+> I have read CONTRIBUTING.md. I confirm that my contribution (the pull request, or the material I attached to or linked from the issue) is my own work or is clearly identified below with its source and license, that I have the right to submit it under GPL-2.0-or-later (software) under the Developer Certificate of Origin 1.1, and that I understand I keep my copyright and am not assigning it. Third-party material, AI-assisted material and non-software assets are listed below: [list, or "none"].
 
 ## Reporting security issues
 
