@@ -23,6 +23,8 @@ Rule of the repo: **do not publish or commit third-party copyrighted expression 
 | Original J-Life_VN Vietnamese lessons | Project team / sponsoring organization | Full rights; choose our own license | Internal decision (recommend: keep content © while code is GPL-compatible) | **Decision open** |
 | UI translations we contribute to D.T Weblate | Community (D.T license terms) | Contribute upstream freely | translate.disciple.tools | Allowed, no blocker |
 | Maps/imagery for lessons | Varies | Only openly licensed or licensed assets (e.g., Mapbox under our key, CC-licensed imagery) | Per-asset log below | Standing rule |
+| LATOC 2026-2027 daily devotionals | **[OWNER TO CONFIRM]** (author: Pastor Bumble; source/ministry credit: SonLife) | Explicit author credit and SonLife source credit on the content | Owner confirms the copyright holder(s), any SonLife permission and the credit wording. No joint-ownership claim and no CC/GPL grant until then | **Open: wording and holder to be confirmed by the owner** |
+| Content embedded in plugin data (`plugins/*/data/`, `plugins/*/assets/`, `bin/deploy/`) | Per item, see §1b | Keep each item's rights separate from the plugin's software license | Per-item rows in this register | Standing rule |
 
 **Harmony Bible links in Vietnamese through Google Translate ([#235](https://github.com/i12know/jlife-platform/issues/235), owner decision 2026-11-23).** Vietnamese readers may open a Harmony section through Google Translate (English to Vietnamese) from the optional readings on Today, the day pages and the public `/reading/` pages. The owner accepts that this effectively presents a machine-translated version of Harmony Bible's site (its section headings, essays and the Scripture shown there) under J-Life's recommendation. The purpose is also to show Founders Passion that there is demand for a Vietnamese Harmony Bible, the preferred outcome in the row above. Conditions:
 - It is **only a link**. J-Life does not copy, store, frame or host Harmony Bible content or Google's translation, and passes Google only the public Harmony page address: never account details, tokens, invite codes or participant writing.
@@ -36,6 +38,28 @@ Rule of the repo: **do not publish or commit third-party copyrighted expression 
 - **Narrow review if added later:** substantial quotations or translations of third-party study commentary, distinctive narrative explanations, illustrations/maps, or other protected expressive content; and any unusually creative third-party compilation that is substantially reproduced. The protection, if any, is limited to original expression, not the underlying facts or Scripture locations.
 - **Bible text remains a separate question:** link to licensed online Bible pages, or secure permission/a suitable license before rendering copyrighted Bible translation verses inside J-Life. Do not infer a Bible-text license from use of reading references.
 - **Status:** this is a documented, scope-limited project decision for the data in PR #50. It is **not** a declaration that all possible arrangements are unprotected or that all future content is licensed. No content-rights hold on the Nov 20 proof-of-concept or the existing reference-only schedule. Data/parser testing, hosting and security approvals remain their own milestones.
+
+## 1b. Software license boundary and embedded content (#278, 2026-11-28)
+
+The first-party **software** is GPL-2.0-or-later ([LICENSE](../LICENSE)). That license **does not** grant rights over devotionals, curriculum, Scripture text, translations of ministry content, reading-plan editorial content, illustrations, logos, photography or participant submissions. Public-domain material stays public domain, and third-party material keeps its own terms. Attribution is distinct from ownership and permission, and publishing or deploying a work here does not transfer copyright.
+
+Software/UI localization (for example `plugins/*/languages/`) and technical documentation may be covered by the software license. Theological and editorial content is separate.
+
+**Content that lives in plugin data, not only in `content/`.** Look here too, and give each item a row above before it ships:
+
+| Location | What it is | Rights position |
+|---|---|---|
+| `plugins/jlife-scripture/data/vie1934/` | Kinh Thánh 1925 verse text (eBible.org) | Public domain per eBible.org; source and checksums recorded in `bible-versions.json` |
+| `plugins/jlife-scripture/data/bible-versions.json` | Version registry, copyright notices and license evidence | Registry is software data; the notices it carries belong to each publisher |
+| `plugins/jlife-challenges/data/help-pages.json` | Starting copy for participant pages | Owner-lane wording; not granted for reuse |
+| `plugins/jlife-challenges/assets/launcher/` | Home-screen icons from the owner's LATOC logo emblem | Brand asset; not licensed by the software license. Holder wording **[OWNER TO CONFIRM]** |
+| `bin/deploy/` landing copy | LATOC public-page text | Ministry content; same rule as `content/latoc/` |
+
+**Asset-level metadata.** Where practical, record per asset: source, author, copyright holder, license or permission (and date confirmed), and attribution wording. Write "unknown" or "pending" rather than guessing. Never invent a copyright holder.
+
+**LATOC 2026-2027 devotionals.** Support an explicit author credit for Pastor Bumble and an appropriate source/ministry credit for SonLife. The exact copyright holder(s), any SonLife permissions and the agreed wording are **[OWNER TO CONFIRM]**. No joint copyright claim is made, and no Creative Commons or GPL license is granted. The devotional master copy stays outside the repo ([content/README.md](../content/README.md)).
+
+**Participant data.** Reflections, private notes, photographs and other user data are never licensed by the software license. Their use follows the consent text, the privacy policy and applicable rights.
 
 ## 2. Vietnamese Bible Text Options
 

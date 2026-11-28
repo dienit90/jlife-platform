@@ -9,6 +9,7 @@ In particular:
 - **Architecture decisions (gate)**: the decision register in
   [docs/framework-direction.md](docs/framework-direction.md), the authority
   order, flagging conflicts, and stating each architecture PR's basis.
+- **Licensing boundaries** (software is GPL-2.0-or-later; content, Scripture, brand assets and user data are not covered; no unapproved relicensing; dependency and provenance checks).
 - **Docs tiers**, **Repository safety** (public repo: no real contacts,
   credentials or hosting details) and **Engineering discipline**.
 
