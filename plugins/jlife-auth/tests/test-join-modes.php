@@ -304,7 +304,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 	 */
 	public function test_consent_text_says_pilot_retention_only_for_the_pilot() {
 		$now = static fn() => new DateTimeImmutable( '2026-11-29 18:00:00', new DateTimeZone( 'UTC' ) );
-		$en  = 'kept privately for 60 days after it closes on Dec 14, then deleted; your account is kept.';
+		$en  = 'is kept for 60 days after it closes on Dec 14, then deleted; your account is kept.';
 		add_filter( 'jlife_challenges_now', $now );
 		$this->assertStringNotContainsString( $en, jlife_auth_consent_body(), 'no pilot' );
 
@@ -325,7 +325,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 		$force = static fn() => 'vi';
 		add_filter( 'determine_locale', $force, 99 );
 		jlife_auth_refresh_translations();
-		$this->assertStringContainsString( 'trong 60 ngày sau khi giai đoạn này kết thúc vào ngày 14 tháng 12', jlife_auth_consent_body() );
+		$this->assertStringContainsString( 'được giữ trong 60 ngày sau khi giai đoạn này kết thúc vào ngày 14 tháng 12', jlife_auth_consent_body() );
 		remove_filter( 'determine_locale', $force, 99 );
 		jlife_auth_refresh_translations();
 

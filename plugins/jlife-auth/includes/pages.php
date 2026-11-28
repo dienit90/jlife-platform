@@ -648,7 +648,7 @@ function jlife_auth_consent_body( $error = '' ) {
 	);
 	if ( jlife_auth_consent_is_for_pilot( get_current_user_id() ) ) {
 		// Pilot retention (#186, owner decision D4-A on #174).
-		$points[] = __( 'Reflections you write in the Nov 29–Dec 13 practice period are kept privately for 60 days after it closes on Dec 14, then deleted; your account is kept.', 'jlife-auth' );
+		$points[] = __( 'What you create in the practice period (reflections, points and groups) is kept for 60 days after it closes on Dec 14, then deleted; your account is kept.', 'jlife-auth' );
 	}
 	$list = '';
 	foreach ( $points as $p ) {
