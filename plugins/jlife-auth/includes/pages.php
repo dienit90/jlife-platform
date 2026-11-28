@@ -646,7 +646,11 @@ function jlife_auth_consent_body( $error = '' ) {
 		__( 'If you choose daily reminders, we email you each morning\'s reading. You can turn them off at any time from My Marathon or the link in any reminder.', 'jlife-auth' ),
 		__( 'You can delete your account and everything you have written at any time.', 'jlife-auth' ),
 	);
-	$list   = '';
+	if ( jlife_auth_consent_is_for_pilot( get_current_user_id() ) ) {
+		// What carries over from the pilot (#186; owner decision of 2026-11-28 on #174).
+		$points[] = __( "Your account and group carry into the 104-day journey on Dec 20, where everyone starts again at Day 1 with zero points. Practice-period reflections are kept privately but might not be shown in the journey; we don't promise to keep them more than 60 days after LATOC ends on April 2, 2027.", 'jlife-auth' );
+	}
+	$list = '';
 	foreach ( $points as $p ) {
 		$list .= '<li>' . esc_html( $p ) . '</li>';
 	}

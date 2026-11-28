@@ -121,7 +121,7 @@ Two real campaigns running on the same dates should not happen; if they do, the 
 
 ## 3c. Closing a campaign (#179)
 
-The Nov 29–Dec 13 pilot is frozen on Dec 14 (owner decision D4-A on #174): its private data is kept for 60 days, then purged without deleting accounts (#186). Closing is the freeze.
+The Nov 29–Dec 13 pilot is frozen on Dec 14 (owner decision D4-A on #174). The Feb 12, 2027 purge of practice reflections was dropped by owner decision on 2026-11-28 ([#174](https://github.com/i12know/jlife-platform/issues/174#issuecomment-7244791439), [#186](https://github.com/i12know/jlife-platform/issues/186#issuecomment-7244791210)): they are kept privately, with no promise to keep them more than 60 days after LATOC ends on April 2, 2027, and the purge (#186) is no earlier than June 1, 2027, without deleting accounts. Closing is the freeze.
 
 - **How:** `wp jlife campaign close <id> [--dry-run]`, on the site that holds the campaign, run by the owner. The dry run prints counts only (active enrollments, active groups, entries, ledger rows, live shares, queued reminders) and changes nothing. A real run sets `campaigns.status = 'closed'` and cancels the campaign's queued `reminder_sends` rows (`cancelled`, class `campaign_closed`). It writes one `campaign_closed` audit row with the same counts. Only an `active` campaign can be closed. Running it again changes nothing and writes no second audit row.
 - **Writes refused** (`jlife_campaign_closed`, "This reading period has closed. You can still read what you wrote, but it can no longer be changed or shared."), each checked by `jlife_challenges_campaign_accepts_writes()` in `gate.php` **after** the caller's own gate, so an outsider still gets the plain denial:

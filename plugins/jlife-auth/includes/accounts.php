@@ -29,7 +29,7 @@ const JLIFE_AUTH_LOCALES = array(
  * Current consent wording version. Bump it when the owner changes the
  * wording (#65) so everyone is asked again.
  */
-const JLIFE_AUTH_CONSENT_VERSION = 'draft-2026-11-24';
+const JLIFE_AUTH_CONSENT_VERSION = 'draft-2026-11-28';
 
 /**
  * Which way in the join page is on: 'solo' ("Read on my own", no code),
@@ -56,6 +56,22 @@ function jlife_auth_wait_offered() {
 		return false;
 	}
 	$campaign = jlife_challenges_open_campaign();
+	return $campaign && jlife_challenges_is_pilot_campaign( $campaign );
+}
+
+/**
+ * Is this consent for the pilot (#186)? The campaign is the person's current one;
+ * for someone not enrolled anywhere, the one new people join.
+ *
+ * @param int $user_id Participant (0 = nobody).
+ * @return bool
+ */
+function jlife_auth_consent_is_for_pilot( $user_id ) {
+	if ( ! function_exists( 'jlife_challenges_participant_campaign' ) || ! function_exists( 'jlife_challenges_is_pilot_campaign' ) ) {
+		return false;
+	}
+	$current  = jlife_challenges_participant_campaign( $user_id );
+	$campaign = $current ? $current['campaign'] : jlife_challenges_open_campaign();
 	return $campaign && jlife_challenges_is_pilot_campaign( $campaign );
 }
 

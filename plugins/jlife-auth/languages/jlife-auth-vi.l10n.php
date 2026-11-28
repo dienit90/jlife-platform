@@ -91,5 +91,7 @@ return array(
 		'You are on the list' => 'Bạn đã có tên trong danh sách',
 		'Your account is ready. The Marathon starts Dec 20. We will sign you up for it, so there is nothing else to do. Sign in then with an emailed code.' => 'Tài khoản của bạn đã sẵn sàng. Marathon bắt đầu ngày 20 tháng 12. Chúng tôi sẽ ghi danh bạn, nên bạn không cần làm gì thêm. Đến lúc đó hãy đăng nhập bằng mã gửi qua email.',
 		'That choice is no longer offered. You can join the Marathon now instead.' => 'Lựa chọn này không còn nữa. Bạn có thể tham gia Marathon ngay bây giờ.',
+		// Consent: what carries over from the pilot (#186). DRAFT: for the Vietnamese reviewers.
+		"Your account and group carry into the 104-day journey on Dec 20, where everyone starts again at Day 1 with zero points. Practice-period reflections are kept privately but might not be shown in the journey; we don't promise to keep them more than 60 days after LATOC ends on April 2, 2027." => 'Tài khoản và nhóm của bạn được chuyển sang hành trình 104 ngày vào ngày 20 tháng 12, khi mọi người bắt đầu lại từ Ngày 1 với không điểm. Các bài suy ngẫm trong giai đoạn thực hành được giữ riêng tư nhưng có thể không hiển thị trong hành trình; chúng tôi không cam kết giữ chúng quá 60 ngày sau khi LATOC kết thúc vào ngày 2 tháng 4 năm 2027.',
 	),
 );

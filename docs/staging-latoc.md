@@ -806,7 +806,7 @@ Find the user ID with `wp user list --field=ID --search=<part of the email>` on 
 - An account's deletion deletes its photos and the copies shared to groups, files included.
 - `wp jlife test-campaign remove` deletes the test campaign's photos (its preview counts them).
 - Removing a share ("Yours — change or remove") deletes the group's copy.
-- The 60-day pilot purge (#186) is not written yet: it must call `jlife_challenges_delete_campaign_photos( $campaign_id )`. The pilot is text-only, so it has none.
+- The campaign purge (#186, no earlier than June 1, 2027) is not written yet: it must call `jlife_challenges_delete_campaign_photos( $campaign_id )`. The pilot is text-only, so it has none.
 
 ### Owner paste-list (the live pages are yours; nothing here is applied for you)
 
@@ -814,7 +814,7 @@ Find the user ID with `wp user list --field=ID --search=<part of the email>` on 
 
 1. **Rules**, after the scoring rule: the "A photo of a handwritten reflection" section (three paragraphs). Check the honor-system sentence and who may look at the photos.
 2. **Privacy**: the "Photos of handwritten reflections" section, and add **photos** to the list in "Keeping and deleting information" ("Deleting the account removes its SOAP entries, revisions, shares, **photos**, points, …").
-3. **Consent page** (`/consent`, wording in code): version `draft-2026-11-24` is deployed. It has the photo bullet (a photo is private to you, stored apart from public files, shown to a group only if you tick its box; the owner may look at prize finalists' photos) and a campaign-neutral points bullet ("a reflection that meets your campaign's rule"). Participants re-accept it once; earlier acceptances are kept in the audit log. A wording change must bump `JLIFE_AUTH_CONSENT_VERSION`, which asks everyone again (a test guards this). The Vietnamese wording is a draft for the translator's review.
+3. **Consent page** (`/consent`, wording in code): version `draft-2026-11-28` is in the code (check the last deploy to see which version is live; the previous one is `draft-2026-11-24`). For the pilot only it also says that the account and group carry into the Dec 20 journey with points restarting at zero, and that practice reflections are kept privately, might not be shown in the journey, and are not promised to be kept more than 60 days after LATOC ends on April 2, 2027. The Feb 12, 2027 purge of practice reflections was dropped by owner decision on 2026-11-28 ([#174](https://github.com/i12know/jlife-platform/issues/174#issuecomment-7244791439), [#186](https://github.com/i12know/jlife-platform/issues/186#issuecomment-7244791210)). It has the photo bullet (a photo is private to you, stored apart from public files, shown to a group only if you tick its box; the owner may look at prize finalists' photos) and a campaign-neutral points bullet ("a reflection that meets your campaign's rule"). Participants re-accept it once; earlier acceptances are kept in the audit log. A wording change must bump `JLIFE_AUTH_CONSENT_VERSION`, which asks everyone again (a test guards this). The Vietnamese wording is a draft for the translator's review.
 
 ### QA checklist on latoc
 

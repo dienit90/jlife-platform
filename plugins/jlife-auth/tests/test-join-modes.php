@@ -299,6 +299,48 @@ class Test_Join_Modes extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Consent for the pilot says what carries over to Dec 20 and how long its reflections are kept (#186), in English
+	 * and Vietnamese; consent for any other campaign does not.
+	 */
+	public function test_consent_text_says_what_carries_over_only_for_the_pilot() {
+		$now  = static fn() => new DateTimeImmutable( '2026-11-29 18:00:00', new DateTimeZone( 'UTC' ) );
+		$text = static fn() => html_entity_decode( jlife_auth_consent_body(), ENT_QUOTES );
+		$en   = "we don't promise to keep them more than 60 days after LATOC ends on April 2, 2027.";
+		add_filter( 'jlife_challenges_now', $now );
+		$this->assertStringNotContainsString( $en, $text(), 'no pilot' );
+
+		$pilot = jlife_challenges_create_campaign(
+			$this->organizer,
+			array(
+				'campaign_key' => 'pilot-' . wp_generate_password( 6, false ),
+				'plan_id'      => 'rpl-test',
+				'title'        => 'Pilot',
+				'start_date'   => '2026-11-29',
+				'end_date'     => '2026-12-13',
+				'status'       => 'active',
+			)
+		);
+		$this->assertIsInt( $pilot );
+		$this->assertStringContainsString( $en, $text(), 'new people join the pilot' );
+		$this->assertStringContainsString( 'Your account and group carry into the 104-day journey on Dec 20', $text() );
+
+		$force = static fn() => 'vi';
+		add_filter( 'determine_locale', $force, 99 );
+		jlife_auth_refresh_translations();
+		$this->assertStringContainsString( 'Tài khoản và nhóm của bạn được chuyển sang hành trình 104 ngày', $text() );
+		$this->assertStringContainsString( 'chúng tôi không cam kết giữ chúng quá 60 ngày sau khi LATOC kết thúc vào ngày 2 tháng 4 năm 2027.', $text() );
+		remove_filter( 'determine_locale', $force, 99 );
+		jlife_auth_refresh_translations();
+
+		// Someone enrolled only in the Marathon is not consenting to the pilot.
+		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['One']['invite_code'] ) ) );
+		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		wp_set_current_user( $r['user_id'] );
+		$this->assertStringNotContainsString( $en, $text(), 'enrolled in the Marathon only' );
+		remove_filter( 'jlife_challenges_now', $now );
+	}
+
+	/**
 	 * The reminder box is on the join form for every way in, and it is unticked.
 	 */
 	public function test_join_form_has_an_unticked_reminder_box() {
