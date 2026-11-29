@@ -4,7 +4,7 @@
  *
  * A participant has ONE enrollment per campaign (consent, progress, entries and
  * points are personal) and is solo (no group) or in up to
- * JLIFE_CHALLENGES_MAX_GROUPS groups through `group_members` rows (D14 as
+ * jlife_challenges_max_groups() groups through `group_members` rows (D14 as
  * changed in #112). Scoring never depends on groups. Invite codes are stored
  * hashed and shown once. Joins, leaves, moves and removals are audited (D18).
  *
@@ -18,10 +18,20 @@ defined( 'ABSPATH' ) || exit;
 const JLIFE_CHALLENGES_AGE_BANDS = array( 'adult', 'minor' );
 
 /**
- * Most groups one person can be in at once, per campaign (D14 changed, #112).
- * Adults and minors alike.
+ * Group limits (D14 changed, #112; #284). Two site settings an organizer sets
+ * on J-Life → Groups: the most groups one person can be in at once per campaign
+ * (adults and minors alike), and the most groups one adult may start per
+ * campaign. Both default to 4 (owner decision on #284, 2026-11-29; it was 3
+ * groups and 2, then 3, starts). A start is never allowed above the group
+ * limit. Read them with jlife_challenges_max_groups() and
+ * jlife_challenges_max_started_groups(), never the options directly.
  */
-const JLIFE_CHALLENGES_MAX_GROUPS = 3;
+const JLIFE_CHALLENGES_GROUP_LIMIT_DEFAULT = 4;
+
+/**
+ * The highest value either group limit may be set to.
+ */
+const JLIFE_CHALLENGES_GROUP_LIMIT_CEILING = 6;
 
 /**
  * Wrong invite codes one signed-in person may try per hour before waiting.
@@ -29,12 +39,63 @@ const JLIFE_CHALLENGES_MAX_GROUPS = 3;
 const JLIFE_CHALLENGES_JOIN_TRIES = 10;
 
 /**
- * Groups one adult may start per campaign (#112 part 2; raised from 2 to 3 by
- * owner decision on #284, 2026-11-29, so a person can start every group they
- * may belong to). Counted over every status, so leaving or an organizer
- * disabling a group does not free the count.
+ * Most groups one person can be in at once, per campaign: the organizer's
+ * setting, kept between 1 and JLIFE_CHALLENGES_GROUP_LIMIT_CEILING. Lowering it
+ * never removes anyone from a group; it only refuses new memberships.
+ *
+ * @return int
  */
-const JLIFE_CHALLENGES_MAX_STARTED_GROUPS = 3;
+function jlife_challenges_max_groups() {
+	$n = (int) get_option( 'jlife_challenges_max_groups', JLIFE_CHALLENGES_GROUP_LIMIT_DEFAULT );
+	return max( 1, min( JLIFE_CHALLENGES_GROUP_LIMIT_CEILING, $n ) );
+}
+
+/**
+ * Most groups one adult may start per campaign: the organizer's setting, never
+ * above jlife_challenges_max_groups(). Counted over every status, so leaving or
+ * an organizer disabling a group does not free the count (#112 part 2).
+ *
+ * @return int
+ */
+function jlife_challenges_max_started_groups() {
+	$n = (int) get_option( 'jlife_challenges_max_started_groups', JLIFE_CHALLENGES_GROUP_LIMIT_DEFAULT );
+	return max( 1, min( jlife_challenges_max_groups(), $n ) );
+}
+
+/**
+ * Change the two group limits (J-Life → Groups). Organizers only; audited
+ * with the old and new numbers. Existing memberships and groups are kept.
+ *
+ * @param int $actor_id    Organizer.
+ * @param int $max_groups  Most groups one person can be in (1–ceiling).
+ * @param int $max_started Most groups one adult can start (1–$max_groups).
+ * @return true|WP_Error
+ */
+function jlife_challenges_set_group_limits( $actor_id, $max_groups, $max_started ) {
+	if ( ! jlife_challenges_is_organizer( (int) $actor_id ) ) {
+		return jlife_challenges_denied();
+	}
+	$max_groups  = (int) $max_groups;
+	$max_started = (int) $max_started;
+	if ( $max_groups < 1 || $max_groups > JLIFE_CHALLENGES_GROUP_LIMIT_CEILING || $max_started < 1 || $max_started > $max_groups ) {
+		return new WP_Error( 'jlife_group_limits_invalid', 'Group limits out of range.' );
+	}
+	$before = array( jlife_challenges_max_groups(), jlife_challenges_max_started_groups() );
+	update_option( 'jlife_challenges_max_groups', $max_groups );
+	update_option( 'jlife_challenges_max_started_groups', $max_started );
+	jlife_challenges_audit(
+		(int) $actor_id,
+		'group_limits_changed',
+		'settings',
+		0,
+		0,
+		array(
+			'max_groups'  => array( $before[0], $max_groups ),
+			'max_started' => array( $before[1], $max_started ),
+		)
+	);
+	return true;
+}
 
 /**
  * Group-creation attempts one signed-in person may make per hour, refused ones
@@ -295,17 +356,17 @@ function jlife_challenges_start_blocker( $user_id ) {
 	if ( 'adult' !== $e['age_band'] ) {
 		return new WP_Error( 'jlife_minor_cannot_start', __( 'Only adults (18 or older) can start a group. You can join a group with an invite code, or read on your own.', 'jlife-challenges' ) );
 	}
-	if ( jlife_challenges_started_count( $user_id, (int) $campaign['id'] ) >= JLIFE_CHALLENGES_MAX_STARTED_GROUPS ) {
+	if ( jlife_challenges_started_count( $user_id, (int) $campaign['id'] ) >= jlife_challenges_max_started_groups() ) {
 		return new WP_Error(
 			'jlife_start_limit',
 			sprintf(
 				/* translators: %d: the most groups one person can start. */
-				_n( 'You have already started the most groups you can (%d).', 'You have already started the most groups you can (%d).', JLIFE_CHALLENGES_MAX_STARTED_GROUPS, 'jlife-challenges' ),
-				JLIFE_CHALLENGES_MAX_STARTED_GROUPS
+				_n( 'You have already started the most groups you can (%d).', 'You have already started the most groups you can (%d).', jlife_challenges_max_started_groups(), 'jlife-challenges' ),
+				jlife_challenges_max_started_groups()
 			)
 		);
 	}
-	if ( count( jlife_challenges_active_memberships( (int) $campaign['id'], (int) $user_id ) ) >= JLIFE_CHALLENGES_MAX_GROUPS ) {
+	if ( count( jlife_challenges_active_memberships( (int) $campaign['id'], (int) $user_id ) ) >= jlife_challenges_max_groups() ) {
 		return jlife_challenges_group_limit_error();
 	}
 	return null;
@@ -393,7 +454,7 @@ function jlife_challenges_start_group( $user_id, $name ) {
 	}
 	$group_id = (int) $wpdb->insert_id;
 	// Two requests can both pass the checks above; whoever finishes over a limit backs out.
-	if ( jlife_challenges_started_count( $user_id, (int) $campaign['id'] ) > JLIFE_CHALLENGES_MAX_STARTED_GROUPS ) {
+	if ( jlife_challenges_started_count( $user_id, (int) $campaign['id'] ) > jlife_challenges_max_started_groups() ) {
 		$fail = new WP_Error( 'jlife_start_limit', __( 'You have already started the most groups you can.', 'jlife-challenges' ) );
 	} else {
 		$added = jlife_challenges_add_membership( $user_id, $enrollment, (array) jlife_challenges_get_group( $group_id ), 'starter', 'start_group' );
@@ -487,7 +548,7 @@ function jlife_challenges_open_enrollment( $user_id, $campaign_id, $age_band ) {
 }
 
 /**
- * Add a person to a group (up to JLIFE_CHALLENGES_MAX_GROUPS per campaign).
+ * Add a person to a group (up to jlife_challenges_max_groups() per campaign).
  * Reactivates a membership they left. Audited, except a move (the move writes
  * its own audit row).
  *
@@ -513,7 +574,7 @@ function jlife_challenges_add_membership( $actor, $enrollment, $group, $role = '
 		return new WP_Error( 'jlife_already_enrolled', __( 'You are already in this group.', 'jlife-challenges' ) );
 	}
 	$before = count( jlife_challenges_active_memberships( $campaign_id, $user_id ) );
-	if ( $before >= JLIFE_CHALLENGES_MAX_GROUPS ) {
+	if ( $before >= jlife_challenges_max_groups() ) {
 		return jlife_challenges_group_limit_error();
 	}
 	global $wpdb;
@@ -539,7 +600,7 @@ function jlife_challenges_add_membership( $actor, $enrollment, $group, $role = '
 	}
 	// Two requests can both pass the count above; whoever finishes over the limit backs out.
 	$after = count( jlife_challenges_active_memberships( $campaign_id, $user_id ) );
-	if ( $after > JLIFE_CHALLENGES_MAX_GROUPS ) {
+	if ( $after > jlife_challenges_max_groups() ) {
 		$wpdb->update(
 			$t,
 			array(
@@ -580,10 +641,10 @@ function jlife_challenges_group_limit_error() {
 			_n(
 				'You are already in the most groups you can join (%d). Ask an organizer if you need to change one.',
 				'You are already in the most groups you can join (%d). Ask an organizer if you need to change one.',
-				JLIFE_CHALLENGES_MAX_GROUPS,
+				jlife_challenges_max_groups(),
 				'jlife-challenges'
 			),
-			JLIFE_CHALLENGES_MAX_GROUPS
+			jlife_challenges_max_groups()
 		)
 	);
 }
@@ -714,7 +775,7 @@ function jlife_challenges_joinable_group_for_invite( $code ) {
 
 /**
  * An organizer adds a participant to a group (creating the enrollment if they
- * have none). The limit of JLIFE_CHALLENGES_MAX_GROUPS applies to organizers too.
+ * have none). The limit of jlife_challenges_max_groups() applies to organizers too.
  *
  * @param int    $actor    Organizer.
  * @param int    $user_id  Participant.

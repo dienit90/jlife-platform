@@ -168,6 +168,7 @@ class Test_Start_Mode extends WP_UnitTestCase {
 	 * A person at the 3-group limit who starts a group from /join is signed in with a notice, and nothing is created.
 	 */
 	public function test_start_at_the_group_limit_gives_a_notice_and_creates_nothing() {
+		update_option( 'jlife_challenges_max_groups', 3 );
 		$user = self::factory()->user->create(
 			array(
 				'role'       => 'subscriber',
@@ -194,6 +195,7 @@ class Test_Start_Mode extends WP_UnitTestCase {
 	 * /join shows the 3-group-limit and already-a-member notices after the code is checked.
 	 */
 	public function test_join_shows_the_group_limit_and_already_a_member_notices() {
+		update_option( 'jlife_challenges_max_groups', 3 );
 		$groups = array();
 		foreach ( array( 'One', 'Two', 'Three', 'Four' ) as $name ) {
 			$groups[ $name ] = jlife_challenges_create_group( $this->organizer, $this->campaign, $name );

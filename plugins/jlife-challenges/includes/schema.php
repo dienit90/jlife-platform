@@ -90,7 +90,7 @@ function jlife_challenges_install_tables() {
 	);
 
 	// Group membership (#112, D14 changed): a participant is solo (no active row)
-	// or in up to JLIFE_CHALLENGES_MAX_GROUPS groups per campaign. The enrollment
+	// or in up to jlife_challenges_max_groups() groups per campaign. The enrollment
 	// above stays one per person per campaign; its group_id column is retired
 	// (kept, default 0, read only by the one-time migration; see upgrade.php).
 	dbDelta(

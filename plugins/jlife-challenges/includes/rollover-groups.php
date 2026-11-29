@@ -296,10 +296,10 @@ function jlife_challenges_rollover_groups_check( $plan, $to_id ) {
 		foreach ( jlife_challenges_active_memberships( $to_id, $uid ) as $m ) {
 			$other += isset( $planned[ (int) $m['group_id'] ] ) ? 0 : 1;
 		}
-		if ( $n['groups'] + $other > JLIFE_CHALLENGES_MAX_GROUPS ) {
+		if ( $n['groups'] + $other > jlife_challenges_max_groups() ) {
 			$errors['group_limit'] = ( $errors['group_limit'] ?? 0 ) + 1;
 		}
-		if ( $n['starters'] > JLIFE_CHALLENGES_MAX_STARTED_GROUPS ) {
+		if ( $n['starters'] > jlife_challenges_max_started_groups() ) {
 			$errors['start_limit'] = ( $errors['start_limit'] ?? 0 ) + 1;
 		}
 	}

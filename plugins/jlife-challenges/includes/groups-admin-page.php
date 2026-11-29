@@ -4,7 +4,8 @@
  * pilot's small groups. List groups with member counts, create and rename one,
  * make, replace or revoke its invite code (with an expiry), add, move or
  * remove a member, and disable or enable a group (#158, the same functions as
- * `wp jlife group disable|enable`; Disable needs a ticked "I understand" box).
+ * `wp jlife group disable|enable`; Disable needs a ticked "I understand" box),
+ * and set the two group limits (#284: most groups per person, most started).
  * Design and access rules: docs/challenges-engine-design.md §4g.
  *
  * - `manage_options` only (organizers and site admins; there is no other organizer
@@ -25,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
  * Page slug, and the operations the page's forms can post.
  */
 const JLIFE_CHALLENGES_GROUPS_PAGE = 'jlife-groups';
-const JLIFE_CHALLENGES_GROUPS_OPS  = array( 'create', 'rename', 'regenerate', 'revoke', 'add', 'move', 'remove', 'disable', 'enable' );
+const JLIFE_CHALLENGES_GROUPS_OPS  = array( 'create', 'rename', 'regenerate', 'revoke', 'add', 'move', 'remove', 'disable', 'enable', 'limits' );
 
 add_action( 'admin_menu', 'jlife_challenges_groups_admin_menu', 20 );
 
@@ -139,7 +140,7 @@ function jlife_challenges_groups_admin_error_code( WP_Error $error ) {
  *
  * @param string $method 'GET' or 'POST' (only POST changes anything).
  * @param array  $fields Request fields.
- * @return array { code, group_id, reveal } where code is forbidden|bad_method|bad_op|bad_nonce|duplicate|bad_days|not_allowed|name_invalid|limit|already|same_group|confirm_needed|enable_limit|failed or the success code created|renamed|invite_reset|invite_revoked|member_added|member_removed|member_moved|group_disabled|group_enabled.
+ * @return array { code, group_id, reveal } where code is forbidden|bad_method|bad_op|bad_nonce|duplicate|bad_days|not_allowed|name_invalid|limit|already|same_group|confirm_needed|enable_limit|failed or the success code created|renamed|invite_reset|invite_revoked|member_added|member_removed|member_moved|group_disabled|group_enabled|limits_saved (or limits_invalid).
  */
 function jlife_challenges_groups_admin_apply( $method, array $fields ) {
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -163,6 +164,14 @@ function jlife_challenges_groups_admin_apply( $method, array $fields ) {
 			return jlife_challenges_groups_admin_result( 'duplicate', $group_id );
 		}
 		set_transient( 'jlife_chal_gadm_' . $token, 1, DAY_IN_SECONDS );
+	}
+
+	if ( 'limits' === $op ) {
+		$set = jlife_challenges_set_group_limits( get_current_user_id(), (int) ( $fields['max_groups'] ?? 0 ), (int) ( $fields['max_started'] ?? 0 ) );
+		if ( is_wp_error( $set ) ) {
+			return jlife_challenges_groups_admin_result( 'jlife_denied' === $set->get_error_code() ? 'not_allowed' : 'limits_invalid' );
+		}
+		return jlife_challenges_groups_admin_result( 'limits_saved' );
 	}
 
 	$actor   = get_current_user_id();
@@ -285,6 +294,8 @@ function jlife_challenges_groups_admin_load() {
 			'campaign_id' => isset( $_POST['jl_campaign_id'] ) ? absint( $_POST['jl_campaign_id'] ) : 0,
 			'token'       => isset( $_POST['jl_token'] ) ? sanitize_key( wp_unslash( $_POST['jl_token'] ) ) : '',
 			'confirm'     => isset( $_POST['jl_confirm'] ) && '1' === sanitize_key( wp_unslash( $_POST['jl_confirm'] ) ),
+			'max_groups'  => isset( $_POST['jl_max_groups'] ) ? absint( $_POST['jl_max_groups'] ) : 0,
+			'max_started' => isset( $_POST['jl_max_started'] ) ? absint( $_POST['jl_max_started'] ) : 0,
 		)
 	);
 	// phpcs:enable
@@ -373,19 +384,21 @@ function jlife_challenges_groups_admin_notice_text( $code ) {
 		'member_moved'   => __( 'Member moved. What they shared before stays with their old group.', 'jlife-challenges' ),
 		'group_disabled' => __( 'Group disabled. Its invite code no longer works and its members cannot read its feed. Nothing was deleted.', 'jlife-challenges' ),
 		'group_enabled'  => __( 'Group enabled. Its members can read its feed again, and its invite code works again if it has not expired or been revoked.', 'jlife-challenges' ),
+		'limits_saved'   => __( 'Group limits saved. Nobody was removed from a group.', 'jlife-challenges' ),
 	);
 	$errors = array(
 		'name_invalid'   => jlife_challenges_clean_group_name( '' )->get_error_message(),
 		'bad_days'       => __( 'Choose one of the expiry times in the list.', 'jlife-challenges' ),
 		'not_allowed'    => __( 'Not found or not allowed.', 'jlife-challenges' ),
 		/* translators: %d: the most groups one person can be in. */
-		'limit'          => sprintf( __( 'That person is already in the most groups they can join (%d).', 'jlife-challenges' ), JLIFE_CHALLENGES_MAX_GROUPS ),
+		'limit'          => sprintf( __( 'That person is already in the most groups they can join (%d).', 'jlife-challenges' ), jlife_challenges_max_groups() ),
 		'already'        => __( 'That person is already in that group.', 'jlife-challenges' ),
 		'same_group'     => __( 'Choose a different group to move them to.', 'jlife-challenges' ),
 		'duplicate'      => __( 'That request was already handled. Nothing was changed.', 'jlife-challenges' ),
 		'confirm_needed' => __( 'Tick the box to confirm, then disable the group. Nothing was changed.', 'jlife-challenges' ),
 		/* translators: %d: the most groups one person can be in. */
-		'enable_limit'   => sprintf( __( 'Not enabled: someone in this group is already in the most groups they can join (%d). Move or remove them first.', 'jlife-challenges' ), JLIFE_CHALLENGES_MAX_GROUPS ),
+		'enable_limit'   => sprintf( __( 'Not enabled: someone in this group is already in the most groups they can join (%d). Move or remove them first.', 'jlife-challenges' ), jlife_challenges_max_groups() ),
+		'limits_invalid' => __( 'Choose limits from the lists. A person cannot start more groups than they can be in. Nothing was changed.', 'jlife-challenges' ),
 		'failed'         => __( 'Something went wrong. Nothing was changed.', 'jlife-challenges' ),
 	);
 	if ( isset( $ok[ $code ] ) ) {
@@ -546,7 +559,38 @@ function jlife_challenges_groups_admin_html( array $view, $result = '', $reveal 
 	if ( $view['group'] ) {
 		$html .= jlife_challenges_groups_admin_group_html( $view['group'], $base );
 	}
-	return $html . '</div>';
+	return $html . jlife_challenges_groups_admin_limits_html( $base, $cid ) . '</div>';
+}
+
+/**
+ * The "Group limits" form (#284): two selects, 1 to the ceiling. The values are
+ * site-wide and apply to every campaign.
+ *
+ * @param string $base        Page address the form posts to.
+ * @param int    $campaign_id Campaign in view (to come back to it).
+ * @return string Escaped HTML.
+ */
+function jlife_challenges_groups_admin_limits_html( $base, $campaign_id ) {
+	$select = static function ( $id, $name, $current ) {
+		$out = '<select id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '">';
+		for ( $n = 1; $n <= JLIFE_CHALLENGES_GROUP_LIMIT_CEILING; $n++ ) {
+			$out .= '<option value="' . (int) $n . '"' . selected( $current, $n, false ) . '>' . (int) $n . '</option>';
+		}
+		return $out . '</select>';
+	};
+	return '<h2>' . esc_html__( 'Group limits', 'jlife-challenges' ) . '</h2>'
+		. '<p>' . esc_html__( 'These apply to every campaign. Lowering a limit removes nobody from a group: it only stops new joins or new groups above it.', 'jlife-challenges' ) . '</p>'
+		. jlife_challenges_groups_admin_form(
+			$base,
+			'limits',
+			0,
+			'<input type="hidden" name="jl_campaign_id" value="' . (int) $campaign_id . '">'
+			. '<p><label for="jl-max-groups">' . esc_html__( 'Most groups one person can be in', 'jlife-challenges' ) . '</label> '
+			. $select( 'jl-max-groups', 'jl_max_groups', jlife_challenges_max_groups() ) . '</p>'
+			. '<p><label for="jl-max-started">' . esc_html__( 'Most groups one adult can start', 'jlife-challenges' ) . '</label> '
+			. $select( 'jl-max-started', 'jl_max_started', jlife_challenges_max_started_groups() ) . '</p>'
+			. '<p><button type="submit" class="button">' . esc_html__( 'Save group limits', 'jlife-challenges' ) . '</button></p>'
+		);
 }
 
 /**

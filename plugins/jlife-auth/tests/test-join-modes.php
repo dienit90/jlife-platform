@@ -479,6 +479,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 	 * (Emailed codes are rate limited per address, so the third join goes straight to the engine.)
 	 */
 	public function test_joining_a_second_and_third_group_and_a_fourth_notice() {
+		update_option( 'jlife_challenges_max_groups', 3 ); // Written for 3; the site default is 4 (#284).
 		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['One']['invite_code'] ) ) );
 		$user = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
 
