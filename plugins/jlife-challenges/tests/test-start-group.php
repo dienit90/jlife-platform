@@ -143,14 +143,18 @@ class Test_Start_Group extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * At most two groups started per person per campaign: the third is refused.
+	 * At most three groups started per person per campaign (#284): the third
+	 * succeeds, and a fourth is refused once a slot frees up.
 	 */
-	public function test_a_third_started_group_is_refused() {
-		$u = $this->adult();
-		$this->start( $u, 'First' );
+	public function test_a_fourth_started_group_is_refused() {
+		$u  = $this->adult();
+		$g1 = $this->start( $u, 'First' );
 		$this->start( $u, 'Second' );
+		$this->assertTrue( jlife_challenges_can_start_group( $u ), 'a third start is offered (#284)' );
+		$this->start( $u, 'Third' );
+		$this->assertTrue( jlife_challenges_leave_group( $u, $g1['id'] ) );
 		$before = $this->group_rows();
-		$r      = jlife_challenges_start_group( $u, 'Third' );
+		$r      = jlife_challenges_start_group( $u, 'Fourth' );
 		$this->assertWPError( $r );
 		$this->assertSame( 'jlife_start_limit', $r->get_error_code() );
 		$this->assertSame( $before, $this->group_rows() );
@@ -164,9 +168,27 @@ class Test_Start_Group extends Jlife_Challenges_TestCase {
 		$u  = $this->adult();
 		$g1 = $this->start( $u, 'First' );
 		$g2 = $this->start( $u, 'Second' );
+		$this->start( $u, 'Third' );
 		$this->assertTrue( jlife_challenges_leave_group( $u, $g1['id'] ) );
 		$this->assertTrue( jlife_challenges_disable_group( $this->u['organizer'], $g2['id'] ) );
-		$this->assertSame( 'jlife_start_limit', jlife_challenges_start_group( $u, 'Third' )->get_error_code() );
+		$this->assertSame( 'jlife_start_limit', jlife_challenges_start_group( $u, 'Fourth' )->get_error_code() );
+	}
+
+	/**
+	 * My Group says why Start a group is missing at the started-groups limit (#284).
+	 */
+	public function test_my_group_explains_the_start_limit() {
+		$u  = $this->adult();
+		$g1 = $this->start( $u, 'First' );
+		$this->start( $u, 'Second' );
+		$view = jlife_challenges_group_view( $u );
+		$this->assertSame( '', $view['start_note'], 'no note while a start is offered' );
+		$this->start( $u, 'Third' );
+		$this->assertTrue( jlife_challenges_leave_group( $u, $g1['id'] ) );
+		$html = jlife_challenges_group_body( jlife_challenges_group_view( $u ) );
+		$this->assertStringContainsString( 'jl-start-note', $html );
+		$this->assertStringContainsString( 'started the most groups you can (3)', $html );
+		$this->assertStringNotContainsString( 'jl_group_action" value="start"', $html );
 	}
 
 	/**
