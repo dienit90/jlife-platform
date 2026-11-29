@@ -128,7 +128,7 @@ function jlife_challenges_set_group_status( $actor, $group_id, $status ) {
 		$e     = jlife_challenges_table( 'enrollments' );
 		$users = $wpdb->get_col( $wpdb->prepare( "SELECT m.user_id FROM {$m} m JOIN {$e} e ON e.id = m.enrollment_id AND e.status = 'active' WHERE m.group_id = %d AND m.status = 'active'", (int) $group_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
 		foreach ( $users as $user_id ) {
-			if ( count( jlife_challenges_active_memberships( (int) $group['campaign_id'], (int) $user_id ) ) >= JLIFE_CHALLENGES_MAX_GROUPS ) {
+			if ( count( jlife_challenges_active_memberships( (int) $group['campaign_id'], (int) $user_id ) ) >= jlife_challenges_max_groups() ) {
 				return jlife_challenges_group_limit_error();
 			}
 		}

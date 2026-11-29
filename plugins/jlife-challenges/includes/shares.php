@@ -130,7 +130,9 @@ function jlife_challenges_share_to_groups( $user_id, $entry_id, $group_ids ) {
 
 /**
  * Normalize a list of requested group IDs: positive, unique integers, at most
- * twice the group limit (anything beyond could only be guesses).
+ * twice the highest group limit an organizer can set (anything beyond could
+ * only be guesses). The ceiling, not the current setting: someone still in
+ * more groups than a lowered limit must keep sharing to all of them (#284).
  *
  * @param mixed $group_ids Requested IDs (anything but an array means none).
  * @return int[]
@@ -146,7 +148,7 @@ function jlife_challenges_clean_group_ids( $group_ids ) {
 			$ids[ $id ] = $id;
 		}
 	}
-	return array_slice( array_values( $ids ), 0, JLIFE_CHALLENGES_MAX_GROUPS * 2 );
+	return array_slice( array_values( $ids ), 0, JLIFE_CHALLENGES_GROUP_LIMIT_CEILING * 2 );
 }
 
 /**

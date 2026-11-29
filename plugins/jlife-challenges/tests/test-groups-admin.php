@@ -1266,7 +1266,7 @@ class Test_Groups_Admin extends Jlife_Challenges_TestCase {
 			$g = jlife_challenges_create_group( $this->u['organizer'], $this->campaign, 'Limit ' . $name );
 			$this->assertIsInt( jlife_challenges_join_with_code( $this->u['a'], $g['invite_code'], 'adult' ) );
 		}
-		$this->assertCount( JLIFE_CHALLENGES_MAX_GROUPS, $this->groups_of( 'a' ) );
+		$this->assertCount( jlife_challenges_max_groups(), $this->groups_of( 'a' ) );
 		$this->assertWPError( jlife_challenges_enable_group( $this->u['organizer'], $g1 ), 'the CLI function refuses too' );
 		$enabled = $this->audit_count( 'group_enabled' );
 

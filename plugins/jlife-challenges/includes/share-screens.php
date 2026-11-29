@@ -489,7 +489,7 @@ function jlife_challenges_group_body( $view, $error = '', $joined = '', $more = 
 	}
 	$body .= jlife_challenges_group_days_html( (array) $view['posts'] );
 	$body .= jlife_challenges_group_controls( $view );
-	if ( count( $groups ) < JLIFE_CHALLENGES_MAX_GROUPS ) {
+	if ( count( $groups ) < jlife_challenges_max_groups() ) {
 		$body .= jlife_challenges_join_prompt( $error ) . $start;
 	}
 	return $body;
