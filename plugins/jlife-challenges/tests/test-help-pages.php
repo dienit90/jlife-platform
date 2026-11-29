@@ -194,6 +194,7 @@ class Test_Help_Pages extends Jlife_Challenges_TestCase {
 	 * No page option set: no footer, and the participant screens have no link.
 	 */
 	public function test_links_are_absent_when_no_page_is_set() {
+		wp_set_current_user( $this->u['a'] ); // Signed in: no landing-page link either (#293).
 		$this->assertSame( '', jlife_challenges_help_footer() );
 		$this->assertSame( '', jlife_challenges_help_page_url( 'help' ) );
 		$this->assertSame( '', jlife_challenges_help_page_url( 'nonsense' ) );
@@ -206,6 +207,7 @@ class Test_Help_Pages extends Jlife_Challenges_TestCase {
 	 * page gives no link rather than a broken one.
 	 */
 	public function test_only_published_pages_are_linked() {
+		wp_set_current_user( $this->u['a'] );
 		$help = $this->page( 'Help' );
 		$rule = $this->page( 'Rules', 'draft' );
 		$priv = $this->page( 'Privacy' );
@@ -270,6 +272,25 @@ class Test_Help_Pages extends Jlife_Challenges_TestCase {
 		$this->assertStringContainsString( 'href="' . esc_url( get_permalink( $en['rules'] ) ) . '"', $footer, 'a draft translation falls back to the original' );
 		$this->assertStringContainsString( 'href="' . esc_url( get_permalink( $en['privacy'] ) ) . '"', $footer, 'no translation falls back to the original' );
 		$this->assertSame( get_permalink( $vi['help'] ) . '#what-is-soap', jlife_challenges_help_page_url( 'help', '', 'what-is-soap' ) );
+	}
+
+	/**
+	 * A signed-out visitor (join and sign-in screens) gets a LATOC Home link first,
+	 * to the landing page in their language; a signed-in participant does not (#293).
+	 */
+	public function test_signed_out_visitors_get_a_landing_page_link() {
+		wp_set_current_user( 0 );
+		update_option( 'jlife_challenges_help_page_id', $this->page( 'Help' ) );
+		$footer = jlife_challenges_help_footer();
+		$this->assertStringContainsString( '<a href="' . esc_url( home_url( '/' ) ) . '">LATOC Home</a>', $footer );
+		$this->assertLessThan( strpos( $footer, '>Help</a>' ), strpos( $footer, 'LATOC Home' ), 'first, before Help' );
+
+		update_option( 'jlife_challenges_help_page_id', 0 );
+		$this->assertStringContainsString( '>LATOC Home</a>', jlife_challenges_help_footer(), 'shown even with no help pages' );
+
+		wp_set_current_user( $this->u['a'] );
+		$this->assertStringNotContainsString( 'LATOC', jlife_challenges_help_footer(), 'signed in: no change to the participant footer' );
+		wp_set_current_user( 0 );
 	}
 
 	/**

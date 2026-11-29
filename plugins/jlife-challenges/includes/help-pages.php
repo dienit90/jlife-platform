@@ -92,14 +92,35 @@ function jlife_challenges_help_page_url( $which, $language = '', $fragment = '' 
 }
 
 /**
- * The small footer on every participant screen: Help, Rules and Privacy, each
- * only when its page exists and is published, then the pilot feedback link
- * (#171) when its post is configured. Empty when none is.
+ * The public landing page in the reader's language: the Polylang home page for
+ * that language when Polylang is active, else the site's home page.
+ *
+ * @return string
+ */
+function jlife_challenges_landing_url() {
+	if ( function_exists( 'pll_home_url' ) ) {
+		$url = (string) pll_home_url( jlife_challenges_help_language() );
+		if ( '' !== $url ) {
+			return $url;
+		}
+	}
+	return home_url( '/' );
+}
+
+/**
+ * The small footer on every participant screen. For a signed-out visitor (the join
+ * and sign-in screens, often opened straight from an invitation) it starts with a
+ * link to the public landing page (#293). Then Help, Rules and Privacy, each only when
+ * its page exists and is published, then the pilot feedback link (#171) when its post
+ * is configured. Empty when there is nothing to link to.
  *
  * @return string Escaped HTML.
  */
 function jlife_challenges_help_footer() {
 	$links = array();
+	if ( ! is_user_logged_in() ) {
+		$links[] = '<a href="' . esc_url( jlife_challenges_landing_url() ) . '">' . esc_html__( 'LATOC Home', 'jlife-challenges' ) . '</a>';
+	}
 	foreach ( array(
 		'help'    => __( 'Help', 'jlife-challenges' ),
 		'rules'   => __( 'Rules', 'jlife-challenges' ),

@@ -698,6 +698,8 @@ return array(
 		'Week %1$d · %2$s – %3$s' => 'Tuần %1$d · %2$s – %3$s',
 		'Reflections and shares are counted by the reading day they belong to, so a week can still grow when people catch up. The current week is not finished yet.' => 'Suy ngẫm và chia sẻ được tính theo ngày đọc, nên số của một tuần vẫn có thể tăng khi mọi người đọc bù. Tuần hiện tại chưa kết thúc.',
 		'These numbers show where people may need help or encouragement. They cannot measure faith or spiritual growth, and they are not a ranking.' => 'Các con số này cho thấy chỗ mọi người có thể cần giúp đỡ hoặc khích lệ. Chúng không đo được đức tin hay sự tăng trưởng thuộc linh, và không phải là bảng xếp hạng.',
+		// #293: landing-page link in the signed-out footer.
+		'LATOC Home' => 'Trang chủ LATOC',
 		// #287 part 2: Engagement, groups.
 		'There are no active groups in this campaign.' => 'Chương trình này chưa có nhóm nào đang hoạt động.',
 		'People who sent reflections, by week' => 'Số người gửi suy ngẫm, theo tuần',
