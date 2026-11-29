@@ -513,7 +513,7 @@ Owner decisions (2026-11-24): questions are **private to administrators, not ano
 
 | Actor / case | Open the page | Campaign counts and week rows | Names, entry or share text, emails, codes, tokens |
 |---|---|---|---|
-| Site admin or organizer (`manage_options`) | ✅ | ✅ counts only, one campaign at a time | ❌ never |
+| Site admin or organizer (`manage_options`) | ✅ | ✅ counts and group names, one campaign at a time; small groups show size only | ❌ never |
 | Participant, group member, group starter, editor, subscriber | ❌ no menu entry; the page answers 403 | ❌ (the data function returns the denied error) | ❌ |
 | Anonymous | ❌ | ❌ | ❌ |
 
@@ -523,7 +523,10 @@ Definitions the tests pin down:
 - **Reflections.** Score-ledger rows, one per person and reading day, on time or late. Drafts are not counted. *Past 7 days* uses the time the reflection was sent, and the week rows use the reading day, so a week can still grow while people catch up. Reflections sent ahead by group starters (#209, the ledger's `early` flag) are shown on their own line.
 - **Shares.** Rows with status `shared` only: scheduled read-ahead posts, hidden posts (D17) and withdrawn posts are left out. One post shared to two groups is two shares and one person who shared.
 - **Practice and official** are separate campaigns and never mixed. The picker shows one campaign at a time.
-- **No per-group or per-person figures yet.** A group view with small-number hiding, and per-group counts based on membership on each day (`joined_at` / `left_at`), are #287 part 2. The page says it is not a ranking and cannot measure faith.
+- **Groups section (#287 part 2).** One row per active group of the campaign, in name order, never ranked. Columns: current members, joined in the past 7 days, and week by week the people who sent reflections, the shares, and the people who shared. Group names are shown to organizers, as on the Groups page and the Daily view. Participant names never are.
+  - **Membership on each day.** A reflection counts for a group only if its author was in the group on that reading day's date (campaign time), from `joined_at` up to `left_at`. A late joiner's catch-up days stay out, and a person who left still counts for the days they were in. Someone who left and came back counts from their latest join, since there is one membership row per person and group. Shares belong to their group by reading day.
+  - **Small groups.** A group with fewer than `JLIFE_CHALLENGES_ENGAGEMENT_MIN_GROUP` (5) current members shows only its size: in a very small group a count points at a person. This also covers groups with minors. Pick a group size of 5 or more before showing anything that involves them.
+  - The existing Daily view and #64 `jlife_challenges_day_counts()` still use *current* membership. Fixing them to use membership on each day is a separate follow-up.
 
 ## 5. Required tests (written first; CI)
 

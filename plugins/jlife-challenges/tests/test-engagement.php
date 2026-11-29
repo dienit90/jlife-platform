@@ -175,12 +175,116 @@ class Test_Engagement extends Jlife_Challenges_TestCase {
 			array(
 				'campaigns' => jlife_challenges_admin_campaigns(),
 				'overview'  => $this->overview(),
+				'groups'    => jlife_challenges_engagement_groups( $this->u['organizer'], $this->campaign ),
 			)
 		);
 		$this->assertStringContainsString( 'People in this campaign', $html );
 		$this->assertStringContainsString( 'Week by week', $html );
-		foreach ( array( 'SHARED-A-MARKER', 'DRAFT-B-MARKER', 'LATE-D-MARKER', 'AHEAD-E-MARKER', 'Private', 'Started Group', 'Group One' ) as $never ) {
+		$this->assertStringContainsString( 'Group One', $html, 'group names are shown to organizers' );
+		foreach ( array( 'SHARED-A-MARKER', 'DRAFT-B-MARKER', 'LATE-D-MARKER', 'AHEAD-E-MARKER', 'Private' ) as $never ) {
 			$this->assertStringNotContainsString( $never, $html, $never );
 		}
+	}
+
+	/**
+	 * A group of six: x1..x5 still in it, x6 left on Day 2, x5 joined on Day 2.
+	 * x1 sends and shares Day 1, x6 sends Day 1 before leaving, x5 catches up Day 1
+	 * on Day 3. Returns the group ID.
+	 *
+	 * @return int
+	 */
+	private function big_group() {
+		$gid = (int) jlife_challenges_create_group( $this->u['organizer'], $this->campaign, 'Big Group' )['id'];
+		foreach ( range( 1, 6 ) as $n ) {
+			$this->u[ 'x' . $n ] = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+			$this->assertIsInt( jlife_challenges_enroll( $this->u['organizer'], $this->u[ 'x' . $n ], $gid ) );
+		}
+		$this->set_now( '2026-12-20 18:00:00' ); // Day 1.
+		$this->assertIsArray( jlife_challenges_save_and_share( $this->u['x1'], $this->campaign, 'd001', $this->soap( 'X1' ), array( $gid ) ) );
+		$this->assertIsArray( jlife_challenges_submit( $this->u['x6'], $this->campaign, 'd001', $this->soap( 'X6' ) ) );
+		$this->set_now( '2026-12-22 18:00:00' ); // Day 3.
+		$this->assertIsArray( jlife_challenges_submit( $this->u['x5'], $this->campaign, 'd001', $this->soap( 'X5' ) ) );
+
+		global $wpdb;
+		$m = jlife_challenges_table( 'group_members' );
+		$wpdb->query( $wpdb->prepare( "UPDATE {$m} SET joined_at = '2026-12-01 18:00:00' WHERE group_id = %d", $gid ) );
+		$wpdb->query( $wpdb->prepare( "UPDATE {$m} SET joined_at = '2026-12-21 18:00:00' WHERE group_id = %d AND user_id = %d", $gid, $this->u['x5'] ) );
+		$wpdb->query( $wpdb->prepare( "UPDATE {$m} SET status = 'left', left_at = '2026-12-21 18:00:00' WHERE group_id = %d AND user_id = %d", $gid, $this->u['x6'] ) );
+		return $gid;
+	}
+
+	/**
+	 * The organizer's group rows, by group ID.
+	 *
+	 * @return array
+	 */
+	private function group_rows() {
+		$rows = jlife_challenges_engagement_groups( $this->u['organizer'], $this->campaign );
+		$this->assertIsArray( $rows );
+		return array_column( $rows, null, 'group_id' );
+	}
+
+	/**
+	 * Only an organizer gets the group rows.
+	 */
+	public function test_only_an_organizer_reads_the_groups() {
+		foreach ( array( 'a', 'e', 'editor', 'outsider' ) as $who ) {
+			$this->assertWPError( jlife_challenges_engagement_groups( $this->u[ $who ], $this->campaign ), $who );
+		}
+		$this->assertWPError( jlife_challenges_engagement_groups( 0, $this->campaign ) );
+	}
+
+	/**
+	 * A group counts the people who were in it on each reading day: a late joiner's
+	 * catch-up stays out, a person who left still counts for the day they were in.
+	 */
+	public function test_a_group_counts_membership_on_each_day() {
+		$gid = $this->big_group();
+		$row = $this->group_rows()[ $gid ];
+		$this->assertFalse( $row['hidden'] );
+		$this->assertSame( 5, $row['members'], 'x6 left' );
+		$this->assertSame( 1, $row['joined_7'], 'x5' );
+		$this->assertCount( 1, $row['weeks'] );
+		$this->assertSame( 2, $row['weeks'][0]['reflectors'], 'x1 and x6; not x5, who joined on Day 2' );
+		$this->assertSame( 1, $row['weeks'][0]['shares'] );
+		$this->assertSame( 1, $row['weeks'][0]['sharers'] );
+	}
+
+	/**
+	 * A group under the minimum shows only its size.
+	 */
+	public function test_a_small_group_shows_only_its_size() {
+		$row = $this->group_rows()[ $this->g['g1'] ];
+		$this->assertTrue( $row['hidden'] );
+		$this->assertSame( 2, $row['members'] );
+		$this->assertSame( 0, $row['joined_7'] );
+		$this->assertSame( array(), $row['weeks'] );
+	}
+
+	/**
+	 * Groups come in name order, never by activity.
+	 */
+	public function test_groups_come_in_name_order() {
+		$this->big_group();
+		$rows = jlife_challenges_engagement_groups( $this->u['organizer'], $this->campaign );
+		$this->assertSame( array( 'Big Group', 'Group One', 'Group Two', 'Started Group' ), array_column( $rows, 'name' ) );
+	}
+
+	/**
+	 * The page shows a big group's weeks and hides a small group's activity.
+	 */
+	public function test_the_groups_section_on_the_page() {
+		$this->big_group();
+		$html = jlife_challenges_engagement_admin_html(
+			array(
+				'campaigns' => jlife_challenges_admin_campaigns(),
+				'overview'  => $this->overview(),
+				'groups'    => jlife_challenges_engagement_groups( $this->u['organizer'], $this->campaign ),
+			)
+		);
+		$this->assertStringContainsString( 'Big Group', $html );
+		$this->assertStringContainsString( 'W1: 2', $html );
+		$this->assertStringContainsString( 'Fewer than 5 members', $html );
+		$this->assertStringNotContainsString( 'X1)', $html, 'no entry text' );
 	}
 }

@@ -665,7 +665,7 @@ return array(
 		'Next' => 'Sau',
 		// #287: J-Life → Engagement overview (organizer, DRAFT wording).
 		'Engagement' => 'Mức độ tham gia',
-		'As of %1$s (%2$s). Counts only: no names and no entries.' => 'Tính đến %1$s (%2$s). Chỉ có số liệu: không có tên và không có bài viết.',
+		'As of %1$s (%2$s). Counts and group names only: no participant names and no entries.' => 'Tính đến %1$s (%2$s). Chỉ có số liệu và tên nhóm: không có tên người tham gia và không có bài viết.',
 		'Today is Day %d.' => 'Hôm nay là Ngày %d.',
 		'People' => 'Người tham gia',
 		'People in this campaign' => 'Số người trong chương trình',
@@ -698,5 +698,13 @@ return array(
 		'Week %1$d · %2$s – %3$s' => 'Tuần %1$d · %2$s – %3$s',
 		'Reflections and shares are counted by the reading day they belong to, so a week can still grow when people catch up. The current week is not finished yet.' => 'Suy ngẫm và chia sẻ được tính theo ngày đọc, nên số của một tuần vẫn có thể tăng khi mọi người đọc bù. Tuần hiện tại chưa kết thúc.',
 		'These numbers show where people may need help or encouragement. They cannot measure faith or spiritual growth, and they are not a ranking.' => 'Các con số này cho thấy chỗ mọi người có thể cần giúp đỡ hoặc khích lệ. Chúng không đo được đức tin hay sự tăng trưởng thuộc linh, và không phải là bảng xếp hạng.',
+		// #287 part 2: Engagement, groups.
+		'There are no active groups in this campaign.' => 'Chương trình này chưa có nhóm nào đang hoạt động.',
+		'People who sent reflections, by week' => 'Số người gửi suy ngẫm, theo tuần',
+		'Shares, by week' => 'Lượt chia sẻ, theo tuần',
+		'People who shared, by week' => 'Số người chia sẻ, theo tuần',
+		'Fewer than %d members: activity is not shown, so no one can be singled out.' => 'Ít hơn %d thành viên: không hiển thị hoạt động để không ai bị nhận ra.',
+		'W%1$d: %2$d' => 'T%1$d: %2$d',
+		'Groups are listed by name. Each group counts only the people who were in it on each reading day, so someone who joined late or left is counted for the days they were in it. A person in two groups counts in both, so do not add the rows up. Groups differ in purpose and size: compare a group with its own earlier weeks, not with other groups.' => 'Các nhóm được xếp theo tên. Mỗi nhóm chỉ tính những người có trong nhóm vào từng ngày đọc, nên người vào trễ hoặc đã rời nhóm được tính cho những ngày họ ở trong nhóm. Một người ở hai nhóm được tính ở cả hai, nên đừng cộng các hàng lại. Các nhóm khác nhau về mục đích và quy mô: hãy so sánh một nhóm với chính các tuần trước của nhóm đó, không so với nhóm khác.',
 	),
 );
