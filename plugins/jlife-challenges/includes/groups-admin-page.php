@@ -166,15 +166,16 @@ function jlife_challenges_groups_admin_apply( $method, array $fields ) {
 		set_transient( 'jlife_chal_gadm_' . $token, 1, DAY_IN_SECONDS );
 	}
 
-	$actor   = get_current_user_id();
-	$user_id = (int) ( $fields['user_id'] ?? 0 );
 	if ( 'limits' === $op ) {
-		$set = jlife_challenges_set_group_limits( $actor, (int) ( $fields['max_groups'] ?? 0 ), (int) ( $fields['max_started'] ?? 0 ) );
+		$set = jlife_challenges_set_group_limits( get_current_user_id(), (int) ( $fields['max_groups'] ?? 0 ), (int) ( $fields['max_started'] ?? 0 ) );
 		if ( is_wp_error( $set ) ) {
 			return jlife_challenges_groups_admin_result( 'jlife_denied' === $set->get_error_code() ? 'not_allowed' : 'limits_invalid' );
 		}
 		return jlife_challenges_groups_admin_result( 'limits_saved' );
 	}
+
+	$actor   = get_current_user_id();
+	$user_id = (int) ( $fields['user_id'] ?? 0 );
 	$name    = (string) ( $fields['name'] ?? '' );
 	$days    = array_key_exists( 'days', $fields ) ? jlife_challenges_groups_admin_days( $fields['days'] ) : 60;
 	if ( in_array( $op, array( 'create', 'regenerate' ), true ) && false === $days ) {
