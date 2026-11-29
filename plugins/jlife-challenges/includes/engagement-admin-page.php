@@ -99,7 +99,7 @@ function jlife_challenges_engagement_overview( $viewer_user_id, $campaign_id ) {
 	$day_count = jlife_challenges_day_count( $campaign );
 	$last_day  = jlife_challenges_engagement_last_day( $campaign, $now );
 
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables behind the gate; names from $wpdb->prefix.
 	$people = array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT user_id, joined FROM {$e} WHERE campaign_id = %d AND status = 'active'", $cid ), ARRAY_A ), 'joined', 'user_id' );
 	$member = (array) $wpdb->get_results( $wpdb->prepare( "SELECT m.user_id, m.group_id FROM {$m} m JOIN {$g} gr ON gr.id = m.group_id AND gr.status = 'active' WHERE m.campaign_id = %d AND m.status = 'active'", $cid ), ARRAY_A );
 	$ledger = (array) $wpdb->get_results( $wpdb->prepare( "SELECT user_id, day_key, early, created FROM {$l} WHERE campaign_id = %d", $cid ), ARRAY_A );
@@ -255,7 +255,7 @@ function jlife_challenges_engagement_groups( $viewer_user_id, $campaign_id ) {
 	$week_ago = $now->modify( '-7 days' )->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
 	$weeks    = (int) ceil( jlife_challenges_engagement_last_day( $campaign, $now ) / 7 );
 
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables behind the gate; names from $wpdb->prefix.
 	$people  = array_flip( array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT user_id FROM {$e} WHERE campaign_id = %d AND status = 'active'", $cid ) ) ) );
 	$groups  = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, name FROM {$g} WHERE campaign_id = %d AND status = 'active' ORDER BY name, id", $cid ), ARRAY_A );
 	$members = (array) $wpdb->get_results( $wpdb->prepare( "SELECT user_id, group_id, status, joined_at, left_at FROM {$m} WHERE campaign_id = %d", $cid ), ARRAY_A );
