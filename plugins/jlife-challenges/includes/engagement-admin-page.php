@@ -233,7 +233,7 @@ function jlife_challenges_engagement_admin_html( array $view ) {
 	}
 	$html .= '</p>';
 
-	$people   = array(
+	$people = array(
 		array( __( 'People in this campaign', 'jlife-challenges' ), $t['people'], __( 'Each person once, however many groups they are in.', 'jlife-challenges' ) ),
 		array( __( 'Reading on their own', 'jlife-challenges' ), $t['solo'], __( 'In no group.', 'jlife-challenges' ) ),
 		array( __( 'In at least one group', 'jlife-challenges' ), $t['in_group'], '' ),
@@ -242,13 +242,13 @@ function jlife_challenges_engagement_admin_html( array $view ) {
 		array( __( 'Active groups with members', 'jlife-challenges' ), $t['groups'], '' ),
 		array( __( 'Joined in the past 7 days', 'jlife-challenges' ), $t['joined_7'], '' ),
 	);
-	$reflect  = array(
+	$reflect = array(
 		array( __( 'Have sent at least one reflection', 'jlife-challenges' ), $t['reflected'], '' ),
 		array( __( 'Have not sent a reflection yet', 'jlife-challenges' ), $t['not_yet'], __( 'If this stays high, the first step may need to be simpler.', 'jlife-challenges' ) ),
 		array( __( 'Sent a reflection in the past 7 days', 'jlife-challenges' ), $t['active_7'], '' ),
 		array( __( 'Reflections sent ahead of the day', 'jlife-challenges' ), $t['read_ahead'], __( 'Group starters can read ahead. These are preparation, not that day\'s conversation.', 'jlife-challenges' ) ),
 	);
-	$sharing  = array(
+	$sharing = array(
 		array( __( 'People who have shared with a group', 'jlife-challenges' ), $t['sharers'], '' ),
 		array( __( 'Shares in the past 7 days', 'jlife-challenges' ), $t['shares_7'], __( 'One post shared to two groups counts twice here.', 'jlife-challenges' ) ),
 		array( __( 'People who shared in the past 7 days', 'jlife-challenges' ), $t['sharers_7'], '' ),
@@ -280,7 +280,7 @@ function jlife_challenges_engagement_admin_html( array $view ) {
 		foreach ( $o['weeks'] as $w ) {
 			/* translators: 1: week number, 2: first date, 3: last date. */
 			$label = sprintf( __( 'Week %1$d · %2$s – %3$s', 'jlife-challenges' ), (int) $w['week'], jlife_challenges_format_date( $w['from'] ), jlife_challenges_format_date( $w['to'] ) );
-			$html  .= '<tr><td>' . esc_html( $label ) . '</td><td>' . (int) $w['joined'] . '</td><td>' . (int) $w['reflectors'] . '</td><td>' . (int) $w['reflections'] . '</td><td>' . (int) $w['sharers'] . '</td><td>' . (int) $w['shares'] . '</td></tr>';
+			$html .= '<tr><td>' . esc_html( $label ) . '</td><td>' . (int) $w['joined'] . '</td><td>' . (int) $w['reflectors'] . '</td><td>' . (int) $w['reflections'] . '</td><td>' . (int) $w['sharers'] . '</td><td>' . (int) $w['shares'] . '</td></tr>';
 		}
 		$html .= '</tbody></table><p class="description">' . esc_html__( 'Reflections and shares are counted by the reading day they belong to, so a week can still grow when people catch up. The current week is not finished yet.', 'jlife-challenges' ) . '</p>';
 	}
