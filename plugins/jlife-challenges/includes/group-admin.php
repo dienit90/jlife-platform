@@ -353,7 +353,7 @@ function jlife_challenges_remove_from_group( $actor, $user_id, $group_id ) {
 		jlife_challenges_table( 'group_members' ),
 		array(
 			'status'  => 'removed',
-			'left_at' => current_time( 'mysql', true ),
+			'left_at' => jlife_challenges_now_mysql(),
 		),
 		array( 'id' => (int) $membership['id'] )
 	);
