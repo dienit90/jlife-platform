@@ -60,18 +60,22 @@ class Test_Help_Links extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Nothing set up: no footer on any sign-in page and no Privacy link on the
-	 * consent step.
+	 * Nothing set up: the sign-in pages' footer holds only the LATOC Home link
+	 * (#293, signed out), and there is no Privacy link on the consent step.
 	 */
 	public function test_links_are_absent_when_the_pages_are_not_set_up() {
 		$_SERVER['REQUEST_METHOD'] = 'GET';
+		wp_set_current_user( 0 );
 		foreach ( array(
 			jlife_auth_join_form( 'invite', array() ),
 			jlife_auth_signin_body(),
 			jlife_auth_consent_body(),
 		) as $body ) {
 			$html = jlife_auth_page_html( 'X', $body );
-			$this->assertStringNotContainsString( 'jl-help-links"', $html );
+			$this->assertSame( 1, substr_count( $html, 'class="jl-help-links"' ) );
+			$this->assertStringContainsString( '>LATOC Home</a>', $html );
+			$this->assertStringNotContainsString( '>Help</a>', $html );
+			$this->assertStringNotContainsString( '>Privacy</a>', $html );
 		}
 		$this->assertStringNotContainsString( 'privacy summary', jlife_auth_consent_body() );
 	}

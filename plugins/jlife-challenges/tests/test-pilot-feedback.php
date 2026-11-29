@@ -92,6 +92,7 @@ class Test_Pilot_Feedback extends WP_UnitTestCase {
 	 * password-protected or a trashed post: no link anywhere, never a guess.
 	 */
 	public function test_no_link_unless_the_configured_post_is_published() {
+		wp_set_current_user( self::factory()->user->create() ); // Signed in: the footer has no landing-page link (#293).
 		$this->assertSame( '', jlife_challenges_pilot_feedback_url() );
 		$this->assertSame( '', jlife_challenges_pilot_feedback_link() );
 		$this->assertSame( '', jlife_challenges_pilot_feedback_footer() );
