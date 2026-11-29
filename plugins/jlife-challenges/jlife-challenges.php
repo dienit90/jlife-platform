@@ -45,6 +45,7 @@ require_once __DIR__ . '/includes/reminders-admin.php';
 require_once __DIR__ . '/includes/groups-admin-page.php';
 require_once __DIR__ . '/includes/daily-view.php';
 require_once __DIR__ . '/includes/daily-admin-page.php';
+require_once __DIR__ . '/includes/engagement-admin-page.php';
 require_once __DIR__ . '/includes/questions-admin-page.php';
 require_once __DIR__ . '/includes/questions-screens.php';
 require_once __DIR__ . '/includes/lifecycle.php';
