@@ -22,6 +22,16 @@ function jlife_challenges_now() {
 }
 
 /**
+ * The current time as a stored UTC value ('Y-m-d H:i:s'), on the plugin clock so that
+ * membership history and the campaign calendar agree (and tests can set it).
+ *
+ * @return string
+ */
+function jlife_challenges_now_mysql() {
+	return jlife_challenges_now()->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
+}
+
+/**
  * Calendar date (Y-m-d) of a moment in the campaign's timezone.
  *
  * @param array             $campaign Campaign row.

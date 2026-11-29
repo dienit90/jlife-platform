@@ -41,34 +41,9 @@ function jlife_challenges_day_status_code( $ledger_status, $has_entry ) {
 }
 
 /**
- * Each person's active group names in a campaign, as "A; B" (empty = solo). Only
- * active memberships of an active enrollment in an active group.
- *
- * @param int $campaign_id Campaign.
- * @return array<int,string> User ID => group names.
- */
-function jlife_challenges_groups_by_user( $campaign_id ) {
-	global $wpdb;
-	$m = jlife_challenges_table( 'group_members' );
-	$e = jlife_challenges_table( 'enrollments' );
-	$g = jlife_challenges_table( 'groups' );
-	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
-	$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT m.user_id, g.name FROM {$m} m JOIN {$e} e ON e.id = m.enrollment_id AND e.status = 'active' JOIN {$g} g ON g.id = m.group_id AND g.status = 'active' WHERE m.campaign_id = %d AND m.status = 'active' ORDER BY m.joined_at, m.id", (int) $campaign_id ), ARRAY_A );
-	$out  = array();
-	foreach ( $rows as $r ) {
-		$out[ (int) $r['user_id'] ][] = (string) $r['name'];
-	}
-	return array_map(
-		static function ( $names ) {
-			return implode( '; ', $names );
-		},
-		$out
-	);
-}
-
-/**
  * The roster for one day: every active participant, plus anyone with a ledger row that
- * day. No gate: callers check the organizer first.
+ * day, with the groups they were in on that day (#287). No gate: callers check the
+ * organizer first.
  *
  * @param int    $campaign_id Campaign.
  * @param string $day_key     Day.
@@ -84,15 +59,17 @@ function jlife_challenges_daily_roster( $campaign_id, $day_key ) {
 	$ledger  = array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT user_id, points, status FROM {$l} WHERE campaign_id = %d AND day_key = %s", (int) $campaign_id, (string) $day_key ), ARRAY_A ), null, 'user_id' );
 	$entries = array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT user_id, status FROM {$s} WHERE campaign_id = %d AND day_key = %s", (int) $campaign_id, (string) $day_key ), ARRAY_A ), 'status', 'user_id' );
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	$ids    = array_values( array_unique( array_merge( $active, array_map( 'intval', array_keys( $ledger ) ) ) ) );
-	$groups = jlife_challenges_groups_by_user( (int) $campaign_id );
-	$rows   = array();
+	$ids      = array_values( array_unique( array_merge( $active, array_map( 'intval', array_keys( $ledger ) ) ) ) );
+	$campaign = jlife_challenges_get_campaign( (int) $campaign_id );
+	$date     = jlife_challenges_day_date( $campaign, max( 1, jlife_challenges_day_index( $campaign, (string) $day_key ) ) );
+	$spans    = jlife_challenges_membership_spans( $campaign );
+	$rows     = array();
 	foreach ( $ids as $id ) {
 		$row    = $ledger[ $id ] ?? null;
 		$rows[] = array(
 			'user_id' => $id,
 			'name'    => jlife_challenges_admin_person_name( $id ),
-			'groups'  => $groups[ $id ] ?? '',
+			'groups'  => implode( '; ', jlife_challenges_groups_on_date( $spans, $id, $date ) ),
 			'status'  => jlife_challenges_day_status_code( $row ? (string) $row['status'] : '', isset( $entries[ $id ] ) ),
 			'point'   => $row ? (int) $row['points'] : 0,
 		);
@@ -150,35 +127,47 @@ function jlife_challenges_daily_view( $actor, $campaign_id, $day_key = '' ) {
 	}
 
 	global $wpdb;
-	$m = jlife_challenges_table( 'group_members' );
 	$e = jlife_challenges_table( 'enrollments' );
 	$s = jlife_challenges_table( 'soap_entries' );
 	$h = jlife_challenges_table( 'group_shares' );
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
-	$submitted = array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT m.group_id, COUNT(*) AS n FROM {$m} m JOIN {$e} e ON e.id = m.enrollment_id AND e.status = 'active' JOIN {$s} s ON s.user_id = m.user_id AND s.campaign_id = m.campaign_id AND s.day_key = %s AND s.status = 'submitted' WHERE m.campaign_id = %d AND m.status = 'active' GROUP BY m.group_id", $key, (int) $campaign['id'] ), ARRAY_A ), 'n', 'group_id' );
-	$shares    = array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT group_id, COUNT(*) AS n FROM {$h} WHERE campaign_id = %d AND day_key = %s AND status = 'shared' GROUP BY group_id", (int) $campaign['id'], $key ), ARRAY_A ), 'n', 'group_id' );
-	$active    = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT user_id FROM {$e} WHERE campaign_id = %d AND status = 'active'", (int) $campaign['id'] ) ) );
-	$done      = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT user_id FROM {$s} WHERE campaign_id = %d AND day_key = %s AND status = 'submitted'", (int) $campaign['id'], $key ) ) );
+	$shares = array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT group_id, COUNT(*) AS n FROM {$h} WHERE campaign_id = %d AND day_key = %s AND status = 'shared' GROUP BY group_id", (int) $campaign['id'], $key ), ARRAY_A ), 'n', 'group_id' );
+	$active = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT user_id FROM {$e} WHERE campaign_id = %d AND status = 'active'", (int) $campaign['id'] ) ) );
+	$done   = array_flip( array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT user_id FROM {$s} WHERE campaign_id = %d AND day_key = %s AND status = 'submitted'", (int) $campaign['id'], $key ) ) ) );
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	$in_group = jlife_challenges_groups_by_user( (int) $campaign['id'] );
-	$groups   = array();
+
+	// Members are the people in each group on this day's date (#287), disabled groups included.
+	$spans   = jlife_challenges_membership_spans( $campaign );
+	$date    = jlife_challenges_day_date( $campaign, $index );
+	$members = array();
+	$solo    = array();
+	foreach ( $active as $id ) {
+		$on = jlife_challenges_groups_on_date( $spans, $id, $date, false );
+		if ( ! $on ) {
+			$solo[] = $id;
+		}
+		foreach ( array_keys( $on ) as $gid ) {
+			$members[ $gid ][] = $id;
+		}
+	}
+	$groups = array();
 	foreach ( (array) jlife_challenges_list_groups( $actor, (int) $campaign['id'] ) as $g ) {
+		$in       = $members[ (int) $g['id'] ] ?? array();
 		$groups[] = array(
 			'group_id'  => (int) $g['id'],
 			'name'      => (string) $g['name'],
 			'status'    => (string) $g['status'],
-			'members'   => (int) $g['members'],
-			'submitted' => (int) ( $submitted[ $g['id'] ] ?? 0 ),
+			'members'   => count( $in ),
+			'submitted' => count( array_intersect_key( $done, array_flip( $in ) ) ),
 			'shares'    => (int) ( $shares[ $g['id'] ] ?? 0 ),
 		);
 	}
-	$solo     = array_values( array_filter( $active, static fn( $id ) => ! isset( $in_group[ $id ] ) ) );
 	$groups[] = array(
 		'group_id'  => 0,
 		'name'      => '',
 		'status'    => 'active',
 		'members'   => count( $solo ),
-		'submitted' => count( array_intersect( $solo, $done ) ),
+		'submitted' => count( array_intersect_key( $done, array_flip( $solo ) ) ),
 		'shares'    => 0,
 	);
 
@@ -232,13 +221,14 @@ function jlife_challenges_csv_rows( $actor, $campaign_id, $day_key = '' ) {
 	global $wpdb;
 	// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- custom table; name from $wpdb->prefix.
 	$ledger = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT user_id, day_key, points, status FROM ' . jlife_challenges_table( 'score_ledger' ) . ' WHERE campaign_id = %d ORDER BY user_id, day_key', (int) $campaign['id'] ), ARRAY_A );
-	$groups = jlife_challenges_groups_by_user( (int) $campaign['id'] );
+	$spans  = jlife_challenges_membership_spans( $campaign );
 	foreach ( $ledger as $r ) {
 		$id    = (int) $r['user_id'];
+		$date  = jlife_challenges_day_date( $campaign, max( 1, jlife_challenges_day_index( $campaign, (string) $r['day_key'] ) ) );
 		$out[] = array(
 			'participant_id' => $id,
 			'display_name'   => jlife_challenges_admin_person_name( $id ),
-			'groups'         => $groups[ $id ] ?? '',
+			'groups'         => implode( '; ', jlife_challenges_groups_on_date( $spans, $id, $date ) ),
 			'day'            => (string) $r['day_key'],
 			'point'          => (int) $r['points'],
 			'status'         => jlife_challenges_day_status_code( (string) $r['status'], true ),

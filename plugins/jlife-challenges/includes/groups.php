@@ -524,7 +524,7 @@ function jlife_challenges_open_enrollment( $user_id, $campaign_id, $age_band ) {
 		'group_id'    => 0, // Retired column (see upgrade.php): membership lives in group_members.
 		'status'      => 'active',
 		'age_band'    => $age_band,
-		'joined'      => current_time( 'mysql', true ),
+		'joined'      => jlife_challenges_now_mysql(),
 		'left_at'     => null,
 	);
 	// The consent record (#181; PR #197 decision 4): someone who already accepted the participation
@@ -586,7 +586,7 @@ function jlife_challenges_add_membership( $actor, $enrollment, $group, $role = '
 		'group_id'      => (int) $group['id'],
 		'role'          => $role,
 		'status'        => 'active',
-		'joined_at'     => current_time( 'mysql', true ),
+		'joined_at'     => jlife_challenges_now_mysql(),
 		'left_at'       => null,
 	);
 	if ( $existing ) {
@@ -605,7 +605,7 @@ function jlife_challenges_add_membership( $actor, $enrollment, $group, $role = '
 			$t,
 			array(
 				'status'  => 'left',
-				'left_at' => current_time( 'mysql', true ),
+				'left_at' => jlife_challenges_now_mysql(),
 			),
 			array( 'id' => $id )
 		);
@@ -819,7 +819,7 @@ function jlife_challenges_leave_group( $user_id, $group_id ) {
 		jlife_challenges_table( 'group_members' ),
 		array(
 			'status'  => 'left',
-			'left_at' => current_time( 'mysql', true ),
+			'left_at' => jlife_challenges_now_mysql(),
 		),
 		array( 'id' => (int) $m['id'] )
 	);
@@ -873,7 +873,7 @@ function jlife_challenges_move_member( $actor, $user_id, $new_group_id, $from_gr
 		$t,
 		array(
 			'status'  => 'left',
-			'left_at' => current_time( 'mysql', true ),
+			'left_at' => jlife_challenges_now_mysql(),
 		),
 		array( 'id' => (int) $from['id'] )
 	);
@@ -919,7 +919,7 @@ function jlife_challenges_remove_member( $actor, $campaign_id, $user_id ) {
 		return jlife_challenges_denied();
 	}
 	global $wpdb;
-	$now       = current_time( 'mysql', true );
+	$now       = jlife_challenges_now_mysql();
 	$group_ids = array_map( 'intval', array_column( jlife_challenges_active_memberships( $campaign_id, $user_id ), 'group_id' ) );
 	foreach ( $group_ids as $gid ) {
 		jlife_challenges_release_due_shares( $gid ); // Already-open shares are released while the author is still eligible (#209).

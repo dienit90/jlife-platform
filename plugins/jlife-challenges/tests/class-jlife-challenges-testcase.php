@@ -53,6 +53,7 @@ abstract class Jlife_Challenges_TestCase extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		add_filter( 'jlife_challenges_now', array( $this, 'clock' ) );
+		$this->set_now( '2026-12-01 18:00:00' ); // People sign up before Day 1; membership history uses this clock (#287).
 		// The fixtures below were written for 3 groups and 3 starts; the site default is 4 (#284, test-group-limits.php).
 		update_option( 'jlife_challenges_max_groups', 3 );
 		update_option( 'jlife_challenges_max_started_groups', 3 );

@@ -346,8 +346,10 @@ class Test_Daily_View extends Jlife_Challenges_TestCase {
 		foreach ( $counts as $row ) {
 			$this->assertSame( array( 'group_id', 'name', 'status', 'members', 'submitted', 'shares' ), array_keys( $row ) );
 		}
-		// A person in two groups is counted in both.
+		// A person in two groups is counted in both (added on Day 1, so in both that day).
+		$this->set_now( '2026-12-20 19:00:00' );
 		jlife_challenges_admin_add_member( $this->u['organizer'], $this->u['a'], $this->g['g2'] );
+		$this->set_now( '2026-12-22 18:00:00' );
 		$counts = $this->group_counts( $this->view( 'd001' ) );
 		$this->assertSame( 2, (int) $counts['Group Two']['members'] );
 		$this->assertSame( 1, (int) $counts['Group Two']['submitted'] );
@@ -490,12 +492,14 @@ class Test_Daily_View extends Jlife_Challenges_TestCase {
 			jlife_challenges_enroll_solo( $this->u[ $key ], $this->campaign, 'adult' );
 			$this->assertIsArray( jlife_challenges_submit( $this->u[ $key ], $this->campaign, 'd001', $this->soap( 'x' ) ), $name );
 		}
+		$this->set_now( '2026-12-20 19:00:00' ); // Day 1: the groups below cover Day 1 in the CSV.
 		$evil = jlife_challenges_create_group( $this->u['organizer'], $this->campaign, '=HYPERLINK("http://x.test")' );
 		$at   = jlife_challenges_create_group( $this->u['organizer'], $this->campaign, '@SUM(A1)' );
 		$this->assertIsArray( $evil );
 		$this->assertIsArray( $at );
 		$this->assertIsInt( jlife_challenges_admin_add_member( $this->u['organizer'], $this->u['f'], (int) $evil['id'] ) );
 		$this->assertIsInt( jlife_challenges_admin_add_member( $this->u['organizer'], $this->u['g'], (int) $at['id'] ) );
+		$this->set_now( '2026-12-22 18:00:00' );
 		// A display name that starts with @ looks like an address, so it is not printed at all.
 		$this->u['i'] = self::factory()->user->create(
 			array(
@@ -643,6 +647,45 @@ class Test_Daily_View extends Jlife_Challenges_TestCase {
 	}
 
 	/**
+	 * Group counts follow membership on each day (#287): a late joiner's earlier days
+	 * stay with their earlier group, and a person who left still counts for the days
+	 * they were in.
+	 */
+	public function test_group_counts_follow_membership_on_each_day() {
+		// Day 3: c (Group Two) also joins Group One, and b leaves Group One.
+		$this->assertIsInt( jlife_challenges_admin_add_member( $this->u['organizer'], $this->u['c'], $this->g['g1'] ) );
+		$this->assertTrue( jlife_challenges_leave_group( $this->u['b'], $this->g['g1'] ) );
+		$this->assertIsArray( jlife_challenges_submit( $this->u['c'], $this->campaign, 'd003', $this->soap( 'c3' ) ) );
+
+		$day1 = $this->group_counts( $this->view( 'd001' ) );
+		$this->assertSame( 2, (int) $day1['Group One']['members'], 'a and b on Day 1; c had not joined' );
+		$this->assertSame( 1, (int) $day1['Group Two']['members'] );
+		$this->assertSame( 'Group Two', $this->roster( $this->view( 'd001' ) )['c']['groups'] );
+		$this->assertSame( 'Group One', $this->roster( $this->view( 'd001' ) )['b']['groups'] );
+
+		$day3 = $this->group_counts( $this->view( 'd003' ) );
+		$this->assertSame( 2, (int) $day3['Group One']['members'], 'a and c on Day 3; b left' );
+		$this->assertSame( 1, (int) $day3['Group One']['submitted'], 'c' );
+		$this->assertSame( 'Group Two; Group One', $this->roster( $this->view( 'd003' ) )['c']['groups'] );
+		$this->assertSame( '', $this->roster( $this->view( 'd003' ) )['b']['groups'], 'b is in no group on Day 3' );
+		$this->assertSame( 2, (int) $day3['']['members'], 'd and b read alone on Day 3' );
+		$this->assertSame( 1, (int) $day1['']['members'], 'only d on Day 1' );
+
+		$by = array();
+		foreach ( jlife_challenges_day_counts( $this->u['organizer'], $this->campaign ) as $c ) {
+			$by[ $c['day_key'] ][ (int) $c['group_id'] ] = (int) $c['submitted'];
+		}
+		$this->assertSame( 1, $by['d001'][ (int) $this->g['g1'] ], 'a' );
+		$this->assertArrayNotHasKey( (int) $this->g['g2'], $by['d001'] );
+		$this->assertSame( 1, $by['d003'][ (int) $this->g['g1'] ], 'c, now in Group One' );
+		$this->assertSame( 1, $by['d003'][ (int) $this->g['g2'] ], 'and in Group Two' );
+
+		$export = jlife_challenges_export_scores( $this->u['organizer'], $this->campaign );
+		$c_rows = array_values( array_filter( $export, fn( $r ) => (int) $r['user_id'] === (int) $this->u['c'] ) );
+		$this->assertSame( 'Group Two; Group One', $c_rows[0]['group'] );
+	}
+
+	/**
 	 * Acceptance (#64): two groups, individual points in the CSV, no reflections.
 	 */
 	public function test_acceptance_the_csv_has_individual_points_and_no_reflections() {
@@ -658,6 +701,7 @@ class Test_Daily_View extends Jlife_Challenges_TestCase {
 			);
 			$this->u[ $n ] = $ids[ $n ];
 		}
+		$this->set_now( '2026-12-19 18:00:00' ); // They join the day before Day 1.
 		$this->assertIsInt( jlife_challenges_join_with_code( $ids['p1'], $alpha['invite_code'], 'adult' ) );
 		$this->assertIsInt( jlife_challenges_join_with_code( $ids['p2'], $alpha['invite_code'], 'adult' ) );
 		$this->assertIsInt( jlife_challenges_join_with_code( $ids['p3'], $beta['invite_code'], 'adult' ) );
