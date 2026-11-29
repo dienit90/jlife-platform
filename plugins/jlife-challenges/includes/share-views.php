@@ -143,7 +143,7 @@ function jlife_challenges_public_reading_url( $view ) {
  *
  * @param int $user_id  Viewer.
  * @param int $group_id Group asked for (0 = default).
- * @return array { state: not_enrolled|solo|denied|ok, groups?: [ { id, name, role, selected } ], group_id?, group_name?, role? (member|starter, the viewer's own), can_start?, posts? }
+ * @return array { state: not_enrolled|solo|denied|ok, groups?: [ { id, name, role, selected } ], group_id?, group_name?, role? (member|starter, the viewer's own), can_start?, start_note? (why Start a group is missing, plain text), posts? }
  */
 function jlife_challenges_group_view( $user_id, $group_id = 0 ) {
 	$pc = jlife_challenges_participant_campaign( $user_id );
@@ -154,9 +154,10 @@ function jlife_challenges_group_view( $user_id, $group_id = 0 ) {
 	$mine     = jlife_challenges_active_memberships( (int) $campaign['id'], $user_id );
 	if ( ! $mine ) {
 		return array(
-			'state'     => 'solo',
-			'campaign'  => $campaign,
-			'can_start' => jlife_challenges_can_start_group( $user_id ),
+			'state'      => 'solo',
+			'campaign'   => $campaign,
+			'can_start'  => jlife_challenges_can_start_group( $user_id ),
+			'start_note' => jlife_challenges_start_note( $user_id ),
 		);
 	}
 	$ids      = array_map( 'intval', array_column( $mine, 'group_id' ) );
@@ -202,6 +203,7 @@ function jlife_challenges_group_view( $user_id, $group_id = 0 ) {
 		'group_name' => $group ? (string) $group['name'] : '',
 		'role'       => $role,
 		'can_start'  => jlife_challenges_can_start_group( $user_id ),
+		'start_note' => jlife_challenges_start_note( $user_id ),
 		'posts'      => $feed,
 	);
 }

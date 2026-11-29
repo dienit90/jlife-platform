@@ -447,7 +447,10 @@ function jlife_challenges_group_body( $view, $error = '', $joined = '', $more = 
 		return (string) jlife_challenges_render_no_day( array( 'state' => 'not_enrolled' ) );
 	}
 	$start = ! empty( $view['can_start'] ) ? jlife_challenges_start_form( (string) ( $more['start_error'] ?? '' ), (string) ( $more['start_name'] ?? '' ) ) : '';
-	$body  = '<h1>' . esc_html__( 'My Group', 'jlife-challenges' ) . '</h1>';
+	if ( '' === $start && '' !== (string) ( $view['start_note'] ?? '' ) ) {
+		$start = '<p class="jl-start-note" role="status">' . esc_html( (string) $view['start_note'] ) . '</p>';
+	}
+	$body = '<h1>' . esc_html__( 'My Group', 'jlife-challenges' ) . '</h1>';
 	if ( '' !== $joined ) {
 		/* translators: %s: group name. */
 		$body .= '<p class="jl-ok" role="status">' . esc_html( sprintf( __( 'You joined %s. Entries you saved before joining stay private unless you share them.', 'jlife-challenges' ), $joined ) ) . '</p>';

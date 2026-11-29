@@ -29,10 +29,12 @@ const JLIFE_CHALLENGES_MAX_GROUPS = 3;
 const JLIFE_CHALLENGES_JOIN_TRIES = 10;
 
 /**
- * Groups one adult may start per campaign (#112 part 2). Counted over every
- * status, so leaving or an organizer disabling a group does not free the count.
+ * Groups one adult may start per campaign (#112 part 2; raised from 2 to 3 by
+ * owner decision on #284, 2026-11-29, so a person can start every group they
+ * may belong to). Counted over every status, so leaving or an organizer
+ * disabling a group does not free the count.
  */
-const JLIFE_CHALLENGES_MAX_STARTED_GROUPS = 2;
+const JLIFE_CHALLENGES_MAX_STARTED_GROUPS = 3;
 
 /**
  * Group-creation attempts one signed-in person may make per hour, refused ones
@@ -318,6 +320,20 @@ function jlife_challenges_start_blocker( $user_id ) {
  */
 function jlife_challenges_can_start_group( $user_id ) {
 	return null === jlife_challenges_start_blocker( $user_id );
+}
+
+/**
+ * Why "Start a group" is missing, for My Group (#284), or '' when it is not
+ * worth saying: only the started-groups limit, which is otherwise invisible.
+ * The minor and no-enrollment cases are explained elsewhere, and a person in
+ * the most groups already sees them all in the picker.
+ *
+ * @param int $user_id User.
+ * @return string Plain text (escape on output).
+ */
+function jlife_challenges_start_note( $user_id ) {
+	$b = jlife_challenges_start_blocker( $user_id );
+	return ( $b instanceof WP_Error && 'jlife_start_limit' === $b->get_error_code() ) ? $b->get_error_message() : '';
 }
 
 /**
