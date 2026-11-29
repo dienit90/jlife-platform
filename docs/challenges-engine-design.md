@@ -507,6 +507,24 @@ Owner decisions (2026-11-24): questions are **private to administrators, not ano
 | Export | Numbered list of `(passage) question` ordered by passage; no name, id, date, status, minor flag or note; audited as a count |
 | Delete | Archived rows only, by an administrator; audited by id; account deletion removes a person's questions; removing a test campaign removes its questions; no automatic purge |
 
+### 4l. Organizer engagement overview (#287 part 1)
+
+**J-Life → Engagement** (`admin.php?page=jlife-engagement`) is a read-only organizer page with campaign-level counts and one row per campaign week so far. It reads only what the plugin already keeps: enrollments, memberships, the score ledger and group shares. Nothing new is collected, and no page views, clicks, invitations or device data are recorded. The data function `jlife_challenges_engagement_overview()` goes through `jlife_challenges_can_read_counts()`, and the page also requires `manage_options`. The queries select ids, day keys, flags and times only. `soap_entries`, `soap_revisions`, `bible_questions`, `photos` and the share `body` are never read.
+
+| Actor / case | Open the page | Campaign counts and week rows | Names, entry or share text, emails, codes, tokens |
+|---|---|---|---|
+| Site admin or organizer (`manage_options`) | ✅ | ✅ counts only, one campaign at a time | ❌ never |
+| Participant, group member, group starter, editor, subscriber | ❌ no menu entry; the page answers 403 | ❌ (the data function returns the denied error) | ❌ |
+| Anonymous | ❌ | ❌ | ❌ |
+
+Definitions the tests pin down:
+
+- **People.** Active enrollments of the chosen campaign, one per person. *Reading on their own* means no active membership in an active group. *Group memberships* counts each person–group pair, so with several groups per person (§4g limits) it can exceed the people in groups.
+- **Reflections.** Score-ledger rows, one per person and reading day, on time or late. Drafts are not counted. *Past 7 days* uses the time the reflection was sent, and the week rows use the reading day, so a week can still grow while people catch up. Reflections sent ahead by group starters (#209, the ledger's `early` flag) are shown on their own line.
+- **Shares.** Rows with status `shared` only: scheduled read-ahead posts, hidden posts (D17) and withdrawn posts are left out. One post shared to two groups is two shares and one person who shared.
+- **Practice and official** are separate campaigns and never mixed. The picker shows one campaign at a time.
+- **No per-group or per-person figures yet.** A group view with small-number hiding, and per-group counts based on membership on each day (`joined_at` / `left_at`), are #287 part 2. The page says it is not a ranking and cannot measure faith.
+
 ## 5. Required tests (written first; CI)
 
 **Calendar:**
