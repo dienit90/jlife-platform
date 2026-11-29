@@ -242,17 +242,20 @@ function jlife_challenges_engagement_admin_html( array $view ) {
 		array( __( 'Active groups with members', 'jlife-challenges' ), $t['groups'], '' ),
 		array( __( 'Joined in the past 7 days', 'jlife-challenges' ), $t['joined_7'], '' ),
 	);
+
 	$reflect = array(
 		array( __( 'Have sent at least one reflection', 'jlife-challenges' ), $t['reflected'], '' ),
 		array( __( 'Have not sent a reflection yet', 'jlife-challenges' ), $t['not_yet'], __( 'If this stays high, the first step may need to be simpler.', 'jlife-challenges' ) ),
 		array( __( 'Sent a reflection in the past 7 days', 'jlife-challenges' ), $t['active_7'], '' ),
 		array( __( 'Reflections sent ahead of the day', 'jlife-challenges' ), $t['read_ahead'], __( 'Group starters can read ahead. These are preparation, not that day\'s conversation.', 'jlife-challenges' ) ),
 	);
+
 	$sharing = array(
 		array( __( 'People who have shared with a group', 'jlife-challenges' ), $t['sharers'], '' ),
 		array( __( 'Shares in the past 7 days', 'jlife-challenges' ), $t['shares_7'], __( 'One post shared to two groups counts twice here.', 'jlife-challenges' ) ),
 		array( __( 'People who shared in the past 7 days', 'jlife-challenges' ), $t['sharers_7'], '' ),
 	);
+
 	$sections = array(
 		array( __( 'People', 'jlife-challenges' ), $people ),
 		array( __( 'Reflections', 'jlife-challenges' ), $reflect ),
