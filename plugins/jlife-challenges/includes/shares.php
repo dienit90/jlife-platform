@@ -262,27 +262,40 @@ function jlife_challenges_unshare( $user_id, $share_id ) {
  * Hide a reported share (D17). Organizers only; audited; the author is told.
  * Organizers cannot browse feeds, so this acts on a share ID from a report.
  *
- * @param int    $actor    Organizer.
- * @param int    $share_id Share.
- * @param string $reason   Short reason (shown to the author).
+ * With $expect (from a report, #298 §4o), only the reported posting and version
+ * is hidden, checked in the same UPDATE: if the post was removed, re-shared or
+ * edited since, nothing changes and jlife_report_changed comes back.
+ *
+ * @param int        $actor    Organizer.
+ * @param int        $share_id Share.
+ * @param string     $reason   Short reason (shown to the author).
+ * @param array|null $expect   Optional { incarnation: int, version: '' or 'Y-m-d H:i:s' }.
  * @return true|WP_Error
  */
-function jlife_challenges_hide_share( $actor, $share_id, $reason ) {
+function jlife_challenges_hide_share( $actor, $share_id, $reason, $expect = null ) {
 	$share = jlife_challenges_find_share( $share_id );
 	if ( ! jlife_challenges_is_organizer( $actor ) || ! $share ) {
 		return jlife_challenges_denied();
 	}
 	$reason = mb_substr( sanitize_text_field( (string) $reason ), 0, 200 );
 	global $wpdb;
-	$wpdb->update(
-		jlife_challenges_table( 'group_shares' ),
-		array(
-			'status'        => 'hidden',
-			'hidden_reason' => $reason,
-			'updated'       => current_time( 'mysql', true ),
-		),
-		array( 'id' => (int) $share_id )
-	);
+	if ( is_array( $expect ) ) {
+		// Report version '' means never edited since shared (edited IS NULL).
+		$n = (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . jlife_challenges_table( 'group_shares' ) . " SET status = 'hidden', hidden_reason = %s, updated = %s WHERE id = %d AND status = 'shared' AND incarnation = %d AND IFNULL( edited, '' ) = %s", $reason, current_time( 'mysql', true ), (int) $share_id, (int) ( $expect['incarnation'] ?? 0 ), (string) ( $expect['version'] ?? '' ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table name from $wpdb->prefix.
+		if ( 0 === $n ) {
+			return new WP_Error( 'jlife_report_changed', __( 'This item has changed or been removed since it was reported, so it cannot be hidden through this report.', 'jlife-challenges' ) );
+		}
+	} else {
+		$wpdb->update(
+			jlife_challenges_table( 'group_shares' ),
+			array(
+				'status'        => 'hidden',
+				'hidden_reason' => $reason,
+				'updated'       => current_time( 'mysql', true ),
+			),
+			array( 'id' => (int) $share_id )
+		);
+	}
 	jlife_challenges_audit( $actor, 'share_hidden', 'group_share', (int) $share_id, (int) $share['campaign_id'], array( 'group_id' => (int) $share['group_id'] ) );
 	$notices   = (array) get_user_meta( (int) $share['user_id'], 'jlife_challenges_notices', true );
 	$notices[] = array(

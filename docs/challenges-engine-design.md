@@ -586,7 +586,7 @@ Definitions the tests pin down:
 
 **Lifecycle.**
 - Removing a post or withdrawing a scheduled one deletes its replies, like its encouragements and photo copy. A reply or tap that raced the removal (landing on the old posting after the cleanup ran) is deleted when the post is shared again.
-- Account deletion (D15) deletes the person's replies and every reply under their posts.
+- Account deletion (D15) deletes the person's replies and every reply under their posts. Typed text kept after a failed reply (up to 15 minutes) is deleted with the account too.
 - Test-campaign removal clears `share_replies`. **The pilot purge (#186) must clear this table too when it is built.**
 - Replies are never copied by rollover (§3d). As with Encourage, `/share` lists only the current campaign, so after a campaign ends (e.g. the Dec 20 rollover) a person cannot delete their replies in the previous campaign's groups from there. This matters more for replies than for taps, since they are the person's own words. **Owner decision needed:** add a delete path on the past-campaigns page (`past-campaigns.php`), or accept that past campaigns are read-only.
 - Today's starter-thoughts panel (#209) links to the post in My Group while Encourage or Reply is on: one conversation, never a copy on Today.
@@ -611,7 +611,7 @@ Reporting comes with Reply: members see **Report this post** / **Report this rep
 
 **Binding.** A report stores `kind`, `item_id`, `share_id`, the post's `incarnation` and `version` (the post's `edited` time, '' if never edited; a reply cannot be edited, so its version is ''). The form carries the incarnation and version the reporter saw, and a report for anything else is refused. The organizer screen compares the stored binding with the item now; Hide works only while they match, so a re-shared or edited post is never hidden or shown through an older report. If the new version is a problem, a member reports it again.
 
-**Resolution and notices.** Hide calls `jlife_challenges_hide_share()` (D17: status `hidden`, reason shown to the author on `/share`) or `jlife_challenges_hide_reply()` (status `hidden`: the group no longer sees it or counts it; its author still sees it under the post with "An organizer hid your reply from the group: <reason>" and can delete it). Resolving closes every open report on the same item and version (`resolved_by`, `resolved_at`; status `hidden` or `dismissed`). An item already hidden closes as hidden without a new reason. The reporter is told only that the report was sent; the author is never told who reported. Dismissing changes nothing but the reports.
+**Resolution and notices.** Hide calls `jlife_challenges_hide_share()` (D17: status `hidden`, reason shown to the author on `/share`) or `jlife_challenges_hide_reply()` (status `hidden`: the group no longer sees it or counts it; its author still sees it under the post with "An organizer hid your reply from the group: <reason>" and can delete it). The hide is checked in the same UPDATE as the report's posting and version (a post still `shared` with the same `incarnation` and `edited`; a reply still `visible`), so an edit or removal at that moment returns `jlife_report_changed` and changes nothing. Resolving closes every open report on the same item and version (`resolved_by`, `resolved_at`; status `hidden` or `dismissed`). An item already hidden closes as hidden without a new reason. The reporter is told only that the report was sent; the author is never told who reported. Dismissing changes nothing but the reports.
 
 **Limits.** The reason is optional, plain text, at most 200 characters (counted as typed). A person can send at most 10 reports an hour. UNIQUE (`reporter_id`, `kind`, `item_id`, `incarnation`, `version`) makes repeats and double taps one report.
 
@@ -619,7 +619,7 @@ Reporting comes with Reply: members see **Report this post** / **Report this rep
 
 **Photo (owner, 2026-11-30).** For a reported post with a photo, the review shows it (thumbnail, opening full size) through `admin-post.php?action=jlife_report_photo` with a nonce per report. It is served only to an organizer, only for an open report still about that posting and version (`jlife_challenges_report_photo_file()`), otherwise the same bare 404 as `/photo/`; never a file URL, never cached.
 
-**Lifecycle.** Account deletion (D15) deletes reports the person sent and reports about their posts and replies. Test-campaign removal clears `content_reports`. **The pilot purge (#186) must clear this table too when it is built.** A removed post or deleted reply leaves its open reports as "changed or removed" for an organizer to dismiss. Reports are not copied by rollover.
+**Lifecycle.** Account deletion (D15) deletes reports the person sent, reports about their posts and replies, and reports about other people's replies under their posts (those replies go with the posts). Test-campaign removal clears `content_reports`. **The pilot purge (#186) must clear this table too when it is built.** A removed post or deleted reply leaves its open reports as "changed or removed" for an organizer to dismiss. Reports are not copied by rollover.
 
 **Open points for the owner.**
 - Reporting is tied to the Reply switch rather than having its own.

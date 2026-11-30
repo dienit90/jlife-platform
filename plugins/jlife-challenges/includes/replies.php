@@ -285,6 +285,9 @@ function jlife_challenges_purge_user_replies( $user_id ) {
 	$wpdb->query( $wpdb->prepare( "DELETE r FROM {$t} r JOIN {$s} s ON s.id = r.share_id WHERE s.user_id = %d", (int) $user_id ) );
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	$wpdb->delete( $t, array( 'user_id' => (int) $user_id ), array( '%d' ) );
+	// A failed reply's typed text waits up to 15 minutes (jlife_challenges_reply_draft_key()); it goes with the account too.
+	$like = $wpdb->esc_like( 'jlife_reply_draft_' . (int) $user_id . '_' ) . '%';
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", '_transient_' . $like, '_transient_timeout_' . $like ) );
 }
 
 /**

@@ -375,6 +375,109 @@ class Test_Reports extends Jlife_Challenges_TestCase {
 	}
 
 	/**
+	 * Account deletion also removes reports on other people's replies under the person's posts (review item 1).
+	 */
+	public function test_purge_reports_on_replies_under_their_posts() {
+		$this->enable();
+		$a_share = $this->post()['share'];
+		$b_share = $this->post( 'b' )['share'];
+		$this->add_reader( 'd' );
+		$under = $this->reply( 'b', $a_share, 'Reply under A' );
+		$this->report( 'd', 'reply', $under, self::REASON );
+		$elsewhere = $this->reply( 'd', $b_share, 'Reply under B' );
+		$keep      = $this->report( 'b', 'reply', $elsewhere );
+		jlife_challenges_purge_user_data( $this->u['a'] );
+		$this->assertSame( array( (string) $keep ), array_column( $this->reports(), 'id' ), 'no orphan report on a reply that went with the post' );
+	}
+
+	/**
+	 * Hiding through a report changes only the reported posting and version, in the same UPDATE (review item 2).
+	 */
+	public function test_hide_is_bound_to_the_reported_version() {
+		global $wpdb;
+		$this->enable();
+		$share = $this->post()['share'];
+		$org   = $this->u['organizer'];
+		$t     = jlife_challenges_table( 'group_shares' );
+		$this->assertSame(
+			'jlife_report_changed',
+			jlife_challenges_hide_share(
+				$org,
+				$share,
+				'x',
+				array(
+					'incarnation' => 2,
+					'version'     => '',
+				)
+			)->get_error_code(),
+			'an earlier posting'
+		);
+		$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET edited = %s WHERE id = %d", '2026-11-30 10:00:00', $share ) );
+		$this->assertSame(
+			'jlife_report_changed',
+			jlife_challenges_hide_share(
+				$org,
+				$share,
+				'x',
+				array(
+					'incarnation' => 1,
+					'version'     => '',
+				)
+			)->get_error_code(),
+			'edited after the report'
+		);
+		$this->assertSame(
+			'jlife_report_changed',
+			jlife_challenges_hide_share(
+				$org,
+				$share,
+				'x',
+				array(
+					'incarnation' => 1,
+					'version'     => '2026-11-30 09:00:00',
+				)
+			)->get_error_code(),
+			'another edit'
+		);
+		$this->assertSame( 'shared', jlife_challenges_find_share( $share )['status'] );
+		$this->assertStringNotContainsString( 'share_hidden', $this->log() );
+		$this->assertTrue(
+			jlife_challenges_hide_share(
+				$org,
+				$share,
+				'Off-topic',
+				array(
+					'incarnation' => 1,
+					'version'     => '2026-11-30 10:00:00',
+				)
+			)
+		);
+		$this->assertSame( 'hidden', jlife_challenges_find_share( $share )['status'] );
+
+		$share2 = $this->post( 'b', 'other-post' )['share'];
+		$reply  = $this->reply( 'a', $share2 );
+		$this->assertTrue( jlife_challenges_hide_reply( $org, $reply, 'Once' ) );
+		$this->assertSame( 'jlife_report_changed', jlife_challenges_hide_reply( $org, $reply, 'Twice' )->get_error_code(), 'only a visible reply' );
+		$this->assertSame( 'Once', (string) $wpdb->get_var( $wpdb->prepare( 'SELECT hidden_reason FROM ' . jlife_challenges_table( 'share_replies' ) . ' WHERE id = %d', $reply ) ) );
+	}
+
+	/**
+	 * Account deletion removes the person's kept reply drafts, and nobody else's (review item 3).
+	 */
+	public function test_purge_removes_reply_drafts() {
+		global $wpdb;
+		$a = $this->u['a'];
+		$b = $this->u['b'];
+		set_transient( jlife_challenges_reply_draft_key( $a, 7 ), self::REASON, 900 );
+		set_transient( jlife_challenges_reply_draft_key( $a, 8 ), self::REASON, 900 );
+		set_transient( jlife_challenges_reply_draft_key( $b, 7 ), 'keep', 900 );
+		jlife_challenges_purge_user_data( $a );
+		$left = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", '%' . $wpdb->esc_like( 'jlife_reply_draft_' ) . '%' ) );
+		sort( $left );
+		$this->assertSame( array( '_transient_jlife_reply_draft_' . $b . '_7', '_transient_timeout_jlife_reply_draft_' . $b . '_7' ), $left );
+	}
+
+	/**
 	 * The Report control: on others' posts and replies only, carrying the posting and version.
 	 */
 	public function test_report_controls_render() {

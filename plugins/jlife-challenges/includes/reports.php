@@ -364,16 +364,11 @@ function jlife_challenges_hide_reply( $actor, $reply_id, $reason ) {
 	}
 	$reason = mb_substr( sanitize_text_field( (string) $reason ), 0, 200 );
 	global $wpdb;
-	$wpdb->update(
-		jlife_challenges_table( 'share_replies' ),
-		array(
-			'status'        => 'hidden',
-			'hidden_reason' => $reason,
-		),
-		array( 'id' => (int) $reply_id ),
-		array( '%s', '%s' ),
-		array( '%d' )
-	);
+	// Only a still-visible reply: a reply hidden or deleted since the check is not touched.
+	$n = (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . jlife_challenges_table( 'share_replies' ) . " SET status = 'hidden', hidden_reason = %s WHERE id = %d AND status = 'visible'", $reason, (int) $reply_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table name from $wpdb->prefix.
+	if ( 0 === $n ) {
+		return new WP_Error( 'jlife_report_changed', __( 'This item has changed or been removed since it was reported, so it cannot be hidden through this report.', 'jlife-challenges' ) );
+	}
 	jlife_challenges_audit( (int) $actor, 'reply_hidden', 'share_reply', (int) $reply_id, $target['campaign_id'], array( 'group_id' => $target['group_id'] ) );
 	return true;
 }
@@ -411,7 +406,15 @@ function jlife_challenges_resolve_report( $actor, $report_id, $action, $reason =
 				return new WP_Error( 'jlife_report_reason', __( 'Give a short reason. The author sees it.', 'jlife-challenges' ) );
 			}
 			$r = 'share' === $target['kind']
-				? jlife_challenges_hide_share( (int) $actor, $target['item_id'], $reason )
+				? jlife_challenges_hide_share(
+					(int) $actor,
+					$target['item_id'],
+					$reason,
+					array(
+						'incarnation' => (int) $report['incarnation'],
+						'version'     => (string) $report['version'],
+					)
+				)
 				: jlife_challenges_hide_reply( (int) $actor, $target['item_id'], $reason );
 			if ( is_wp_error( $r ) ) {
 				return $r;
@@ -437,13 +440,19 @@ function jlife_challenges_resolve_report( $actor, $report_id, $action, $reason =
 
 /**
  * Delete what an account deletion (D15) must remove: reports the person sent
- * (their reasons) and reports about their posts and replies.
+ * (their reasons), reports about their posts and replies, and reports about
+ * other people's replies under their posts (those replies go with the posts).
+ * Runs before the person's group_shares rows are deleted.
  *
  * @param int $user_id Deleted user.
  */
 function jlife_challenges_purge_user_reports( $user_id ) {
 	global $wpdb;
-	$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . jlife_challenges_table( 'content_reports' ) . ' WHERE reporter_id = %d OR author_id = %d', (int) $user_id, (int) $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table name from $wpdb->prefix.
+	$t = jlife_challenges_table( 'content_reports' );
+	$s = jlife_challenges_table( 'group_shares' );
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE reporter_id = %d OR author_id = %d OR share_id IN ( SELECT id FROM {$s} WHERE user_id = %d )", (int) $user_id, (int) $user_id, (int) $user_id ) );
+	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 }
 
 /**
