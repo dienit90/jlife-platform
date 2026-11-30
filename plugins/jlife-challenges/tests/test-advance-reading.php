@@ -207,6 +207,9 @@ class Test_Advance_Reading extends Jlife_Challenges_TestCase {
 		$this->set_now( '2026-12-10 12:00:00' );
 		$made = jlife_challenges_start_group( $this->s['starter'], 'Early Alpha' );
 		$this->assertIsArray( $made );
+		$this->assertSame( 'unavailable', jlife_challenges_day_view( $this->s['starter'], 'd003' )['state'], 'a group of one does not read ahead' );
+		$enrollment = jlife_challenges_active_enrollment( $this->campaign, $this->s['member'] );
+		$this->assertIsInt( jlife_challenges_add_membership( $this->u['organizer'], $enrollment, jlife_challenges_get_group( (int) $made['id'] ) ) );
 		$this->assertSame( 'active', jlife_challenges_day_view( $this->s['starter'], 'd003' )['state'] );
 		$this->assertSame( 'unavailable', jlife_challenges_day_view( $this->s['member'], 'd003' )['state'] );
 		$this->assertIsInt( jlife_challenges_save_draft( $this->s['starter'], $this->campaign, 'd003', 'early draft' ) );
@@ -240,6 +243,65 @@ class Test_Advance_Reading extends Jlife_Challenges_TestCase {
 
 		$this->assertTrue( jlife_challenges_leave_group( $this->s['starter'], $this->s['group'] ) );
 		$this->assertFalse( jlife_challenges_can_read_ahead( $this->s['starter'], $campaign ) );
+	}
+
+	/**
+	 * A starter alone in their group cannot read ahead; the right follows the
+	 * group's size at each request (at least two active members, the starter included).
+	 */
+	public function test_a_group_of_one_cannot_read_ahead() {
+		$campaign = jlife_challenges_get_campaign( $this->campaign );
+		$lone     = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$this->assertIsInt( jlife_challenges_enroll_solo( $lone, $this->campaign, 'adult' ) );
+		$made = jlife_challenges_start_group( $lone, 'Lone' );
+		$this->assertIsArray( $made );
+		$this->assertSame( 1, jlife_challenges_active_member_count( (int) $made['id'] ) );
+
+		$this->assertFalse( jlife_challenges_can_read_ahead( $lone, $campaign ) );
+		$this->assertSame( 'unavailable', jlife_challenges_day_view( $lone, 'd002' )['state'] );
+		$this->assertWPError( jlife_challenges_save_draft( $lone, $this->campaign, 'd002', 'no' ) );
+		$this->assertWPError( jlife_challenges_submit( $lone, $this->campaign, 'd002', $this->soap() ) );
+		$this->assertFalse( jlife_challenges_marathon_view( $lone )['cells'][2]['ahead'] );
+		$this->assertSame( 0, $this->ledger_rows( $lone ) );
+		$this->assertIsArray( jlife_challenges_submit( $lone, $this->campaign, 'd001', $this->soap() ), 'an open day is unchanged' );
+
+		// Someone joins: the right opens.
+		$friend = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$this->assertIsInt( jlife_challenges_enroll( $this->u['organizer'], $friend, (int) $made['id'] ) );
+		$this->assertTrue( jlife_challenges_can_read_ahead( $lone, $campaign ) );
+		$this->assertFalse( jlife_challenges_can_read_ahead( $friend, $campaign ), 'still only the starter' );
+		$early = jlife_challenges_submit( $lone, $this->campaign, 'd002', $this->soap( 'ahead' ) );
+		$this->assertSame( 1, $early['points'] );
+		$this->assertIsInt( jlife_challenges_share( $lone, $early['entry_id'], (int) $made['id'] ) );
+
+		// They leave: the right closes; the point and the scheduled share stay.
+		$this->assertTrue( jlife_challenges_leave_group( $friend, (int) $made['id'] ) );
+		$this->assertFalse( jlife_challenges_can_read_ahead( $lone, $campaign ) );
+		$this->assertWPError( jlife_challenges_save_draft( $lone, $this->campaign, 'd003', 'no' ) );
+		$this->assertCount( 2, $this->ledger( $lone ) );
+		$this->assertSame( 'scheduled', $this->share_row( $early['entry_id'], (int) $made['id'] )['status'] );
+		$this->set_now( self::DAY2_OPENS );
+		jlife_challenges_release_due_shares();
+		$this->assertSame( 'shared', $this->share_row( $early['entry_id'], (int) $made['id'] )['status'] );
+	}
+
+	/**
+	 * Members who left the campaign do not count, and one started group with
+	 * company is enough for a starter of two.
+	 */
+	public function test_only_active_members_count_and_any_started_group_with_company_is_enough() {
+		$campaign = jlife_challenges_get_campaign( $this->campaign );
+		$beta     = jlife_challenges_start_group( $this->s['starter'], 'Beta' );
+		$this->assertIsArray( $beta );
+		$this->assertTrue( jlife_challenges_can_read_ahead( $this->s['starter'], $campaign ), 'Alpha has two; Beta has one' );
+
+		$this->assertTrue( jlife_challenges_remove_member( $this->u['organizer'], $this->campaign, $this->s['member'] ) );
+		$this->assertSame( 1, jlife_challenges_active_member_count( $this->s['group'] ) );
+		$this->assertFalse( jlife_challenges_can_read_ahead( $this->s['starter'], $campaign ), 'both groups are now one person' );
+
+		$friend = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$this->assertIsInt( jlife_challenges_enroll( $this->u['organizer'], $friend, (int) $beta['id'] ) );
+		$this->assertTrue( jlife_challenges_can_read_ahead( $this->s['starter'], $campaign ) );
 	}
 
 	// ----- Scheduling ------------------------------------------------------

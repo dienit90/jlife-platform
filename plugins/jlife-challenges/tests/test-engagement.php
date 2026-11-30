@@ -43,7 +43,11 @@ class Test_Engagement extends Jlife_Challenges_TestCase {
 		$this->set_now( '2026-12-22 18:00:00' ); // Day 3.
 		$this->assertIsArray( jlife_challenges_submit( $this->u['d'], $this->campaign, 'd001', $this->soap( 'LATE-D-MARKER' ) ) );
 		$started = jlife_challenges_active_memberships( $this->campaign, $this->u['e'] )[0]['group_id'];
+		// Reading ahead needs a second member (§4i); they leave the campaign afterwards, so no count changes.
+		$guest = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$this->assertIsInt( jlife_challenges_enroll( $this->u['organizer'], $guest, (int) $started ) );
 		$this->assertIsArray( jlife_challenges_save_and_share( $this->u['e'], $this->campaign, 'd005', $this->soap( 'AHEAD-E-MARKER' ), array( (int) $started ) ) );
+		$this->assertTrue( jlife_challenges_remove_member( $this->u['organizer'], $this->campaign, $guest ) );
 
 		// Stored times come from the real clock; pin them to the test calendar.
 		global $wpdb;

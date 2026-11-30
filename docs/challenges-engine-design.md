@@ -422,14 +422,14 @@ Rules the tests pin down:
 
 Owner-approved rule (#209, 2026-11-22). Two separate, explicit actions. **Starter** means the existing active `starter` membership: no WordPress role, no admin access.
 
-**Who may read ahead.** `jlife_challenges_can_read_ahead()`: the campaign is `running` or `upcoming`, the person has an active enrollment in it, and an active `starter` membership in an **active** group of that same campaign. Everyone else keeps the rule that a day must have opened in campaign time. A `closed`, `draft` or `ended` campaign never opens extra days. The same check sits in `jlife_challenges_resolve_day()`, so the page, the REST autosave and the submit are one path.
+**Who may read ahead.** `jlife_challenges_can_read_ahead()`: the campaign is `running` or `upcoming`, the person has an active enrollment in it, and an active `starter` membership in an **active** group of that same campaign **that has at least 2 active members, the starter included** (`JLIFE_CHALLENGES_READ_AHEAD_MIN_MEMBERS`; owner decision 2026-11-29, so starting a group of one does not unlock future days). A member counts while their membership and enrollment are active. The size is checked at each request: the right stops when the others leave or are removed and returns when someone joins; future days already submitted keep their points, and shares already scheduled still release on their day. Everyone else keeps the rule that a day must have opened in campaign time. A `closed`, `draft` or `ended` campaign never opens extra days. The same check sits in `jlife_challenges_resolve_day()`, so the page, the REST autosave and the submit are one path.
 
 | Actor / case | Open a future day | Draft / submit a future day | Schedule a group share | See a scheduled share (any read) |
 |---|---|---|---|---|
-| Starter of group A (active, campaign running or upcoming) | ✅ Scripture and Ready devotional only | ✅ the normal entry flow; scored at once | ✅ to **A** only | ✅ own, as "Scheduled for…", with update and withdraw |
+| Starter of group A (active, campaign running or upcoming, A has 2+ active members) | ✅ Scripture and Ready devotional only | ✅ the normal entry flow; scored at once | ✅ to **A** only | ✅ own, as "Scheduled for…", with update and withdraw |
 | Same person, asking for group B where they are only a member | ✅ (the right is "starter of any group") | ✅ | ❌ denied; nothing is copied to B | own only |
 | Ordinary member, solo reader, member of A who is not its starter | ❌ "not available" (page, `?day=`, REST, POST) | ❌ | ❌ | ❌ never: not in My Group, counts, previews, Today, `/share`, REST |
-| Former starter (left, removed, role lost), starter of a disabled group, starter of another campaign | ❌ | ❌ | ❌ | ❌ |
+| Former starter (left, removed, role lost), starter of a disabled group, starter of another campaign, starter alone in every group they start | ❌ | ❌ | ❌ | ❌ |
 | Starter of a **closed** campaign | ❌ read-only as today | ❌ | ❌ (withdrawing stays allowed) | own only |
 | Organizer, site admin, anonymous, magic-link actor | ❌ | ❌ | ❌ | ❌ (organizers hide by ID only, D17) |
 
