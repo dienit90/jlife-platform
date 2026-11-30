@@ -20,6 +20,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// A starter reads ahead only while their group has at least this many active members, themselves included (§4i).
+const JLIFE_CHALLENGES_READ_AHEAD_MIN_MEMBERS = 2;
+
 /**
  * The uniform denial (no hint whether the object exists).
  *
@@ -214,6 +217,12 @@ function jlife_challenges_can_read_progress( $viewer_user_id, $subject_user_id )
  * screen and no access to anyone's entries. A closed, draft or ended campaign
  * never opens extra days.
  *
+ * The group must also have at least JLIFE_CHALLENGES_READ_AHEAD_MIN_MEMBERS
+ * active members, counting the starter: starting a group of one is not a way to
+ * unlock future days. The right follows the group's size at each request, so it
+ * stops when the others leave and comes back when someone joins. Points already
+ * earned and shares already scheduled are not touched (§4i).
+ *
  * @param int        $user_id  User ID.
  * @param array|null $campaign Campaign row.
  * @return bool
@@ -223,11 +232,26 @@ function jlife_challenges_can_read_ahead( $user_id, $campaign ) {
 		return false;
 	}
 	foreach ( jlife_challenges_active_memberships( (int) $campaign['id'], (int) $user_id ) as $m ) {
-		if ( 'starter' === $m['role'] ) {
+		if ( 'starter' === $m['role'] && jlife_challenges_active_member_count( (int) $m['group_id'] ) >= JLIFE_CHALLENGES_READ_AHEAD_MIN_MEMBERS ) {
 			return true;
 		}
 	}
 	return false;
+}
+
+/**
+ * How many people are active in this group: an active membership and an active
+ * enrollment, as jlife_challenges_active_memberships() counts them.
+ *
+ * @param int $group_id Group ID.
+ * @return int
+ */
+function jlife_challenges_active_member_count( $group_id ) {
+	global $wpdb;
+	$m = jlife_challenges_table( 'group_members' );
+	$e = jlife_challenges_table( 'enrollments' );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
+	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$m} m JOIN {$e} e ON e.id = m.enrollment_id AND e.status = 'active' WHERE m.group_id = %d AND m.status = 'active'", (int) $group_id ) );
 }
 
 /**
