@@ -94,6 +94,15 @@ contact details, credentials, exports/screenshots from private systems
 (ChMeetings, Disciple.Tools, Gmail, Calendar), or unlicensed content. Sample
 data uses fake `.test` identities only.
 
+## Local browser QA records
+
+Keep browser QA reports, session handoffs and screenshots outside the Git
+checkout, in `../work-records/latoc/qa/` relative to this repository root.
+Read [Browser QA work records](docs/browser-qa.md) before preparing or running
+a QA round; it explains the folders and how to find historical evidence.
+Resolve older handoffs' report-folder placeholders to that location's
+`reports/` directory, rather than the repository root.
+
 ## Engineering discipline
 
 - Every participant-data read/write goes through the `jlife-huddles` gate
