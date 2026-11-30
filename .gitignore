@@ -21,6 +21,11 @@ plugins/*/composer.lock
 .DS_Store
 Thumbs.db
 
+# Local browser QA work records live outside the checkout; see docs/browser-qa.md.
+# Guard against accidentally staging files recreated in their former locations.
+/report-*.md
+/.claude/qa/
+
 # Cloud-session dev runtime (bin/cloud-dev.sh): WordPress copy, WP-CLI, logs
 /.cloud-dev/
 .phpunit.result.cache
