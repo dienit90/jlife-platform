@@ -26,6 +26,7 @@ Related: [#49](https://github.com/i12know/jlife-platform/issues/49) (spec); #60 
 | `soap_revisions` | `id`, `entry_id`, `revision`, `body`, `saved_at` | Edit history after submission (D3) |
 | `score_ledger` | `id`, `campaign_id`, `user_id`, `day_id`, `entry_id`, `points` (0/1), `status` (`earned`/`late_no_point`/`removed_by_review`), `reason`, `source` (`platform`/`review`), `engine`, `engine_version` (which scoring engine awarded the row; #98), `created_at`; **UNIQUE (`campaign_id`, `user_id`, `day_id`)** | Written once per person and day, append-only: points are never taken back. Review changes (P1) go through an audited path |
 | `group_shares` | `id`, `entry_id`, `user_id`, `group_id`, `campaign_id`, `day_id`, `body` (snapshot of the **whole** entry; #98), `status` (`shared`/`removed`/`hidden`), `hidden_reason`, timestamps; **UNIQUE (`entry_id`, `group_id`)** | A **snapshot**: editing the private SOAP never changes it; sharing again replaces it. One row per entry **per group**: a share to group A is a different row from a share to group B and is read only through group A's feed |
+| `share_encouragements` | `id`, `share_id`, `incarnation`, `user_id`, `group_id`, `campaign_id`, `created`; **UNIQUE (`share_id`, `user_id`)** | Encourage (#298, §4m): one per person per post, bound to the post's incarnation (`group_shares.incarnation`, DB version 10). No text. Deleted when the post is removed or the account is deleted |
 | `reminder_prefs` | `id`, `campaign_id`, `user_id`, `opted_in`, `opted_out` (both nullable), `consent_version`, `locale` (`en_US`/`vi`), `updated`; **UNIQUE (`campaign_id`, `user_id`)** | Daily reading reminder choices (#63 Phase B, §4d). No email address in the table; absence of a row means no reminders |
 | `reminder_sends` | `id`, `campaign_id`, `day_key`, `user_id`, `status` (`queued`/`accepted`/`failed`/`skipped`/`cancelled`), `attempts`, `next_attempt`, `last_error_class` (nullable), `created`, `updated`; **UNIQUE (`campaign_id`, `day_key`, `user_id`)** | Daily reminder queue and log (#63 Phase B, §4e). Only IDs, a status, counters, times and a fixed class: **no email address, subject, body or raw error**. The UNIQUE key is the duplicate guard. Purged with the account |
 | `audit_log` | `id`, `actor_user_id`, `action`, `object_type`, `object_id`, `campaign_id`, `detail` (JSON, **never SOAP text**), `created_at` | Enrollment changes, moves, review actions, hides, exports |
@@ -527,6 +528,37 @@ Definitions the tests pin down:
   - **Membership on each day.** A reflection counts for a group only if its author was in the group on that reading day's date (campaign time), from `joined_at` up to `left_at`. A late joiner's catch-up days stay out, and a person who left still counts for the days they were in. Someone who left and came back counts from their latest join, since there is one membership row per person and group. Shares belong to their group by reading day.
   - **Small groups.** A group with fewer than `JLIFE_CHALLENGES_ENGAGEMENT_MIN_GROUP` (5) current members shows only its size: in a very small group a count points at a person. This also covers groups with minors. Pick a group size of 5 or more before showing anything that involves them.
   - The Daily view, the CSV, the score export and `jlife_challenges_day_counts()` use the same rule (§4h), through `jlife_challenges_membership_spans()` and `jlife_challenges_groups_on_date()`.
+
+### 4m. Encourage on group shares (#298 Slice 1)
+
+**Amends D6** ([#55](https://github.com/i12know/jlife-platform/issues/55)), which left reactions out of the MVP, with the owner's approval of 2026-11-30 on [#298](https://github.com/i12know/jlife-platform/issues/298). Replies (Slice 2) are not part of this section. A member taps **Encourage** under a released post another member shared to their group. It is one reversible acknowledgment per person per post, with no points, ranking, streak or notification. The group sees a count, and tapping the count shows the first names (`jlife_challenges_feed_name()`, the feed convention). Off by default; an organizer switches it on in **J-Life → Groups** (option `jlife_challenges_encourage_enabled`, audited as `encourage_toggled`). Code: `includes/encouragements.php`.
+
+| Actor / case | See count and first names | Encourage / take back | Notes |
+|---|---|---|---|
+| Active member of THAT group, post `shared` | ✅ | ✅ on others' posts; never one's own | Desired state, idempotent: UNIQUE (`share_id`, `user_id`) |
+| Author of the post | ✅ on their own post | ❌ own post | |
+| Member of another group, solo reader, former member, disabled group, anonymous | ❌ | ❌ uniform `jlife_denied` | Same as reading the feed (§4) |
+| Post `scheduled`, `hidden` (D17) or `removed` | ❌ nothing shown, counts hide too | ❌ | Hidden keeps its rows for moderation; removed deletes them |
+| Closed campaign (§3c) | ✅ read-only | ❌ `jlife_campaign_closed`, for current members too | A former member can still withdraw theirs (row below): that only removes their own acknowledgments |
+| Guardian consent required and missing (D19) | ✅ | ❌ | Same rule as sharing |
+| Former member, own encouragements in a group they left | The group name only, on `/share` (no number: a count that drops would hint that someone there removed a post) | ✅ withdraw all of theirs in that group | Never the posts, other people or their names (owner decision 4) |
+| Organizer | ❌ no browsing | ❌ | Counts are not on the Engagement page in Slice 1 |
+
+**Reused share IDs.** `group_shares` is UNIQUE (`entry_id`, `group_id`), so a removed post that is shared again keeps its ID. `group_shares.incarnation` (DB version 10) goes up by one when a `removed` row is posted again. Each encouragement stores the incarnation it was given for; the button carries it; the insert reads the post in the same statement and lands only while the post is `shared` and still that incarnation. Otherwise the tap is refused as stale (`jlife_encourage_stale`). A row left over from an earlier posting (a removal racing a tap) is taken over by the next tap rather than blocking it, and removal cleanup deletes only rows up to the posting being removed, so it never touches a newer posting.
+
+**Lifecycle.**
+- Removing a post (`jlife_challenges_unshare()`) or withdrawing a scheduled one deletes its encouragements, like its photo copy (#244). A re-share starts at zero.
+- Editing (sharing the day again without removing) keeps them.
+- Account deletion (D15) deletes the person's encouragements and every encouragement on their posts.
+- Test-campaign removal clears `share_encouragements` with the other campaign tables. **The pilot purge (#186) is not built yet; when it is, it must clear this table too.**
+- Encouragements are never copied by rollover (§3d).
+
+**Known limits of Slice 1.**
+- After a campaign ends (e.g. the Dec 20 rollover), `/share` lists only the current campaign, so a person cannot take back encouragements in the previous campaign's groups. Past campaigns are read-only, as for shares; a withdraw path there would follow the past-campaigns page (`past-campaigns.php`) if the owner wants it.
+- The Engagement page (§4l) does not count encouragements.
+- Today's starter-thoughts panel (#209) links to the same post in My Group ("See it in My Group", `/group/?g=ID#jl-post-ID`) only while Encourage is on, so turning the feature off restores Today exactly as before. Showing the link regardless is a one-line change if the owner prefers it.
+
+**Data.** `share_encouragements`: `id`, `share_id`, `incarnation`, `user_id`, `group_id`, `campaign_id`, `created`. No text, ever. Not in logs, exports or notifications.
 
 ## 5. Required tests (written first; CI)
 

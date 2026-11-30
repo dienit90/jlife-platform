@@ -26,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
  * Page slug, and the operations the page's forms can post.
  */
 const JLIFE_CHALLENGES_GROUPS_PAGE = 'jlife-groups';
-const JLIFE_CHALLENGES_GROUPS_OPS  = array( 'create', 'rename', 'regenerate', 'revoke', 'add', 'move', 'remove', 'disable', 'enable', 'limits' );
+const JLIFE_CHALLENGES_GROUPS_OPS  = array( 'create', 'rename', 'regenerate', 'revoke', 'add', 'move', 'remove', 'disable', 'enable', 'limits', 'encourage' );
 
 add_action( 'admin_menu', 'jlife_challenges_groups_admin_menu', 20 );
 
@@ -140,7 +140,7 @@ function jlife_challenges_groups_admin_error_code( WP_Error $error ) {
  *
  * @param string $method 'GET' or 'POST' (only POST changes anything).
  * @param array  $fields Request fields.
- * @return array { code, group_id, reveal } where code is forbidden|bad_method|bad_op|bad_nonce|duplicate|bad_days|not_allowed|name_invalid|limit|already|same_group|confirm_needed|enable_limit|failed or the success code created|renamed|invite_reset|invite_revoked|member_added|member_removed|member_moved|group_disabled|group_enabled|limits_saved (or limits_invalid).
+ * @return array { code, group_id, reveal } where code is forbidden|bad_method|bad_op|bad_nonce|duplicate|bad_days|not_allowed|name_invalid|limit|already|same_group|confirm_needed|enable_limit|failed or the success code created|renamed|invite_reset|invite_revoked|member_added|member_removed|member_moved|group_disabled|group_enabled|limits_saved (or limits_invalid)|encourage_on|encourage_off.
  */
 function jlife_challenges_groups_admin_apply( $method, array $fields ) {
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -172,6 +172,11 @@ function jlife_challenges_groups_admin_apply( $method, array $fields ) {
 			return jlife_challenges_groups_admin_result( 'jlife_denied' === $set->get_error_code() ? 'not_allowed' : 'limits_invalid' );
 		}
 		return jlife_challenges_groups_admin_result( 'limits_saved' );
+	}
+	if ( 'encourage' === $op ) {
+		$on  = ! empty( $fields['encourage'] );
+		$set = jlife_challenges_set_encourage_enabled( get_current_user_id(), $on );
+		return jlife_challenges_groups_admin_result( is_wp_error( $set ) ? 'not_allowed' : ( $on ? 'encourage_on' : 'encourage_off' ) );
 	}
 
 	$actor   = get_current_user_id();
@@ -296,6 +301,7 @@ function jlife_challenges_groups_admin_load() {
 			'confirm'     => isset( $_POST['jl_confirm'] ) && '1' === sanitize_key( wp_unslash( $_POST['jl_confirm'] ) ),
 			'max_groups'  => isset( $_POST['jl_max_groups'] ) ? absint( $_POST['jl_max_groups'] ) : 0,
 			'max_started' => isset( $_POST['jl_max_started'] ) ? absint( $_POST['jl_max_started'] ) : 0,
+			'encourage'   => isset( $_POST['jl_encourage_on'] ) && '1' === sanitize_key( wp_unslash( $_POST['jl_encourage_on'] ) ),
 		)
 	);
 	// phpcs:enable
@@ -385,6 +391,8 @@ function jlife_challenges_groups_admin_notice_text( $code ) {
 		'group_disabled' => __( 'Group disabled. Its invite code no longer works and its members cannot read its feed. Nothing was deleted.', 'jlife-challenges' ),
 		'group_enabled'  => __( 'Group enabled. Its members can read its feed again, and its invite code works again if it has not expired or been revoked.', 'jlife-challenges' ),
 		'limits_saved'   => __( 'Group limits saved. Nobody was removed from a group.', 'jlife-challenges' ),
+		'encourage_on'   => __( 'Encourage is on. Members can now encourage each other\'s posts in My Group.', 'jlife-challenges' ),
+		'encourage_off'  => __( 'Encourage is off. The button and counts are hidden; nothing was deleted.', 'jlife-challenges' ),
 	);
 	$errors = array(
 		'name_invalid'   => jlife_challenges_clean_group_name( '' )->get_error_message(),
@@ -590,6 +598,28 @@ function jlife_challenges_groups_admin_limits_html( $base, $campaign_id ) {
 			. '<p><label for="jl-max-started">' . esc_html__( 'Most groups one adult can start', 'jlife-challenges' ) . '</label> '
 			. $select( 'jl-max-started', 'jl_max_started', jlife_challenges_max_started_groups() ) . '</p>'
 			. '<p><button type="submit" class="button">' . esc_html__( 'Save group limits', 'jlife-challenges' ) . '</button></p>'
+		)
+		. jlife_challenges_groups_admin_encourage_html( $base, $campaign_id );
+}
+
+/**
+ * The Encourage switch (#298): off by default; applies to every campaign.
+ *
+ * @param string $base        The page address.
+ * @param int    $campaign_id Campaign in view (kept after the save).
+ * @return string Escaped HTML.
+ */
+function jlife_challenges_groups_admin_encourage_html( $base, $campaign_id ) {
+	$on = jlife_challenges_encourage_enabled();
+	return '<h2>' . esc_html__( 'Encourage', 'jlife-challenges' ) . '</h2>'
+		. '<p>' . esc_html__( 'Lets members tap Encourage under each other\'s posts in My Group. Only members of that group see the count and, on tap, the first names. It never affects points. Switching it off hides the button and counts without deleting anything.', 'jlife-challenges' ) . '</p>'
+		. jlife_challenges_groups_admin_form(
+			$base,
+			'encourage',
+			0,
+			'<input type="hidden" name="jl_campaign_id" value="' . (int) $campaign_id . '">'
+			. '<p><label><input type="checkbox" name="jl_encourage_on" value="1"' . checked( $on, true, false ) . '> ' . esc_html__( 'Show the Encourage button in My Group', 'jlife-challenges' ) . '</label></p>'
+			. '<p><button type="submit" class="button">' . esc_html__( 'Save', 'jlife-challenges' ) . '</button></p>'
 		);
 }
 

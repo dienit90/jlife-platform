@@ -177,3 +177,9 @@ h1{font-size:1.5rem;margin:.5rem 0}h2{font-size:1.25rem;margin:.25rem 0 .5rem}h3
 .jl-launcher-hint[hidden]{display:none}
 .jl-launcher-hint p{margin:0 0 .25rem}
 .jl-launcher-hint .jl-button{width:auto;min-height:44px;margin:.25rem 0 0}
+/* Encourage (#298): one quiet row under a post; the count opens to first names. */
+.jl-encourage{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.5rem 0 0}
+.jl-encourage form{margin:0}
+.jl-encourage-btn[aria-pressed="true"]{border-color:var(--accent,currentColor);font-weight:600}
+.jl-encouragers summary{cursor:pointer}
+.jl-encouragers p{margin:.25rem 0 0}

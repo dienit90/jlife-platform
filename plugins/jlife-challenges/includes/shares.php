@@ -90,7 +90,7 @@ function jlife_challenges_share( $user_id, $entry_id, $group_id ) {
 		$wpdb->prepare(
 			"INSERT INTO {$t} (entry_id, user_id, group_id, campaign_id, day_key, body, status, advance, hidden_reason, created, updated)
 			VALUES (%d, %d, %d, %d, %s, %s, %s, %d, '', %s, %s)
-			ON DUPLICATE KEY UPDATE body = IF(status = 'hidden', body, VALUES(body)), advance = IF(status = 'hidden', advance, IF(VALUES(advance) = 1, 1, IF(status IN ('scheduled', 'shared'), advance, 0))), status = IF(status = 'hidden', 'hidden', VALUES(status)), updated = VALUES(updated)",
+			ON DUPLICATE KEY UPDATE incarnation = IF(status = 'removed', incarnation + 1, incarnation), body = IF(status = 'hidden', body, VALUES(body)), advance = IF(status = 'hidden', advance, IF(VALUES(advance) = 1, 1, IF(status IN ('scheduled', 'shared'), advance, 0))), status = IF(status = 'hidden', 'hidden', VALUES(status)), updated = VALUES(updated)",
 			(int) $entry_id,
 			(int) $user_id,
 			$group_id,
@@ -241,6 +241,7 @@ function jlife_challenges_unshare( $user_id, $share_id ) {
 		return new WP_Error( 'jlife_unshare_failed', __( 'Your post could not be removed. Please try again.', 'jlife-challenges' ) );
 	}
 	jlife_challenges_delete_share_photo( (int) $share_id ); // The shared copy of a photo goes with the text (#244).
+	jlife_challenges_delete_share_encouragements( (int) $share_id, (int) ( $share['incarnation'] ?? 1 ) ); // So does its encouragement: a re-share starts fresh (#298).
 	jlife_challenges_audit( $user_id, 'scheduled' === $share['status'] ? 'share_withdrawn' : 'share_removed', 'group_share', (int) $share_id, (int) $share['campaign_id'], array( 'group_id' => (int) $share['group_id'] ) );
 	return true;
 }
@@ -323,14 +324,16 @@ function jlife_challenges_group_feed( $viewer_user_id, $group_id, $limit = 50 ) 
 	$photos = jlife_challenges_share_photo_ids( array_column( (array) $rows, 'id' ) );
 	foreach ( $rows as $r ) {
 		$out[] = array(
-			'id'       => (int) $r['id'],
-			'author'   => jlife_challenges_feed_name( (int) $r['user_id'] ),
-			'day_key'  => $r['day_key'],
-			'body'     => (string) $r['body'],
-			'updated'  => $r['updated'],
-			'mine'     => (int) $r['user_id'] === (int) $viewer_user_id,
-			'leader'   => 1 === (int) $r['advance'],
-			'photo_id' => $photos[ (int) $r['id'] ] ?? 0,
+			'id'          => (int) $r['id'],
+			'author'      => jlife_challenges_feed_name( (int) $r['user_id'] ),
+			'day_key'     => $r['day_key'],
+			'body'        => (string) $r['body'],
+			'updated'     => $r['updated'],
+			'mine'        => (int) $r['user_id'] === (int) $viewer_user_id,
+			'leader'      => 1 === (int) $r['advance'],
+			'photo_id'    => $photos[ (int) $r['id'] ] ?? 0,
+			// Which posting of this row the viewer sees: share IDs are reused, so an Encourage tap carries it (#298).
+			'incarnation' => (int) ( $r['incarnation'] ?? 1 ),
 		);
 	}
 	return $out;
@@ -420,9 +423,11 @@ function jlife_challenges_can_schedule_share( $user_id, $campaign, $group_id ) {
  */
 function jlife_challenges_withdraw_share_row( $share_id ) {
 	global $wpdb;
+	$before  = jlife_challenges_find_share( (int) $share_id );
 	$changed = $wpdb->query( $wpdb->prepare( 'UPDATE ' . jlife_challenges_table( 'group_shares' ) . " SET status = 'removed', body = NULL, updated = %s WHERE id = %d AND status = 'scheduled'", current_time( 'mysql', true ), (int) $share_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table name from $wpdb->prefix.
 	if ( (int) $changed > 0 ) {
 		jlife_challenges_delete_share_photo( (int) $share_id );
+		jlife_challenges_delete_share_encouragements( (int) $share_id, (int) ( $before['incarnation'] ?? 1 ) );
 	}
 	return (int) $changed > 0;
 }

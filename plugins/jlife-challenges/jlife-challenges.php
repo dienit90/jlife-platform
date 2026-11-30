@@ -37,6 +37,7 @@ require_once __DIR__ . '/includes/soap.php';
 require_once __DIR__ . '/includes/scores.php';
 require_once __DIR__ . '/includes/photos.php';
 require_once __DIR__ . '/includes/shares.php';
+require_once __DIR__ . '/includes/encouragements.php';
 require_once __DIR__ . '/includes/reminders.php';
 require_once __DIR__ . '/includes/bible-choice.php';
 require_once __DIR__ . '/includes/language.php';

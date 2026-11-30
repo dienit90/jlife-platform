@@ -191,7 +191,21 @@ function jlife_challenges_group_view( $user_id, $group_id = 0 ) {
 	}
 	unset( $post );
 	$group = jlife_challenges_get_group( $chosen );
-	$role  = '';
+	if ( jlife_challenges_encourage_enabled() && $feed ) {
+		// Encouragement for every card in one query (#298); the feed above is already gated.
+		$enc = jlife_challenges_share_encouragements( $user_id, array_column( $feed, 'id' ) );
+		$can = jlife_challenges_can_encourage_in_group( $user_id, $group );
+		foreach ( $feed as &$post ) {
+			$post['encourage'] = ( $enc[ (int) $post['id'] ] ?? array(
+				'count' => 0,
+				'mine'  => false,
+				'names' => array(),
+				'more'  => 0,
+			) ) + array( 'can' => $can && ! $post['mine'] );
+		}
+		unset( $post );
+	}
+	$role = '';
 	foreach ( $groups as $g ) {
 		$role = $g['selected'] ? $g['role'] : $role;
 	}
@@ -243,6 +257,7 @@ function jlife_challenges_leader_thoughts( $viewer_user_id, $campaign, $day_key 
 				'author'     => jlife_challenges_feed_name( (int) $r['user_id'] ),
 				'body'       => (string) $r['body'],
 				'photo_id'   => $photos[ (int) $r['id'] ] ?? 0,
+				'share_id'   => (int) $r['id'],
 			);
 		}
 	}
