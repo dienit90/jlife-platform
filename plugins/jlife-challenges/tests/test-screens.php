@@ -393,8 +393,23 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 	 * nonce-protected logout and lands on the sign-in screen.
 	 */
 	public function test_signout_prompt() {
+		wp_update_user(
+			array(
+				'ID'           => $this->u['a'],
+				'first_name'   => 'Pat"Q&Co',
+				'display_name' => 'Pat Example',
+			)
+		);
+		wp_set_current_user( 0 );
+		wp_set_current_user( $this->u['a'] );
+		$name = jlife_challenges_feed_name( $this->u['a'] );
+		$this->assertStringStartsWith( 'Pat', $name );
 		$back   = jlife_challenges_screen_url( 'soap', 'd009' );
 		$dialog = jlife_challenges_signout_prompt( $back, true );
+		$this->assertStringContainsString( 'Sign out of J-Life?</h2>', $dialog );
+		$this->assertStringContainsString( '<p>' . esc_html( $name . ', you will need a new email code to sign back in.' ) . '</p>', $dialog, 'the first name, escaped' );
+		$this->assertStringNotContainsString( '"Q', $dialog );
+		$this->assertStringNotContainsString( 'Pat Example', $dialog );
 		$this->assertStringContainsString( '<form method="dialog">', $dialog, 'Cancel closes the dialog without leaving the page' );
 		$this->assertStringContainsString( esc_url( wp_logout_url( home_url( '/signin/' ) ) ), $dialog );
 		$this->assertStringContainsString( '_wpnonce=', $dialog );
@@ -1259,7 +1274,7 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 		$html = jlife_challenges_page_html( 'Today', $body, 'today', array( 'soap', 'reminder' ) );
 		$this->assertStringContainsString( 'assets/soap.js?v=10', $html );
 		$this->assertStringContainsString( 'assets/reminder.js?v=2', $html );
-		$this->assertStringContainsString( 'assets/screens.css?v=31', $html );
+		$this->assertStringContainsString( 'assets/screens.css?v=32', $html );
 		$this->assertStringNotContainsString( 'reminder.js', jlife_challenges_page_html( 'SOAP', '', 'today', 'soap' ) );
 	}
 }

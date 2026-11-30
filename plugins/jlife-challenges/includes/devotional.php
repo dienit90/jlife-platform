@@ -411,8 +411,8 @@ function jlife_challenges_is_guided( $view ) {
  * that, once Markdown and HTML formatting (tags, list markers, bold or italic
  * marks) is stripped, ends with "?" (or the full-width "？"). Instructions such as
  * "Write a few sentences…" or "Then press Submit." are left out, even when they
- * contain a "?" mid-line. The one place that decides it: the writing box's prefill
- * and the #210 word-count exclusion both use it, so they always agree.
+ * contain a "?" mid-line. The one place that decides it: the questions shown above
+ * the writing box and the #210 word-count exclusion both use it, so they always agree.
  *
  * @param string[] $lines Lines of a questions section.
  * @return string[] The question lines, formatting removed, in order, without repeats.
@@ -433,19 +433,30 @@ function jlife_challenges_extract_questions( $lines ) {
 }
 
 /**
- * The text a new, empty guided entry starts with (#225): the actual questions of
- * every guidance source, each on its own line, then blank lines for the answer.
- * '' when no source has a question.
+ * The actual questions of every guidance source, in order, without repeats.
+ *
+ * @param array[] $sources Sources from jlife_challenges_guidance_sources().
+ * @return string[]
+ */
+function jlife_challenges_guidance_questions( $sources ) {
+	$questions = array();
+	foreach ( (array) $sources as $source ) {
+		$questions = array_merge( $questions, jlife_challenges_extract_questions( (array) ( $source['questions']['lines'] ?? array() ) ) );
+	}
+	return array_values( array_unique( $questions ) );
+}
+
+/**
+ * The text a new guided entry used to start with (#225, removed from the box by
+ * #302): the questions, each on its own line, then blank lines. Drafts saved
+ * before then may hold exactly this, so the script still treats such a draft as
+ * untouched when it recovers a device backup. '' when no source has a question.
  *
  * @param array[] $sources Sources from jlife_challenges_guidance_sources().
  * @return string
  */
 function jlife_challenges_guidance_prefill( $sources ) {
-	$questions = array();
-	foreach ( (array) $sources as $source ) {
-		$questions = array_merge( $questions, jlife_challenges_extract_questions( (array) ( $source['questions']['lines'] ?? array() ) ) );
-	}
-	$questions = array_values( array_unique( $questions ) );
+	$questions = jlife_challenges_guidance_questions( $sources );
 	return $questions ? implode( "\n", $questions ) . "\n\n\n" : '';
 }
 
@@ -453,7 +464,7 @@ function jlife_challenges_guidance_prefill( $sources ) {
  * The devotional's printed questions, for #210's engine, so questions a person
  * copies into their reflection do not count as their words. Only Ready
  * devotionals of days that have opened (what the person could see), in both
- * languages. Exactly the questions the writing box prefills
+ * languages. Exactly the questions shown above the writing box
  * (jlife_challenges_extract_questions() over jlife_challenges_devotional_questions()).
  *
  * @param string[] $excluded Strings already excluded.

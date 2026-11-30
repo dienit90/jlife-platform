@@ -124,7 +124,7 @@ function jlife_challenges_page_html( $title, $body, $active = '', $script = '', 
 		. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
 		. jlife_challenges_launcher_head_tags()
 		. '<title>' . esc_html( $title ) . '</title>'
-		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=31' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
+		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=32' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
 		. $reader_css
 		. '</head><body>' . ( $public ? '' : '<nav class="jl-nav">' . $nav . '</nav>' ) . '<main>' . ( $public ? '' : jlife_challenges_practice_banner( get_current_user_id(), $active ) ) . $body . '</main>' . ( $public ? jlife_challenges_pilot_feedback_footer() : jlife_challenges_help_footer() ) . $dialog
 		. ( '' !== $dialog ? '<script src="' . esc_url( $base . 'nav.js?v=1' ) . '"></script>' : '' ) // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
@@ -191,11 +191,13 @@ function jlife_challenges_screen_url( $screen, $day = '' ) {
  * @return string
  */
 function jlife_challenges_signout_prompt( $back, $in_dialog ) {
+	/* translators: %s: the signed-in person's first name. */
+	$again  = sprintf( __( '%s, you will need a new email code to sign back in.', 'jlife-challenges' ), jlife_challenges_feed_name( get_current_user_id() ) );
 	$cancel = $in_dialog
 		? '<form method="dialog"><button class="jl-button" value="cancel" autofocus>' . esc_html__( 'Cancel', 'jlife-challenges' ) . '</button></form>'
 		: '<a class="jl-button" href="' . esc_url( $back ) . '">' . esc_html__( 'Cancel', 'jlife-challenges' ) . '</a>';
 	return '<h2 id="jl-signout-title">' . esc_html__( 'Sign out of J-Life?', 'jlife-challenges' ) . '</h2>'
-		. '<p>' . esc_html__( 'You will need a new email code to sign back in.', 'jlife-challenges' ) . '</p>'
+		. '<p>' . esc_html( $again ) . '</p>'
 		. '<div class="jl-actions">' . $cancel
 		. '<a class="jl-button jl-primary" href="' . esc_url( wp_logout_url( home_url( '/signin/' ) ) ) . '">' . esc_html__( 'Sign out', 'jlife-challenges' ) . '</a></div>';
 }
@@ -788,10 +790,10 @@ function jlife_challenges_is_submitted( $view ) {
 
 /**
  * The text for the textbox: the saved entry, or for a new one the heading
- * template. A new entry starts with the day's actual reflection question(s) when the
- * participant has guidance for it (#225), or blank when there are none; the scoring
- * engine plays no part. Saved text is returned as it is: only
- * an empty entry is ever seeded.
+ * template. When the participant has guidance for the day (#225) a new entry starts
+ * blank: the day's question is shown above the box, never typed into it (#302). The
+ * scoring engine plays no part. Saved text is returned as it is: only an empty entry
+ * is ever seeded.
  *
  * @param array $view Day view.
  * @return string
@@ -801,7 +803,7 @@ function jlife_challenges_entry_text( $view ) {
 	if ( '' !== trim( $body ) ) {
 		return $body;
 	}
-	return jlife_challenges_is_guided( $view ) ? jlife_challenges_guidance_prefill( jlife_challenges_view_guidance( $view ) ) : jlife_challenges_soap_template();
+	return jlife_challenges_is_guided( $view ) ? '' : jlife_challenges_soap_template();
 }
 
 /**
@@ -1183,11 +1185,25 @@ function jlife_challenges_render_soap_panel( $view, $state = array() ) {
 	// No reference chips here (#188): the reference is typed under S.
 	$box = '<textarea id="jl-text" name="jl_text" rows="16" maxlength="' . esc_attr( (string) JLIFE_CHALLENGES_BODY_MAX ) . '">' . esc_textarea( $text ) . '</textarea>';
 	if ( $guided ) {
-		// Guided (#225): the actual questions are real text in the box (a new entry only); SOAP is an optional extra and never replaces what is typed.
-		if ( $photos ) {
-			$help = '' !== $prefill ? __( 'Answer the question in the box below in your own words, or add a photo of your handwritten page.', 'jlife-challenges' ) : __( "Write about today's reading in your own words, or add a photo of your handwritten page.", 'jlife-challenges' );
+		// Guided (#225): the day's questions open from the instruction, above the box (#302); SOAP is an optional extra and never replaces what is typed.
+		$questions = jlife_challenges_guidance_questions( $sources );
+		if ( $questions ) {
+			// A native <details>: the instruction is its summary, so it opens by pointer or keyboard without any script and never touches the box.
+			$link = '<span class="jl-question-link">' . esc_html__( 'the question', 'jlife-challenges' ) . '</span>';
+			if ( $photos ) {
+				/* translators: %s: the words "the question", drawn as a link; selecting the sentence shows the day's question. */
+				$help = sprintf( esc_html__( 'Answer %s in your own words, or add a photo of your handwritten page.', 'jlife-challenges' ), $link );
+			} else {
+				/* translators: %s: the words "the question", drawn as a link; selecting the sentence shows the day's question. */
+				$help = sprintf( esc_html__( 'Answer %s in your own words.', 'jlife-challenges' ), $link );
+			}
+			$instruction = '<details class="jl-question"><summary class="jl-soap-def">' . $help . '</summary><div class="jl-question-body">';
+			foreach ( $questions as $question ) {
+				$instruction .= '<p>' . esc_html( $question ) . '</p>';
+			}
+			$instruction .= '</div></details>';
 		} else {
-			$help = '' !== $prefill ? __( 'Answer the question in the box below in your own words.', 'jlife-challenges' ) : __( "Write about today's reading in your own words.", 'jlife-challenges' );
+			$instruction = '<p class="jl-soap-def">' . esc_html( $photos ? __( "Write about today's reading in your own words, or add a photo of your handwritten page.", 'jlife-challenges' ) : __( "Write about today's reading in your own words.", 'jlife-challenges' ) ) . '</p>';
 		}
 		// The "Use SOAP" disclosure keeps its own definition line, "More" link and heading list (#225); #266 leaves it alone.
 		$soap_def = '<p class="jl-soap-def">' . esc_html__( 'SOAP = Scripture, Observation, Application, Prayer.', 'jlife-challenges' ) . ' <a href="#jlife-soap-help" class="jl-soap-more">' . esc_html__( 'More', 'jlife-challenges' ) . '</a>' . jlife_challenges_soap_help_page_link() . '</p>';
@@ -1196,7 +1212,7 @@ function jlife_challenges_render_soap_panel( $view, $state = array() ) {
 			$soap_how .= '<li><strong>' . esc_html( $headings[ $letter ] ) . '</strong> ' . esc_html( $guidance ) . '</li>';
 		}
 		$soap_how .= '</ul>';
-		$out      .= '<p class="jl-soap-def">' . esc_html( $help ) . '</p>'
+		$out      .= $instruction
 			. $box
 			. ( $photos ? jlife_challenges_render_photo_field( $photo ) : '' )
 			. '<details id="jlife-soap-help" class="jl-optional jl-guidance"><summary>' . esc_html__( 'Use SOAP', 'jlife-challenges' ) . '</summary>'

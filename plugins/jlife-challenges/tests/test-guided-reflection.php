@@ -3,9 +3,10 @@
  * The guided reflection box (#225, parts 1 and 2): the writing area follows the
  * guidance the participant has for the day (a Ready, released devotional in their
  * language), not the campaign's scoring engine; the actual reflection question(s)
- * are prefilled as editable text in a new, empty entry (corrected #225); and the
- * questions prefilled always agree with the text #210 leaves out of the word
- * count. Everything is made up.
+ * open from the instruction above an empty box and are never typed into it (#302);
+ * and the questions shown always agree with the text #210 leaves out of the word
+ * count, which still holds for drafts that have the question in them. Everything is
+ * made up.
  *
  * @package jlife-challenges
  */
@@ -59,6 +60,25 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 		return substr( $html, $from, $to - $from );
 	}
 
+	/**
+	 * The question panel above the box.
+	 *
+	 * @param string $html Writing panel.
+	 * @return string
+	 */
+	private function shown( $html ) {
+		return $this->between( $html, '<div class="jl-question-body">', '</div>' );
+	}
+
+	/**
+	 * What the box of a new entry held before #302: drafts saved then still have it.
+	 *
+	 * @return string
+	 */
+	private function old_prefill() {
+		return jlife_challenges_guidance_prefill( jlife_challenges_view_guidance( jlife_challenges_day_view( $this->u['a'] ) ) );
+	}
+
 	// -- Part 1: the mode ----------------------------------------------------
 
 	/**
@@ -78,24 +98,26 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * Guidance: My reflection, the question prefilled as text, Submit, optional non-destructive SOAP, no separate panel.
+	 * Guidance: My reflection, the question behind a disclosure, an empty box, Submit, optional non-destructive SOAP, no separate panel.
 	 */
-	public function test_guidance_shows_my_reflection_with_the_question_prefilled() {
+	public function test_guidance_shows_my_reflection_with_the_question_above_an_empty_box() {
 		$this->make_devotional( 'publish', $this->marked_content( array( self::QUESTION ) ) );
 		foreach ( array( 'soap-regex', 'reflection-v1' ) as $engine ) {
 			$this->use_engine( $engine );
 			$view = jlife_challenges_day_view( $this->u['a'] );
 			$this->assertTrue( jlife_challenges_is_guided( $view ), $engine );
-			$this->assertSame( self::QUESTION . "\n\n\n", jlife_challenges_entry_text( $view ), 'a new entry starts with the question on ' . $engine );
+			$this->assertSame( '', jlife_challenges_entry_text( $view ), 'a new entry starts empty on ' . $engine );
 			$form = jlife_challenges_render_soap_panel( $view );
 			$this->assertStringContainsString( '>My reflection</label>', $form );
-			$this->assertStringContainsString( 'Answer the question in the box below in your own words.', $form );
+			$this->assertStringContainsString( '<details class="jl-question"><summary class="jl-soap-def">Answer <span class="jl-question-link">the question</span> in your own words.</summary>', $form, 'a native disclosure, collapsed by default' );
+			$this->assertStringNotContainsString( 'in the box below', $form );
+			$this->assertStringContainsString( '<div class="jl-question-body"><p>' . self::QUESTION . '</p></div></details><textarea', $form, 'directly under the instruction, above the box' );
 			$this->assertStringNotContainsString( 'questions above', $form );
 			$this->assertStringNotContainsString( 'You can use SOAP if you wish', $form );
 			$box = $this->between( $form, '<form', '</form>' );
 			$this->assertSame( 1, substr_count( $box, 'class="jl-soap-def"' ) - substr_count( $box, '<p class="jl-soap-def">SOAP' ), 'at most one help line outside the SOAP section' );
 			$this->assertStringNotContainsString( 'jl-response', $form, 'no separate question panel' );
-			$this->assertMatchesRegularExpression( '/<textarea[^>]*>' . preg_quote( self::QUESTION, '/' ) . '\n\n\n<\/textarea>/', $form, 'the question is real text in the box' );
+			$this->assertMatchesRegularExpression( '/<textarea[^>]*><\/textarea>/', $form, 'the question is not typed into the box' );
 			$this->assertStringNotContainsString( 'placeholder=', $form );
 			$this->assertStringContainsString( '<details id="jlife-soap-help" class="jl-optional jl-guidance"><summary>Use SOAP</summary>', $form, 'the guided disclosure is unchanged (#266 only touches the plain form)' );
 			$this->assertStringContainsString( '<a href="#jlife-soap-help" class="jl-soap-more">More</a>', $form, 'its More link still opens it' );
@@ -117,7 +139,8 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 		$this->assertStringContainsString( '>My reflection</label>', $form );
 		$this->assertStringContainsString( esc_html( "Write about today's reading in your own words." ), $form );
 		$this->assertStringNotContainsString( 'in the box below', $form );
-		$this->assertSame( '', jlife_challenges_entry_text( jlife_challenges_day_view( $this->u['a'] ) ), 'no question: nothing is prefilled' );
+		$this->assertSame( '', jlife_challenges_entry_text( jlife_challenges_day_view( $this->u['a'] ) ) );
+		$this->assertStringNotContainsString( 'jl-question', $form, 'no question: no disclosure' );
 		$this->assertStringContainsString( '></textarea>', $form );
 	}
 
@@ -144,7 +167,7 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * The mode never depends on a collapsed panel; the devotional keeps its own questions and the box holds the prefill.
+	 * The mode never depends on a collapsed panel; the devotional keeps its own questions and the box stays empty.
 	 */
 	public function test_collapsing_the_devotional_does_not_change_the_mode() {
 		$this->make_devotional( 'publish', $this->marked_content( array( self::QUESTION ) ) );
@@ -153,7 +176,7 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 		$this->assertStringContainsString( '<details class="jl-devotional" open>', $panel );
 		$this->assertStringContainsString( self::QUESTION, $panel, 'the full devotional keeps its own questions' );
 		$this->assertLessThan( strpos( $form, '<textarea' ), strpos( $form, '<form' ) );
-		$this->assertStringContainsString( self::QUESTION, $this->between( $form, '<textarea', '</textarea>' ) );
+		$this->assertStringContainsString( self::QUESTION, $this->shown( $form ) );
 		$this->assertTrue( jlife_challenges_is_guided( jlife_challenges_day_view( $this->u['a'] ) ), 'the mode reads content, not the page' );
 	}
 
@@ -248,9 +271,9 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * Real-shaped marked content: the box holds the question and blank lines only, never the instructions, and showing it saves nothing.
+	 * Real-shaped marked content: the panel holds the question only, never the instructions, the box is empty, and showing it saves nothing.
 	 */
-	public function test_the_prefill_holds_only_the_question_and_saves_nothing() {
+	public function test_the_panel_holds_only_the_question_and_saves_nothing() {
 		$this->make_devotional(
 			'publish',
 			$this->marked_content(
@@ -261,12 +284,13 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 				)
 			)
 		);
-		$form = $this->panel();
-		$box  = $this->between( $form, '<textarea', '</textarea>' );
-		$this->assertStringContainsString( '>' . self::QUESTION . "\n\n\n", $box );
-		$this->assertStringNotContainsString( 'impressive', $box );
-		$this->assertStringNotContainsString( 'Congratulations', $box );
-		$this->assertStringContainsString( 'data-prefill="' . esc_attr( self::QUESTION . "\n\n\n" ) . '"', $form, 'the script treats the untouched prefill like an untouched box' );
+		$form  = $this->panel();
+		$panel = $this->shown( $form );
+		$this->assertStringContainsString( '<p>' . self::QUESTION . '</p>', $panel );
+		$this->assertStringNotContainsString( 'impressive', $panel );
+		$this->assertStringNotContainsString( 'Congratulations', $panel );
+		$this->assertMatchesRegularExpression( '/<textarea[^>]*><\/textarea>/', $form );
+		$this->assertStringContainsString( 'data-prefill="' . esc_attr( self::QUESTION . "\n\n\n" ) . '"', $form, 'the script treats an older untouched draft like an untouched box' );
 		$this->assertNull( jlife_challenges_find_entry( $this->u['a'], $this->campaign, 'd001' ) );
 		$this->assertSame( 0, $this->ledger_rows( $this->u['a'] ) );
 	}
@@ -276,7 +300,7 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 	 */
 	public function test_several_questions_each_on_their_own_line() {
 		$this->make_devotional( 'publish', $this->marked_content( array( self::QUESTION, 'What will you do today?' ) ) );
-		$this->assertSame( self::QUESTION . "\nWhat will you do today?\n\n\n", jlife_challenges_entry_text( jlife_challenges_day_view( $this->u['a'] ) ) );
+		$this->assertStringContainsString( '<p>' . self::QUESTION . '</p><p>What will you do today?</p>', $this->shown( $this->panel() ) );
 	}
 
 	/**
@@ -286,7 +310,7 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 		$stored = "Where was God at work?\nWrite a few sentences.\nWhat will you do?";
 		$this->make_devotional( 'publish', '<h3 class="wp-block-heading">Reflection Questions</h3><p><strong>A bold guess?</strong></p>', 'd001', 'en', $stored );
 		$view = jlife_challenges_day_view( $this->u['a'] );
-		$this->assertSame( "Where was God at work?\nWhat will you do?\n\n\n", jlife_challenges_entry_text( $view ) );
+		$this->assertStringContainsString( '<p>Where was God at work?</p><p>What will you do?</p>', $this->shown( jlife_challenges_render_soap_panel( $view ) ) );
 		$excluded = apply_filters( 'jlife_challenges_reflection_excluded_text', array(), $this->context() );
 		$this->assertSame( array( 'Where was God at work?', 'What will you do?' ), $excluded, 'exactly the extracted questions' );
 	}
@@ -320,7 +344,7 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 	 */
 	public function test_shown_questions_and_excluded_text_agree_after_an_edit() {
 		$id = $this->make_devotional( 'publish', $this->marked_content( array( 'First question?' ) ), 'd001', 'en', 'First question?' );
-		$this->assertStringContainsString( 'First question?', $this->between( $this->panel(), '<textarea', '</textarea>' ) );
+		$this->assertStringContainsString( 'First question?', $this->shown( $this->panel() ) );
 		$this->assertContains( 'First question?', apply_filters( 'jlife_challenges_reflection_excluded_text', array(), $this->context() ) );
 
 		wp_update_post(
@@ -329,7 +353,7 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 				'post_content' => $this->marked_content( array( 'Edited question?', 'A new second one?' ) ),
 			)
 		);
-		$shown    = $this->between( $this->panel(), '<textarea', '</textarea>' );
+		$shown    = $this->shown( $this->panel() );
 		$excluded = apply_filters( 'jlife_challenges_reflection_excluded_text', array(), $this->context() );
 		$this->assertStringNotContainsString( 'First question?', $shown );
 		foreach ( array( 'Edited question?', 'A new second one?' ) as $q ) {
@@ -358,11 +382,29 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * The untouched prefill earns no point under either engine; the prefill plus 20+ own words earns one under reflection-v1.
+	 * #210 still applies to an entry that holds the question: an older draft is shown
+	 * unchanged, and the question's words do not count as the person's.
 	 */
-	public function test_the_untouched_prefill_earns_nothing_and_own_words_earn_the_point() {
+	public function test_an_older_entry_with_the_question_still_has_it_excluded() {
+		$this->use_engine( 'reflection-v1' );
+		$this->make_devotional( 'publish', $this->marked_content( array( self::QUESTION ) ) );
+		// With the question counted this would pass (over 20 words, over 8 different); the person's own words are only five.
+		$entry = self::QUESTION . "\n" . self::QUESTION . "\n\nI will pray and wait.";
+		jlife_challenges_save_draft( $this->u['a'], $this->campaign, 'd001', $entry );
+		$this->assertStringContainsString( '>' . esc_textarea( $entry ) . '</textarea>', $this->panel(), 'the draft is shown as saved' );
+		$r = jlife_challenges_submit( $this->u['a'], $this->campaign, 'd001', $entry );
+		$this->assertFalse( $r['passes'], 'the question is not counted' );
+		$this->assertSame( 0, $this->ledger_rows( $this->u['a'] ) );
+		$this->assertSame( $entry, jlife_challenges_find_entry( $this->u['a'], $this->campaign, 'd001' )['body'], 'nothing was rewritten' );
+		$this->assertContains( self::QUESTION, apply_filters( 'jlife_challenges_reflection_excluded_text', array(), $this->context() ) );
+	}
+
+	/**
+	 * An older draft of the untouched prefill earns no point under either engine; the prefill plus 20+ own words earns one under reflection-v1.
+	 */
+	public function test_an_untouched_older_prefill_earns_nothing_and_own_words_earn_the_point() {
 		$this->make_devotional( 'publish', $this->marked_content( array( self::QUESTION, 'Then press Submit Reflection. Congratulations!' ) ) );
-		$prefill = jlife_challenges_entry_text( jlife_challenges_day_view( $this->u['a'] ) );
+		$prefill = $this->old_prefill();
 		foreach ( array( 'soap-regex', 'reflection-v1' ) as $engine ) {
 			$this->use_engine( $engine );
 			$r = jlife_challenges_submit( $this->u['a'], $this->campaign, 'd001', $prefill );
@@ -380,17 +422,17 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 	 */
 	public function test_soap_regex_with_the_prefill_still_needs_the_four_parts() {
 		$this->make_devotional( 'publish', $this->marked_content( array( self::QUESTION ) ) );
-		$prefill = jlife_challenges_entry_text( jlife_challenges_day_view( $this->u['a'] ) );
+		$prefill = $this->old_prefill();
 		$this->assertFalse( jlife_challenges_submit( $this->u['a'], $this->campaign, 'd001', $prefill . self::REFLECTION )['passes'] );
 		$this->assertTrue( jlife_challenges_submit( $this->u['a'], $this->campaign, 'd001', $prefill . $this->soap() )['passes'] );
 	}
 
 	/**
-	 * "Use SOAP" without JavaScript adds the headings after the prefilled question and typed text; nothing is removed.
+	 * "Use SOAP" without JavaScript adds the headings after an older prefilled question and typed text; nothing is removed.
 	 */
 	public function test_use_soap_keeps_the_prefilled_text() {
 		$this->make_devotional( 'publish', $this->marked_content( array( self::QUESTION ) ) );
-		$prefill = jlife_challenges_entry_text( jlife_challenges_day_view( $this->u['a'] ) );
+		$prefill = $this->old_prefill();
 		$typed   = $prefill . 'My first thoughts.';
 		$out     = jlife_challenges_append_soap_template( $typed );
 		$this->assertStringStartsWith( $typed, $out );
@@ -401,9 +443,9 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * A saved draft of the untouched prefill, a submitted entry and a language change keep what is stored.
+	 * A draft that has the question in it, a submitted entry and a language change keep what is stored.
 	 */
-	public function test_the_prefill_is_only_for_a_new_empty_entry() {
+	public function test_stored_writing_is_never_altered() {
 		$this->make_devotional( 'publish', $this->marked_content( array( self::QUESTION ) ) );
 		$this->make_devotional( 'publish', $this->marked_content( array( 'Bạn đã thấy Chúa giữ lời hứa ở đâu?' ), 'Câu hỏi suy ngẫm' ), 'd001', 'vi' );
 		$edited = self::QUESTION . "\n\nMy own answer.";
@@ -425,12 +467,12 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 		$this->make_devotional( 'publish', $this->marked_content( array( self::QUESTION ) ), 'd001', 'en' );
 		$this->make_devotional( 'publish', $this->marked_content( array( 'Bạn đã thấy Chúa giữ lời hứa ở đâu?' ), 'Câu hỏi suy ngẫm' ), 'd001', 'vi' );
 
-		$en = $this->between( $this->panel(), '<textarea', '</textarea>' );
+		$en = $this->shown( $this->panel() );
 		$this->assertStringContainsString( self::QUESTION, $en );
 		$this->assertStringNotContainsString( 'Bạn đã thấy', $en );
 
 		update_user_meta( $this->u['a'], 'locale', 'vi' );
-		$vi = $this->between( $this->panel(), '<textarea', '</textarea>' );
+		$vi = $this->shown( $this->panel() );
 		$this->assertStringContainsString( 'Bạn đã thấy Chúa giữ lời hứa ở đâu?', $vi );
 		$this->assertStringNotContainsString( self::QUESTION, $vi );
 
@@ -458,9 +500,9 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 			return $sources;
 		};
 		add_filter( 'jlife_challenges_guidance_sources', $extra );
-		$text = jlife_challenges_entry_text( jlife_challenges_day_view( $this->u['a'] ) );
+		$shown = $this->shown( $this->panel() );
 		remove_filter( 'jlife_challenges_guidance_sources', $extra );
-		$this->assertSame( self::QUESTION . "\nWhat did you notice?\n\n\n", $text );
+		$this->assertStringContainsString( '<p>' . self::QUESTION . '</p><p>What did you notice?</p>', $shown );
 	}
 
 	/**

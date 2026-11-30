@@ -8,6 +8,13 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## Unreleased
 
+### Changed
+- **The reflection question moved out of the writing box, and Sign out names who is signed in** (#302, owner request; changes the #225 prefill).
+  - **Today and `/soap`:** a new "My reflection" entry starts empty. The instruction reads "Answer the question in your own words, or add a photo of your handwritten page." (without photos: "Answer the question in your own words."), with "the question" drawn as a link: selecting the sentence opens the day's question(s) above the box, and selecting it again closes them. It is a native `<details>` element, closed at first, so it works by keyboard and without JavaScript, and never changes the box. Days without a question keep the "Write about today's reading…" line.
+  - **Older writing is untouched:** drafts and saved reflections that contain the question stay as they are, and the question still does not count toward the 20 words (#210).
+  - **`/signout/` and the sign-out dialog:** "[First name], you will need a new email code to sign back in.", with the signed-in person's first name.
+  - Vietnamese strings are a DRAFT for native-speaker review. `screens.css` is now `?v=32`.
+
 ### Added
 - **Encourage on group posts in My Group** (#298 Slice 1; amends #55 D6, which left reactions out of the MVP, by owner decision of 2026-11-30). Off by default: an organizer switches it on in **J-Life → Groups** (audited). A member taps **Encourage** under another member's released post; the group sees "N people encouraged this", which opens to first names. One per person per post, reversible, no points, ranking or notification.
   - **Privacy:** current members of that group only, through the same gate as the feed; hidden, scheduled and removed posts show and take none; closed campaigns are read-only. Former members can take back their own encouragements in a group they left from `/share`, seeing only the group name and their own count. Design doc §4m.
