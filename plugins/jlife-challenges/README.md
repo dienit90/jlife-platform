@@ -43,3 +43,32 @@ The Bible Marathon engine (M5, #60): campaigns, groups and enrollment, private S
 ## Tests
 
 `npm run cloud:test` (cloud) or CI's `wp-env` PHPUnit job: calendar, scoring, scoring engines, privacy, shares, share-on-save, memberships and multi-group sharing, start a group and its access control, the group screens, translations, lifecycle.
+
+## Accepted browser-draft limitations
+
+Owner decision, 2026-11-23: accept and defer these two limitations for LATOC's
+current personal devotional use. No GitHub issue or security advisory is requested.
+Both were reproduced with synthetic data in an isolated JavaScript harness;
+no real participant writing was used.
+
+- **Shared browser profile:** a remaining local draft can appear after switching
+  accounts for the same campaign day when the next account's server draft is
+  empty or still the starter template. Browser backups are not scoped by account
+  (`assets/soap.js`). This finding does not demonstrate remote access to journals.
+- **Draft recovery:** an older autosave response can clear the browser backup of
+  newer writing and show "Draft saved" before that newer writing reaches the
+  server. Leaving before another successful save can lose the latest edits.
+
+This deferral does not change the author-only server access requirement. Revisit
+if shared-browser use becomes common or evidence shows a wider impact; otherwise
+carry these forward as accepted limitations rather than new launch blockers.
+
+The owner added the following participant wording to the English Privacy page;
+verified on the published page on 2026-11-23. The one-time page seed is unchanged.
+The owner also added the matching Vietnamese paragraph; verified on the published
+Vietnamese Privacy page on 2026-11-23.
+
+> Your browser may keep a local copy of unfinished writing to help you recover
+> it. Signing out does not clear that copy. Use your own browser profile on a
+> shared device. Draft recovery is not guaranteed; save your writing before
+> leaving and check your latest changes when you return.
