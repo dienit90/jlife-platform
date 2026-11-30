@@ -81,6 +81,22 @@ class Test_Help_Links extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Footer and language links are at least 44 px each way, so they are easy to
+	 * tap on a phone (R18-02).
+	 */
+	public function test_footer_and_language_links_are_big_enough_to_tap() {
+		$html = jlife_auth_page_html( 'X', jlife_auth_signin_body() );
+		foreach ( array( '.jl-help-links a{', '.jl-lang a{' ) as $rule ) {
+			$start = strpos( $html, $rule );
+			$this->assertNotFalse( $start, $rule );
+			$css = substr( $html, $start, strpos( $html, '}', $start ) - $start );
+			$this->assertStringContainsString( 'min-height:44px', $css, $rule );
+			$this->assertStringContainsString( 'min-width:44px', $css, $rule );
+			$this->assertStringContainsString( 'box-sizing:border-box', $css, $rule );
+		}
+	}
+
+	/**
 	 * The three pages are linked at the foot of /join, /signin and /consent.
 	 */
 	public function test_the_footer_is_on_the_join_signin_and_consent_pages() {
