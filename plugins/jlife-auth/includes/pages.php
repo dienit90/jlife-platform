@@ -85,6 +85,11 @@ function jlife_auth_page_html( $title, $body ) {
 		? '<p class="jl-hint">' . esc_html__( 'Tip: open this page in Safari or Chrome so you stay signed in. (Tap ••• then "Open in browser".)', 'jlife-auth' ) . '</p>'
 		: '';
 	$lang = jlife_auth_language_links( false !== strpos( $body, 'id="jl-form"' ) );
+	// After a language button (a POST), turn this history entry into a plain visit of its address
+	// (?lang= and any invite code are in it), so Back from LATOC Home or Help reloads the form instead
+	// of asking to resend it (ERR_CACHE_MISS, R18-01). Only here: re-showing a "Send my code" answer
+	// that way could get a second code sent.
+	$history = jlife_auth_is_relang() ? '<script>if(window.history&&history.replaceState){history.replaceState(null,"",location.href);}</script>' : '';
 	return '<!doctype html><html lang="' . esc_attr( str_replace( '_', '-', determine_locale() ) ) . '"><head><meta charset="utf-8">'
 		. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
 		. jlife_auth_launcher_head_tags()
@@ -97,11 +102,11 @@ function jlife_auth_page_html( $title, $body ) {
 		. 'button.jl-secondary{min-height:44px;background:#fff;color:#2b5cab;border:2px solid #2b5cab;font-size:1rem;margin-top:.75rem}'
 		. 'fieldset{border:0;padding:0;margin:1rem 0 0}.jl-radio label{font-weight:400;margin:.4rem 0}'
 		. '.jl-lang{order:-1;text-align:right;font-size:.9rem;margin:0}.jl-lang button{display:inline-block;width:auto;min-width:44px;min-height:44px;margin:0;padding:.5rem .6rem;font-size:.9rem;background:none;color:#2b5cab;text-decoration:underline;cursor:pointer}'
-		. '.jl-lang a{display:inline-block;padding:.6rem .5rem}.jl-lang [aria-current]{font-weight:700;color:#1d1d1f;text-decoration:none}'
+		. '.jl-lang a{display:inline-block;box-sizing:border-box;min-width:44px;min-height:44px;padding:.6rem .5rem}.jl-lang [aria-current]{font-weight:700;color:#1d1d1f;text-decoration:none}'
 		. 'a.jl-btn{display:block;margin-top:1.25rem;padding:.9rem;text-align:center;border-radius:.5rem;background:#2b5cab;color:#fff;text-decoration:none;font-size:1.1rem}'
-		. '.jl-help-links{margin-top:2rem;text-align:center;font-size:.875rem}.jl-help-links a{display:inline-block;padding:.5rem .4rem}</style></head><body>'
+		. '.jl-help-links{margin-top:2rem;text-align:center;font-size:.875rem}.jl-help-links a{display:inline-block;box-sizing:border-box;min-width:44px;min-height:44px;padding:.75rem .5rem}</style></head><body>'
 		// The language switch comes last in the markup so Enter in a field still presses the form's own button; CSS shows it first.
-		. $hint . $body . jlife_auth_help_footer() . $lang . '</body></html>';
+		. $hint . $body . jlife_auth_help_footer() . $lang . $history . '</body></html>';
 }
 
 /**

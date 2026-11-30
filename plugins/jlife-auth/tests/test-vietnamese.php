@@ -398,6 +398,7 @@ class Test_Vietnamese extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '#value="minor" checked#', $back );
 		$this->assertStringContainsString( '<option value="vi" selected', $back );
 		$this->assertStringContainsString( '13 đến 17 tuổi', $back, 'the age choices are in Vietnamese' );
+		$this->assertStringContainsString( 'history.replaceState(null,"",location.href)', jlife_auth_page_html( 'x', $back ), 'Back to this page reloads it instead of resending the form (R18-01)' );
 
 		// And back to English the same way.
 		$this->submit(
@@ -530,6 +531,7 @@ class Test_Vietnamese extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'aria-current="true"', jlife_auth_language_links( true ) );
 		$this->assertStringContainsString( 'role="group"', jlife_auth_language_links( true ) );
 		$this->assertStringNotContainsString( 'jl_relang', jlife_auth_page_html( 'x', '<p>no form</p>' ), 'plain links without a form' );
+		$this->assertStringNotContainsString( 'replaceState', jlife_auth_page_html( 'x', $body ), 'an ordinary visit leaves history alone' );
 
 		$this->vi_user();
 		$this->assertStringContainsString( 'lang=vi', jlife_challenges_invite_reveal_html( 'Nhóm', 'ABCDEFGH' ) );
