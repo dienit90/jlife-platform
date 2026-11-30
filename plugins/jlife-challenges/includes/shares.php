@@ -82,15 +82,19 @@ function jlife_challenges_share( $user_id, $entry_id, $group_id ) {
 		return new WP_Error( 'jlife_share_hidden', __( 'An organizer hid your post for this day, so it was not posted again.', 'jlife-challenges' ) );
 	}
 
+	// What the group sees: the text and which photo. An unchanged re-post is not an edit (#298).
+	$photo = $has_photo ? jlife_challenges_entry_photo( (int) $entry_id ) : null;
+	$hash  = sha1( (string) $entry['body'] . "\0" . ( $photo ? (string) $photo['file'] : '' ) );
+
 	global $wpdb;
 	$now = current_time( 'mysql', true );
 	$t   = jlife_challenges_table( 'group_shares' );
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name from $wpdb->prefix; UNIQUE (entry_id, group_id) makes this an upsert.
 	$wpdb->query(
 		$wpdb->prepare(
-			"INSERT INTO {$t} (entry_id, user_id, group_id, campaign_id, day_key, body, status, advance, hidden_reason, created, updated)
-			VALUES (%d, %d, %d, %d, %s, %s, %s, %d, '', %s, %s)
-			ON DUPLICATE KEY UPDATE incarnation = IF(status = 'removed', incarnation + 1, incarnation), body = IF(status = 'hidden', body, VALUES(body)), advance = IF(status = 'hidden', advance, IF(VALUES(advance) = 1, 1, IF(status IN ('scheduled', 'shared'), advance, 0))), status = IF(status = 'hidden', 'hidden', VALUES(status)), updated = VALUES(updated)",
+			"INSERT INTO {$t} (entry_id, user_id, group_id, campaign_id, day_key, body, status, advance, hidden_reason, content_hash, created, updated)
+			VALUES (%d, %d, %d, %d, %s, %s, %s, %d, '', %s, %s, %s)
+			ON DUPLICATE KEY UPDATE edited = IF(status = 'removed', NULL, IF(status = 'shared' AND IF(content_hash = '', NOT (body <=> VALUES(body)), content_hash <> VALUES(content_hash)), VALUES(updated), edited)), content_hash = IF(status = 'hidden', content_hash, VALUES(content_hash)), incarnation = IF(status = 'removed', incarnation + 1, incarnation), body = IF(status = 'hidden', body, VALUES(body)), advance = IF(status = 'hidden', advance, IF(VALUES(advance) = 1, 1, IF(status IN ('scheduled', 'shared'), advance, 0))), status = IF(status = 'hidden', 'hidden', VALUES(status)), updated = VALUES(updated)",
 			(int) $entry_id,
 			(int) $user_id,
 			$group_id,
@@ -99,14 +103,21 @@ function jlife_challenges_share( $user_id, $entry_id, $group_id ) {
 			(string) $entry['body'],
 			$ahead ? 'scheduled' : 'shared',
 			$ahead ? 1 : 0,
+			$hash,
 			$now,
 			$now
 		)
 	);
-	$id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE entry_id = %d AND group_id = %d", (int) $entry_id, $group_id ) );
+	$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, incarnation FROM {$t} WHERE entry_id = %d AND group_id = %d", (int) $entry_id, $group_id ), ARRAY_A );
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$id = $row ? (int) $row['id'] : 0;
 	if ( $id > 0 ) {
 		jlife_challenges_photo_sync_share( $id, $entry, $has_photo ); // The copy is made now and never changes by itself.
+		if ( (int) $row['incarnation'] > 1 ) {
+			// Anything still attached to an earlier posting (a reply or tap that raced the removal) goes now: a re-share starts fresh (#298).
+			jlife_challenges_delete_share_encouragements( $id, (int) $row['incarnation'] - 1 );
+			jlife_challenges_delete_share_replies( $id, (int) $row['incarnation'] - 1 );
+		}
 	}
 	return $id > 0 ? $id : new WP_Error( 'jlife_db', 'Could not share.' );
 }
@@ -242,6 +253,7 @@ function jlife_challenges_unshare( $user_id, $share_id ) {
 	}
 	jlife_challenges_delete_share_photo( (int) $share_id ); // The shared copy of a photo goes with the text (#244).
 	jlife_challenges_delete_share_encouragements( (int) $share_id, (int) ( $share['incarnation'] ?? 1 ) ); // So does its encouragement: a re-share starts fresh (#298).
+	jlife_challenges_delete_share_replies( (int) $share_id, (int) ( $share['incarnation'] ?? 1 ) ); // And its replies (#298 Slice 2).
 	jlife_challenges_audit( $user_id, 'scheduled' === $share['status'] ? 'share_withdrawn' : 'share_removed', 'group_share', (int) $share_id, (int) $share['campaign_id'], array( 'group_id' => (int) $share['group_id'] ) );
 	return true;
 }
@@ -334,6 +346,8 @@ function jlife_challenges_group_feed( $viewer_user_id, $group_id, $limit = 50 ) 
 			'photo_id'    => $photos[ (int) $r['id'] ] ?? 0,
 			// Which posting of this row the viewer sees: share IDs are reused, so an Encourage tap carries it (#298).
 			'incarnation' => (int) ( $r['incarnation'] ?? 1 ),
+			// When the author last changed what the group sees ('' = never); replies stay, so the card says so (#298).
+			'edited'      => (string) ( $r['edited'] ?? '' ),
 		);
 	}
 	return $out;
@@ -428,6 +442,7 @@ function jlife_challenges_withdraw_share_row( $share_id ) {
 	if ( (int) $changed > 0 ) {
 		jlife_challenges_delete_share_photo( (int) $share_id );
 		jlife_challenges_delete_share_encouragements( (int) $share_id, (int) ( $before['incarnation'] ?? 1 ) );
+		jlife_challenges_delete_share_replies( (int) $share_id, (int) ( $before['incarnation'] ?? 1 ) );
 	}
 	return (int) $changed > 0;
 }

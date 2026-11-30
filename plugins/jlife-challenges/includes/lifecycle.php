@@ -1,6 +1,6 @@
 <?php
 /**
- * Account deletion (D15): a deleted user's entries, revisions, shares, encouragements (given and received, #298),
+ * Account deletion (D15): a deleted user's entries, revisions, shares, encouragements and replies (given and received, #298),
  * points, memberships, reminder choices, reminder send log, enrollments and photos (files too, #244) are removed. The audit entry records the purge
  * without any SOAP text.
  *
@@ -27,6 +27,8 @@ function jlife_challenges_purge_user_data( $user_id ) {
 	$wpdb->query( $wpdb->prepare( "DELETE r FROM {$revs} r JOIN {$entries} e ON e.id = r.entry_id WHERE e.user_id = %d", $user_id ) );
 	$wpdb->delete( $entries, array( 'user_id' => $user_id ), array( '%d' ) );
 	jlife_challenges_purge_user_encouragements( $user_id ); // #298: theirs, and everything on their posts, before the posts go.
+	jlife_challenges_purge_user_replies( $user_id ); // #298 Slice 2: likewise their replies, and every reply under their posts.
+	jlife_challenges_purge_user_reports( $user_id ); // #298 Slice 2 part 2: reports they sent, and reports about their posts and replies.
 	$wpdb->delete( jlife_challenges_table( 'group_shares' ), array( 'user_id' => $user_id ), array( '%d' ) );
 	$wpdb->delete( jlife_challenges_table( 'score_ledger' ), array( 'user_id' => $user_id ), array( '%d' ) );
 	$wpdb->delete( jlife_challenges_table( 'group_members' ), array( 'user_id' => $user_id ), array( '%d' ) );

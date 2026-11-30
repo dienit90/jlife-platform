@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const JLIFE_CHALLENGES_DB_VERSION = '10';
+const JLIFE_CHALLENGES_DB_VERSION = '12';
 
 /**
  * Table name helper.
@@ -178,6 +178,8 @@ function jlife_challenges_install_tables() {
 			advance TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
 			incarnation INT(10) UNSIGNED NOT NULL DEFAULT 1,
 			hidden_reason VARCHAR(200) NOT NULL DEFAULT '',
+			content_hash VARCHAR(40) NOT NULL DEFAULT '',
+			edited DATETIME NULL,
 			created DATETIME NOT NULL,
 			updated DATETIME NOT NULL,
 			PRIMARY KEY  (id),
@@ -200,6 +202,60 @@ function jlife_challenges_install_tables() {
 			PRIMARY KEY  (id),
 			UNIQUE KEY share_user (share_id, user_id),
 			KEY user_campaign (user_id, campaign_id),
+			KEY campaign (campaign_id)
+		) {$c};"
+	);
+
+	// Replies on group shares (#298 Slice 2): one level, group-visible, bound to the
+	// post's incarnation. client_key makes a repeated form submission a no-op
+	// (UNIQUE user + key); status 'hidden' is for organizer moderation and 'deleted'
+	// is a tombstone with no text (the key stays used). See replies.php.
+	dbDelta(
+		'CREATE TABLE ' . $t( 'share_replies' ) . " (
+			id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+			share_id BIGINT(20) UNSIGNED NOT NULL,
+			incarnation INT(10) UNSIGNED NOT NULL DEFAULT 1,
+			user_id BIGINT(20) UNSIGNED NOT NULL,
+			group_id BIGINT(20) UNSIGNED NOT NULL,
+			campaign_id BIGINT(20) UNSIGNED NOT NULL,
+			body TEXT NOT NULL,
+			client_key CHAR(32) NOT NULL,
+			status VARCHAR(10) NOT NULL DEFAULT 'visible',
+			hidden_reason VARCHAR(200) NOT NULL DEFAULT '',
+			created DATETIME NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY user_key (user_id, client_key),
+			KEY share_incarnation (share_id, incarnation),
+			KEY user_campaign (user_id, campaign_id),
+			KEY campaign (campaign_id)
+		) {$c};"
+	);
+
+	// Reports on group posts and replies (#298 Slice 2 part 2): the item's ID and
+	// the posting and content version it was made against, never a copy of the
+	// text. One report per person per item version (UNIQUE). See reports.php.
+	dbDelta(
+		'CREATE TABLE ' . $t( 'content_reports' ) . " (
+			id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+			kind VARCHAR(10) NOT NULL,
+			item_id BIGINT(20) UNSIGNED NOT NULL,
+			share_id BIGINT(20) UNSIGNED NOT NULL,
+			incarnation INT(10) UNSIGNED NOT NULL DEFAULT 1,
+			version VARCHAR(19) NOT NULL DEFAULT '',
+			group_id BIGINT(20) UNSIGNED NOT NULL,
+			campaign_id BIGINT(20) UNSIGNED NOT NULL,
+			author_id BIGINT(20) UNSIGNED NOT NULL,
+			reporter_id BIGINT(20) UNSIGNED NOT NULL,
+			reason VARCHAR(1000) NOT NULL DEFAULT '',
+			status VARCHAR(10) NOT NULL DEFAULT 'open',
+			resolved_by BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+			resolved_at DATETIME NULL,
+			created DATETIME NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY reporter_item (reporter_id, kind, item_id, incarnation, version),
+			KEY status_created (status, created),
+			KEY item (kind, item_id),
+			KEY author (author_id),
 			KEY campaign (campaign_id)
 		) {$c};"
 	);
@@ -338,6 +394,8 @@ function jlife_challenges_maybe_upgrade() {
 	jlife_challenges_install_tables();
 	// A deploy may add a route (v5: /unsubscribe/); regenerate the rewrite rules on the next request.
 	delete_option( 'rewrite_rules' );
+	// v11 (#298 Slice 2): group_shares.content_hash and .edited (empty/NULL on existing rows, so nothing shows as edited until its content really changes; on such a row only a text change counts the first time, since its photo was never recorded) and the share_replies table are added by dbDelta above. Reply stays off until an organizer switches it on.
+	// v12 (#298 Slice 2 part 2): the content_reports table, added by dbDelta above. Nothing to migrate; reporting is offered only while Reply is on.
 	// v10 (#298): group_shares.incarnation (default 1: every existing post is its first posting) and the share_encouragements table are added by dbDelta above. Nothing existing changes, and Encourage stays off until an organizer switches it on.
 	// v9 (#249): the bible_questions table is added by dbDelta above and the /ask/ route needs the rewrite flush just above. Nothing existing changes, and the feature stays off until an administrator switches it on.
 	// v8 (#244): campaigns.accepts_photos (default 0: every existing campaign stays text-only), score_ledger.submission_type (default 'text': every existing point was typed) and the photos table are added by dbDelta above; and the /photo/ route needs the rewrite flush just above.

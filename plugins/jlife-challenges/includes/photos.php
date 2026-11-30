@@ -780,7 +780,16 @@ function jlife_challenges_photo_file_for( $viewer_user_id, $photo_id, $size = ''
 function jlife_challenges_screen_photo() {
 	$photo_id = absint( get_query_var( 'jlife_photo' ) );
 	$size     = isset( $_GET['size'] ) && 'thumb' === sanitize_key( wp_unslash( $_GET['size'] ) ) ? 'thumb' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only; the gate decides.
-	$path     = jlife_challenges_photo_file_for( get_current_user_id(), $photo_id, $size );
+	jlife_challenges_send_photo( jlife_challenges_photo_file_for( get_current_user_id(), $photo_id, $size ) );
+}
+
+/**
+ * Send one photo file privately (never cached or indexed), or the same bare 404
+ * for every refusal, and stop.
+ *
+ * @param string|null $path File, or null when refused.
+ */
+function jlife_challenges_send_photo( $path ) {
 	nocache_headers();
 	header( 'Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0' );
 	header( 'X-Robots-Tag: noindex, noarchive' );

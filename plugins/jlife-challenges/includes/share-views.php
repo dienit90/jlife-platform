@@ -205,6 +205,18 @@ function jlife_challenges_group_view( $user_id, $group_id = 0 ) {
 		}
 		unset( $post );
 	}
+	if ( jlife_challenges_replies_enabled() && $feed ) {
+		// Replies for every card in one query (#298 Slice 2); the feed above is already gated.
+		$replies = jlife_challenges_share_replies( $user_id, array_column( $feed, 'id' ) );
+		$can     = jlife_challenges_can_reply_in_group( $user_id, $group );
+		foreach ( $feed as &$post ) {
+			$post['replies'] = array(
+				'items' => $replies[ (int) $post['id'] ] ?? array(),
+				'can'   => $can,
+			);
+		}
+		unset( $post );
+	}
 	$role = '';
 	foreach ( $groups as $g ) {
 		$role = $g['selected'] ? $g['role'] : $role;

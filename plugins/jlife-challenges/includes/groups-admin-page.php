@@ -26,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
  * Page slug, and the operations the page's forms can post.
  */
 const JLIFE_CHALLENGES_GROUPS_PAGE = 'jlife-groups';
-const JLIFE_CHALLENGES_GROUPS_OPS  = array( 'create', 'rename', 'regenerate', 'revoke', 'add', 'move', 'remove', 'disable', 'enable', 'limits', 'encourage' );
+const JLIFE_CHALLENGES_GROUPS_OPS  = array( 'create', 'rename', 'regenerate', 'revoke', 'add', 'move', 'remove', 'disable', 'enable', 'limits', 'encourage', 'replies' );
 
 add_action( 'admin_menu', 'jlife_challenges_groups_admin_menu', 20 );
 
@@ -140,7 +140,7 @@ function jlife_challenges_groups_admin_error_code( WP_Error $error ) {
  *
  * @param string $method 'GET' or 'POST' (only POST changes anything).
  * @param array  $fields Request fields.
- * @return array { code, group_id, reveal } where code is forbidden|bad_method|bad_op|bad_nonce|duplicate|bad_days|not_allowed|name_invalid|limit|already|same_group|confirm_needed|enable_limit|failed or the success code created|renamed|invite_reset|invite_revoked|member_added|member_removed|member_moved|group_disabled|group_enabled|limits_saved (or limits_invalid)|encourage_on|encourage_off.
+ * @return array { code, group_id, reveal } where code is forbidden|bad_method|bad_op|bad_nonce|duplicate|bad_days|not_allowed|name_invalid|limit|already|same_group|confirm_needed|enable_limit|failed or the success code created|renamed|invite_reset|invite_revoked|member_added|member_removed|member_moved|group_disabled|group_enabled|limits_saved (or limits_invalid)|encourage_on|encourage_off|replies_on|replies_off.
  */
 function jlife_challenges_groups_admin_apply( $method, array $fields ) {
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -177,6 +177,11 @@ function jlife_challenges_groups_admin_apply( $method, array $fields ) {
 		$on  = ! empty( $fields['encourage'] );
 		$set = jlife_challenges_set_encourage_enabled( get_current_user_id(), $on );
 		return jlife_challenges_groups_admin_result( is_wp_error( $set ) ? 'not_allowed' : ( $on ? 'encourage_on' : 'encourage_off' ) );
+	}
+	if ( 'replies' === $op ) {
+		$on  = ! empty( $fields['replies'] );
+		$set = jlife_challenges_set_replies_enabled( get_current_user_id(), $on );
+		return jlife_challenges_groups_admin_result( is_wp_error( $set ) ? 'not_allowed' : ( $on ? 'replies_on' : 'replies_off' ) );
 	}
 
 	$actor   = get_current_user_id();
@@ -302,6 +307,7 @@ function jlife_challenges_groups_admin_load() {
 			'max_groups'  => isset( $_POST['jl_max_groups'] ) ? absint( $_POST['jl_max_groups'] ) : 0,
 			'max_started' => isset( $_POST['jl_max_started'] ) ? absint( $_POST['jl_max_started'] ) : 0,
 			'encourage'   => isset( $_POST['jl_encourage_on'] ) && '1' === sanitize_key( wp_unslash( $_POST['jl_encourage_on'] ) ),
+			'replies'     => isset( $_POST['jl_replies_on'] ) && '1' === sanitize_key( wp_unslash( $_POST['jl_replies_on'] ) ),
 		)
 	);
 	// phpcs:enable
@@ -393,6 +399,8 @@ function jlife_challenges_groups_admin_notice_text( $code ) {
 		'limits_saved'   => __( 'Group limits saved. Nobody was removed from a group.', 'jlife-challenges' ),
 		'encourage_on'   => __( 'Encourage is on. Members can now encourage each other\'s posts in My Group.', 'jlife-challenges' ),
 		'encourage_off'  => __( 'Encourage is off. The button and counts are hidden; nothing was deleted.', 'jlife-challenges' ),
+		'replies_on'     => __( 'Reply is on. Members can now reply to posts in their group in My Group.', 'jlife-challenges' ),
+		'replies_off'    => __( 'Reply is off. Replies and the reply box are hidden; nothing was deleted.', 'jlife-challenges' ),
 	);
 	$errors = array(
 		'name_invalid'   => jlife_challenges_clean_group_name( '' )->get_error_message(),
@@ -599,7 +607,29 @@ function jlife_challenges_groups_admin_limits_html( $base, $campaign_id ) {
 			. $select( 'jl-max-started', 'jl_max_started', jlife_challenges_max_started_groups() ) . '</p>'
 			. '<p><button type="submit" class="button">' . esc_html__( 'Save group limits', 'jlife-challenges' ) . '</button></p>'
 		)
-		. jlife_challenges_groups_admin_encourage_html( $base, $campaign_id );
+		. jlife_challenges_groups_admin_encourage_html( $base, $campaign_id )
+		. jlife_challenges_groups_admin_replies_html( $base, $campaign_id );
+}
+
+/**
+ * The Reply switch (#298 Slice 2): off by default; applies to every campaign.
+ *
+ * @param string $base        The page address.
+ * @param int    $campaign_id Campaign in view (kept after the save).
+ * @return string Escaped HTML.
+ */
+function jlife_challenges_groups_admin_replies_html( $base, $campaign_id ) {
+	$on = jlife_challenges_replies_enabled();
+	return '<h2>' . esc_html__( 'Reply', 'jlife-challenges' ) . '</h2>'
+		. '<p>' . esc_html__( 'Lets members write a short reply under posts in their group in My Group. Only current members of that group can read the replies. Organizers cannot browse them. Replies never affect points. Switching it off hides replies and the reply box without deleting anything.', 'jlife-challenges' ) . '</p>'
+		. jlife_challenges_groups_admin_form(
+			$base,
+			'replies',
+			0,
+			'<input type="hidden" name="jl_campaign_id" value="' . (int) $campaign_id . '">'
+			. '<p><label><input type="checkbox" name="jl_replies_on" value="1"' . checked( $on, true, false ) . '> ' . esc_html__( 'Show replies in My Group', 'jlife-challenges' ) . '</label></p>'
+			. '<p><button type="submit" class="button">' . esc_html__( 'Save', 'jlife-challenges' ) . '</button></p>'
+		);
 }
 
 /**
