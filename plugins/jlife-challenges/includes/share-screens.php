@@ -237,7 +237,8 @@ function jlife_challenges_handle_old_share_post( $user_id ) {
 function jlife_challenges_screen_share() {
 	$user_id = jlife_challenges_require_participant();
 	$old_err = jlife_challenges_handle_old_share_post( $user_id );
-	$left    = ( '' !== $old_err ? '<p class="jl-err" role="alert">' . esc_html( $old_err ) . '</p>' : '' ) . jlife_challenges_left_groups_section( $user_id );
+	jlife_challenges_handle_left_encourage_post( $user_id ); // Redirects when it acts (#298).
+	$left = ( '' !== $old_err ? '<p class="jl-err" role="alert">' . esc_html( $old_err ) . '</p>' : '' ) . jlife_challenges_left_groups_section( $user_id ) . jlife_challenges_left_encourage_section( $user_id );
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only day selector.
 	$day_key = isset( $_GET['day'] ) ? sanitize_key( wp_unslash( $_GET['day'] ) ) : null;
 	$view    = jlife_challenges_share_view( $user_id, $day_key );
@@ -418,12 +419,13 @@ function jlife_challenges_group_post_html( $p ) {
 	/* translators: 1: first name, 2: day number. */
 	$meta   = sprintf( __( '%1$s · Day %2$d', 'jlife-challenges' ), $p['author'], (int) $p['index'] );
 	$leader = ! empty( $p['leader'] );
-	$out    = '<article class="jl-post' . ( $p['mine'] ? ' jl-mine' : '' ) . ( $leader ? ' jl-leader-post' : '' ) . '">'
+	$out    = '<article id="jl-post-' . (int) ( $p['id'] ?? 0 ) . '" class="jl-post' . ( $p['mine'] ? ' jl-mine' : '' ) . ( $leader ? ' jl-leader-post' : '' ) . '">'
 		. ( $leader ? '<p class="jl-leader-label">' . esc_html__( 'Group starter', 'jlife-challenges' ) . '</p>' : '' )
 		. '<p class="jl-post-meta"><strong>' . esc_html( $meta ) . '</strong>'
 		. ( '' !== $p['refs'] ? ' · ' . esc_html( $p['refs'] ) : '' ) . '</p>'
 		. ( '' !== trim( (string) $p['body'] ) ? '<p class="jl-excerpt">' . esc_html( $p['body'] ) . '</p>' : '' )
-		. jlife_challenges_shared_photo_html( (int) ( $p['photo_id'] ?? 0 ) );
+		. jlife_challenges_shared_photo_html( (int) ( $p['photo_id'] ?? 0 ) )
+		. jlife_challenges_encourage_html( $p );
 	if ( $p['mine'] ) {
 		$out .= '<p><a href="' . esc_url( add_query_arg( 'day', $p['day_key'], home_url( '/share/' ) ) ) . '">' . esc_html__( 'Yours — change or remove', 'jlife-challenges' ) . '</a></p>';
 	}
@@ -602,6 +604,7 @@ function jlife_challenges_handle_manage_post( $user_id ) {
  */
 function jlife_challenges_screen_group() {
 	$user_id = jlife_challenges_require_participant();
+	jlife_challenges_handle_encourage_post( $user_id ); // Redirects when it acts (#298).
 	$error   = jlife_challenges_handle_join_post( $user_id );
 	$managed = jlife_challenges_handle_manage_post( $user_id );
 	if ( '' !== $managed['body'] ) {
@@ -616,6 +619,7 @@ function jlife_challenges_screen_group() {
 	}
 	$confirm = isset( $_GET['confirm'] ) ? sanitize_key( wp_unslash( $_GET['confirm'] ) ) : '';
 	$left    = isset( $_GET['left'] );
+	$enc     = isset( $_GET['enc'] ) ? sanitize_key( wp_unslash( $_GET['enc'] ) ) : '';
 	// phpcs:enable WordPress.Security.NonceVerification.Recommended
 	if ( 'ok' === $view['state'] && ( 'leave' === $confirm || ( 'reset' === $confirm && 'starter' === $view['role'] ) ) ) {
 		jlife_challenges_send_page( __( 'My Group', 'jlife-challenges' ), jlife_challenges_group_confirm( $view, $confirm ), 'group' );
@@ -624,7 +628,7 @@ function jlife_challenges_screen_group() {
 	$more     = array(
 		'left'        => $left,
 		'start_error' => $starting ? $managed['error'] : '',
-		'notice'      => $starting ? '' : $managed['error'],
+		'notice'      => $starting ? '' : $managed['error'] . jlife_challenges_encourage_notice( $enc ),
 		'start_name'  => $managed['start_name'],
 	);
 	jlife_challenges_send_page( __( 'My Group', 'jlife-challenges' ), jlife_challenges_group_body( $view, $error, $joined, $more ), 'group' );
@@ -694,7 +698,10 @@ function jlife_challenges_render_leader_thoughts( $view ) {
 		$out  .= '<details class="jl-leader-thoughts"><summary>' . esc_html( $label ) . '</summary>'
 			. '<div class="jl-leader-body"><p class="jl-post-meta">' . esc_html( (string) $t['author'] ) . '</p>'
 			. ( '' !== trim( (string) $t['body'] ) ? '<p class="jl-excerpt">' . esc_html( (string) $t['body'] ) . '</p>' : '' )
-			. jlife_challenges_shared_photo_html( (int) ( $t['photo_id'] ?? 0 ) ) . '</div></details>';
+			. jlife_challenges_shared_photo_html( (int) ( $t['photo_id'] ?? 0 ) )
+			// The same post in My Group, where the group encourages it (#298); one conversation, never a copy here.
+			. ( jlife_challenges_encourage_enabled() && ! empty( $t['share_id'] ) ? '<p><a href="' . esc_url( add_query_arg( 'g', (int) $t['group_id'], home_url( '/group/' ) ) . '#jl-post-' . (int) $t['share_id'] ) . '">' . esc_html__( 'See it in My Group', 'jlife-challenges' ) . '</a></p>' : '' )
+			. '</div></details>';
 	}
 	return $out;
 }
