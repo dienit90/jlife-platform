@@ -395,7 +395,7 @@ function jlife_challenges_maybe_upgrade() {
 	// A deploy may add a route (v5: /unsubscribe/); regenerate the rewrite rules on the next request.
 	delete_option( 'rewrite_rules' );
 	// v11 (#298 Slice 2): group_shares.content_hash and .edited (empty/NULL on existing rows, so nothing shows as edited until its content really changes; on such a row only a text change counts the first time, since its photo was never recorded) and the share_replies table are added by dbDelta above. Reply stays off until an organizer switches it on.
-	// v12 (#298 Slice 2 part 2): the content_reports table, added by dbDelta above. Nothing to migrate; reporting is offered only while Reply is on.
+	// v12 (#298 Slice 2 part 2): the content_reports table, added by dbDelta above. Nothing to migrate.
 	// v10 (#298): group_shares.incarnation (default 1: every existing post is its first posting) and the share_encouragements table are added by dbDelta above. Nothing existing changes, and Encourage stays off until an organizer switches it on.
 	// v9 (#249): the bible_questions table is added by dbDelta above and the /ask/ route needs the rewrite flush just above. Nothing existing changes, and the feature stays off until an administrator switches it on.
 	// v8 (#244): campaigns.accepts_photos (default 0: every existing campaign stays text-only), score_ledger.submission_type (default 'text': every existing point was typed) and the photos table are added by dbDelta above; and the /photo/ route needs the rewrite flush just above.
