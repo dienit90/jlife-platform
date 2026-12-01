@@ -4,6 +4,8 @@
 
 J-Life Platform is an early-stage product and architecture exploration for a SonLife/J-Life disciplemaking platform that can support structured study content, private huddles, coaching cohorts, and long-term localization needs.
 
+[Chat with this repository on DeepWiki](https://deepwiki.com/i12know/jlife-platform) to ask questions about the codebase, explore the architecture, and learn how the project fits together.
+
 This repository is starting as a planning and prototype space. The first source of truth is the product requirements draft:
 
 - [Product Requirements](docs/PRD.md)
