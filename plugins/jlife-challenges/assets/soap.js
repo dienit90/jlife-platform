@@ -31,8 +31,14 @@
 		});
 	}
 
+	// A practice draft brought over for this day (#305): '' (not one), 'untouched' or 'edited'.
+	var carried = form.dataset.carried || '';
+	var fresh = false; // writing made without the carried draft replaces it: the next save says so
+	var ticks = form.querySelectorAll('input[name="jl_share_groups[]"]');
+
 	function backup() {
-		try { localStorage.setItem(key, JSON.stringify({ v: 2, text: box.value })); } catch (e) { /* storage unavailable */ }
+		// "carried" marks writing made on top of a carried draft, as opposed to writing made without one.
+		try { localStorage.setItem(key, JSON.stringify({ v: 2, text: box.value, carried: carried !== '' })); } catch (e) { /* storage unavailable */ }
 	}
 	function clearBackup() {
 		try { localStorage.removeItem(key); } catch (e) { /* storage unavailable */ }
@@ -46,20 +52,51 @@
 			return text ? heading + '\n' + text : heading;
 		}).join('\n\n');
 	}
-	function backupText(raw) {
+	function backupData(raw) {
 		var saved = JSON.parse(raw || 'null');
 		if (!saved || typeof saved !== 'object') { return null; }
-		return typeof saved.text === 'string' ? saved.text : joinLegacy(saved);
+		var text = typeof saved.text === 'string' ? saved.text : joinLegacy(saved);
+		return text === null ? null : { text: text, carried: saved.carried === true };
 	}
 
-	// Restore a local backup only when the server copy is untouched (empty, just the template, or just an older draft's prefilled questions).
+	// The person's own writing, made without the carried draft, takes its place: no ticks, no carried note or photo.
+	function dropCarried() {
+		fresh = true;
+		carried = '';
+		form.dataset.carried = '';
+		ticks.forEach(function (t) { t.checked = false; });
+		var note = form.querySelector('.jl-carried-note');
+		if (note) { note.hidden = true; }
+		var flag = document.createElement('input'); // for Save draft or Submit, if the save below does not get through
+		flag.type = 'hidden';
+		flag.name = 'jl_fresh';
+		flag.value = '1';
+		form.appendChild(flag);
+		var preview = form.querySelector('.jl-photo-preview');
+		if (preview && !preview.hidden) {
+			var add = form.querySelector('.jl-photo-add');
+			var groupNote = form.querySelector('.jl-share-photo-note');
+			preview.hidden = true;
+			if (add) { add.hidden = false; }
+			if (groupNote) { groupNote.hidden = true; }
+			var block = form.querySelector('.jl-photo');
+			if (block) { block.dataset.has = '0'; }
+		}
+	}
+
+	// Restore a local backup only when the server copy is untouched (empty, just the template, just an older draft's prefilled questions, or a carried practice draft nobody has changed).
+	var replaced = false;
 	try {
-		var restored = backupText(localStorage.getItem(key));
+		var kept = backupData(localStorage.getItem(key));
+		var restored = kept ? kept.text : null;
 		var current = box.value.replace(/\s+$/, '');
-		var untouched = current === '' || current === template.replace(/\s+$/, '') || (prefill !== '' && current === prefill.replace(/\s+$/, ''));
-		if (restored !== null && untouched && restored.replace(/\s+$/, '') !== current && restored.trim() !== '') {
+		var untouched = carried === 'untouched' || current === '' || current === template.replace(/\s+$/, '') || (prefill !== '' && current === prefill.replace(/\s+$/, ''));
+		// Writing made without a carried draft wins over it, but only real writing (not a bare template).
+		var own = carried === 'untouched' && kept !== null && !kept.carried;
+		if (restored !== null && untouched && restored.replace(/\s+$/, '') !== current && restored.trim() !== '' && (!own || hasWriting(restored))) {
 			box.value = restored;
 			status.textContent = msg.restored;
+			replaced = own;
 		}
 	} catch (e) { /* ignore */ }
 
@@ -68,20 +105,38 @@
 		if (form.dataset.status === 'submitted') { return Promise.resolve(false); } // Edits to a submitted entry are saved with the button.
 		var sent = box.value;
 		var written = hasWriting(sent);
+		var data = { campaign_id: Number(form.dataset.campaign), day_key: form.dataset.day, text: sent };
+		if (carried !== '') { // a carried draft remembers which boxes are ticked
+			data.share_groups = Array.prototype.filter.call(ticks, function (t) { return t.checked; }).map(function (t) { return Number(t.value); });
+		}
+		if (fresh) { data.fresh = true; }
 		status.textContent = written ? msg.saving : '';
 		return fetch(form.dataset.rest, {
 			method: 'POST',
 			credentials: 'same-origin',
 			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': form.dataset.nonce },
-			body: JSON.stringify({ campaign_id: Number(form.dataset.campaign), day_key: form.dataset.day, text: sent })
+			body: JSON.stringify(data)
 		}).then(function (r) {
 			if (!r.ok) { throw new Error(String(r.status)); }
 			status.textContent = written ? msg.saved : '';
 			lastSaved = sent;
+			fresh = false;
+			var flag = form.querySelector('input[name="jl_fresh"]');
+			if (flag) { flag.remove(); }
 			clearBackup();
 			return true;
 		}).catch(function () { status.textContent = written ? msg.local : ''; return false; });
 	}
+
+	if (replaced) {
+		dropCarried();
+		save();
+	}
+	ticks.forEach(function (t) {
+		t.addEventListener('change', function () {
+			if (carried !== '') { save(); }
+		});
+	});
 
 	box.addEventListener('input', function () {
 		backup();

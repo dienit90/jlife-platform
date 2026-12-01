@@ -787,5 +787,8 @@ return array(
 		'Reason (optional)' => 'Lý do (không bắt buộc)',
 		'Only the organizers see a report: this item, your name and your reason, so they can follow up. The author is not told who reported it.' => 'Chỉ ban tổ chức thấy báo cáo: mục này, tên bạn và lý do của bạn, để họ có thể theo dõi. Tác giả không được biết ai đã báo cáo.',
 		'Send report' => 'Gửi báo cáo',
+		// #305. DRAFT for native-speaker review.
+		'This is your practice reflection for this day, brought over as a draft. Change it if you like. Nothing is shared or counted until you submit it.' => 'Đây là bài suy ngẫm bạn viết cho ngày này trong thời gian tập, được chuyển sang làm bản nháp. Bạn có thể sửa nếu muốn. Chưa có gì được chia sẻ hay tính điểm cho đến khi bạn gửi.',
+		'Some groups below are already ticked. Check them before you submit.' => 'Một số nhóm bên dưới đã được đánh dấu sẵn. Hãy kiểm tra trước khi gửi.',
 	),
 );

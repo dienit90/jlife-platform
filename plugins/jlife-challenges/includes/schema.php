@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const JLIFE_CHALLENGES_DB_VERSION = '12';
+const JLIFE_CHALLENGES_DB_VERSION = '13';
 
 /**
  * Table name helper.
@@ -124,6 +124,9 @@ function jlife_challenges_install_tables() {
 			submitted DATETIME NULL,
 			created DATETIME NOT NULL,
 			updated DATETIME NOT NULL,
+			carried_from BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+			carried_untouched TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
+			carried_ticks VARCHAR(191) NOT NULL DEFAULT '',
 			PRIMARY KEY  (id),
 			UNIQUE KEY user_campaign_day (user_id, campaign_id, day_key),
 			KEY campaign_day (campaign_id, day_key)
@@ -395,6 +398,7 @@ function jlife_challenges_maybe_upgrade() {
 	// A deploy may add a route (v5: /unsubscribe/); regenerate the rewrite rules on the next request.
 	delete_option( 'rewrite_rules' );
 	// v11 (#298 Slice 2): group_shares.content_hash and .edited (empty/NULL on existing rows, so nothing shows as edited until its content really changes; on such a row only a text change counts the first time, since its photo was never recorded) and the share_replies table are added by dbDelta above. Reply stays off until an organizer switches it on.
+	// v13 (#305): soap_entries.carried_from / carried_untouched / carried_ticks, added by dbDelta above; 0/'' on every existing entry, so none counts as carried.
 	// v12 (#298 Slice 2 part 2): the content_reports table, added by dbDelta above. Nothing to migrate.
 	// v10 (#298): group_shares.incarnation (default 1: every existing post is its first posting) and the share_encouragements table are added by dbDelta above. Nothing existing changes, and Encourage stays off until an organizer switches it on.
 	// v9 (#249): the bible_questions table is added by dbDelta above and the /ask/ route needs the rewrite flush just above. Nothing existing changes, and the feature stays off until an administrator switches it on.

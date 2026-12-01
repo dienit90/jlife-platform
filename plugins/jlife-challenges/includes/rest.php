@@ -25,20 +25,30 @@ function jlife_challenges_register_rest() {
 			'methods'             => 'POST',
 			'permission_callback' => static fn() => is_user_logged_in(),
 			'args'                => array(
-				'campaign_id' => array(
+				'campaign_id'  => array(
 					'type'     => 'integer',
 					'required' => true,
 				),
-				'day_key'     => array(
+				'day_key'      => array(
 					'type'     => 'string',
 					'required' => true,
 				),
-				'text'        => array(
+				'text'         => array(
 					'type'     => 'string',
 					'required' => false,
 				),
-				'fields'      => array(
+				'fields'       => array(
 					'type'     => 'object',
+					'required' => false,
+				),
+				// A carried practice draft (#305): the ticked boxes, and "this text was written without it".
+				'share_groups' => array(
+					'type'     => 'array',
+					'items'    => array( 'type' => 'integer' ),
+					'required' => false,
+				),
+				'fresh'        => array(
+					'type'     => 'boolean',
 					'required' => false,
 				),
 			),
@@ -204,11 +214,15 @@ function jlife_challenges_rest_save_draft( WP_REST_Request $request ) {
 		}
 		$text = jlife_challenges_join_sections( $sections, jlife_challenges_soap_headings_en() );
 	}
+	if ( $request['fresh'] ) {
+		jlife_challenges_carry_discard( get_current_user_id(), (int) $request['campaign_id'], (string) $request['day_key'] );
+	}
 	$id = jlife_challenges_save_draft(
 		get_current_user_id(),
 		(int) $request['campaign_id'],
 		(string) $request['day_key'],
-		$text
+		$text,
+		isset( $request['share_groups'] ) ? (array) $request['share_groups'] : null
 	);
 	if ( is_wp_error( $id ) ) {
 		$id->add_data( array( 'status' => 'jlife_denied' === $id->get_error_code() ? 403 : 400 ) );

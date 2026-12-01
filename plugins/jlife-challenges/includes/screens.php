@@ -96,7 +96,7 @@ function jlife_challenges_page_html( $title, $body, $active = '', $script = '', 
 
 	$scripts  = '';
 	$versions = array(
-		'soap'     => 10,
+		'soap'     => 11,
 		'share'    => 4,
 		'reminder' => 2,
 		'bible'    => 1,
@@ -886,7 +886,7 @@ function jlife_challenges_soap_return_url( $view, $screen ) {
 function jlife_challenges_process_soap_request( $user_id, $view, $screen ) {
 	$state = array(
 		'text'         => jlife_challenges_entry_text( $view ),
-		'share_groups' => array(),
+		'share_groups' => jlife_challenges_carried_ticks( $view['entry'] ?? null ), // #305: only a carried practice draft shows boxes already ticked.
 		'redirect'     => '',
 		'error'        => '',
 	);
@@ -916,6 +916,10 @@ function jlife_challenges_process_soap_request( $user_id, $view, $screen ) {
 		}
 		return $state;
 	}
+	// The script says this text was written without the carried practice draft (#305): drop its photo and ticks first.
+	if ( isset( $_POST['jl_fresh'] ) && in_array( $action, array( 'draft', 'submit' ), true ) ) {
+		jlife_challenges_carry_discard( $user_id, $cid, $view['day_key'] );
+	}
 	$photo = in_array( $action, array( 'draft', 'submit' ), true ) ? jlife_challenges_posted_photo() : null;
 	if ( $photo && jlife_challenges_campaign_accepts_photos( $view['campaign'] ) ) {
 		// A photo chosen without JavaScript is saved first; a refused one stops the save with a message and keeps what was typed. Choosing a file never earns a point: only Submit does.
@@ -926,7 +930,7 @@ function jlife_challenges_process_soap_request( $user_id, $view, $screen ) {
 		}
 	}
 	if ( 'draft' === $action ) {
-		$r = jlife_challenges_save_draft( $user_id, $cid, $view['day_key'], $text );
+		$r = jlife_challenges_save_draft( $user_id, $cid, $view['day_key'], $text, $state['share_groups'] );
 		if ( is_wp_error( $r ) ) {
 			$state['error'] = $r->get_error_message();
 		} else {
@@ -1156,6 +1160,8 @@ function jlife_challenges_render_soap_panel( $view, $state = array() ) {
 	$guided    = (bool) $sources;
 	$prefill   = jlife_challenges_guidance_prefill( $sources );
 	$groups    = (array) ( $view['share_groups'] ?? array() );
+	$entry     = $view['entry'] ?? null;
+	$carried   = jlife_challenges_is_carried_draft( $entry ); // #305: a practice entry brought over as this day's draft.
 	$photos    = jlife_challenges_campaign_accepts_photos( $view['campaign'] ); // #244: the photo option shows only when the campaign accepts it, so the pilot stays text-only.
 	$photo     = $photos ? jlife_challenges_day_photo( get_current_user_id(), (int) $view['campaign']['id'], (string) $view['day_key'] ) : null;
 	$out       = jlife_challenges_render_reader( $view )
@@ -1178,9 +1184,11 @@ function jlife_challenges_render_soap_panel( $view, $state = array() ) {
 				) + ( $photos ? jlife_challenges_photo_js_strings() : array() )
 			)
 		) . '"'
-		. ' data-campaign="' . esc_attr( (string) $view['campaign']['id'] ) . '" data-day="' . esc_attr( $view['day_key'] ) . '">'
+		. ' data-campaign="' . esc_attr( (string) $view['campaign']['id'] ) . '" data-day="' . esc_attr( $view['day_key'] ) . '"'
+		. ( $carried ? ' data-carried="' . ( (int) $entry['carried_untouched'] ? 'untouched' : 'edited' ) . '"' : '' ) . '>'
 		. wp_nonce_field( 'jlife_soap_' . $view['day_key'], '_jlife_soap', true, false )
 		. '<input type="hidden" name="jl_day" value="' . esc_attr( $view['day_key'] ) . '">'
+		. ( $carried ? jlife_challenges_render_carried_note( $groups, jlife_challenges_carried_ticks( $entry ) ) : '' )
 		. '<label for="jl-text">' . esc_html( $guided ? __( 'My reflection', 'jlife-challenges' ) : __( 'My SOAP', 'jlife-challenges' ) ) . '</label>';
 	// No reference chips here (#188): the reference is typed under S.
 	$box = '<textarea id="jl-text" name="jl_text" rows="16" maxlength="' . esc_attr( (string) JLIFE_CHALLENGES_BODY_MAX ) . '">' . esc_textarea( $text ) . '</textarea>';
@@ -1232,6 +1240,21 @@ function jlife_challenges_render_soap_panel( $view, $state = array() ) {
 		. '<button type="submit" name="jl_action" value="submit" class="jl-button jl-primary">' . esc_html( $submitted ? __( 'Save changes', 'jlife-challenges' ) : ( $guided || $free ? __( 'Submit', 'jlife-challenges' ) : __( 'Submit SOAP', 'jlife-challenges' ) ) ) . '</button>'
 		. ( $submitted ? '' : '<button type="submit" name="jl_action" value="draft" class="jl-button" formnovalidate>' . esc_html__( 'Save draft', 'jlife-challenges' ) . '</button>' )
 		. '</form>';
+}
+
+/**
+ * Above a carried practice draft (#305): where it came from, and that nothing is
+ * shared or counted until Submit. When a box is already ticked it says so.
+ *
+ * @param array[] $groups The person's share groups on this form.
+ * @param int[]   $ticked Group IDs the draft ticks.
+ * @return string Escaped HTML.
+ */
+function jlife_challenges_render_carried_note( $groups, $ticked ) {
+	$any = array_intersect( array_map( 'intval', array_column( (array) $groups, 'id' ) ), $ticked );
+	return '<div class="jl-note jl-carried-note" role="note"><p>' . esc_html__( 'This is your practice reflection for this day, brought over as a draft. Change it if you like. Nothing is shared or counted until you submit it.', 'jlife-challenges' ) . '</p>'
+		. ( $any ? '<p>' . esc_html__( 'Some groups below are already ticked. Check them before you submit.', 'jlife-challenges' ) . '</p>' : '' )
+		. '</div>';
 }
 
 /**
@@ -1440,7 +1463,7 @@ function jlife_challenges_screen_today() {
 		wp_safe_redirect( add_query_arg( 'reminders', 'saved', jlife_challenges_screen_url( 'today' ) ) );
 		exit;
 	}
-	$view = jlife_challenges_day_view( $user_id, jlife_challenges_posted_day_key() );
+	$view = jlife_challenges_screen_day_view( $user_id, jlife_challenges_posted_day_key() );
 	$none = jlife_challenges_render_no_day( $view );
 	if ( null !== $none ) {
 		$saved = isset( $_GET['reminders'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display flag after a redirect.
@@ -1476,7 +1499,7 @@ function jlife_challenges_screen_soap() {
 	$user_id = jlife_challenges_require_participant();
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only day selector.
 	$day_key = isset( $_GET['day'] ) ? sanitize_key( wp_unslash( $_GET['day'] ) ) : null;
-	$view    = jlife_challenges_day_view( $user_id, $day_key );
+	$view    = jlife_challenges_screen_day_view( $user_id, $day_key );
 	$none    = jlife_challenges_render_no_day( $view );
 	if ( null !== $none ) {
 		jlife_challenges_send_page( __( 'SOAP', 'jlife-challenges' ), $none, 'today' );

@@ -55,9 +55,10 @@ function jlife_challenges_daily_roster( $campaign_id, $day_key ) {
 	$l = jlife_challenges_table( 'score_ledger' );
 	$s = jlife_challenges_table( 'soap_entries' );
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
-	$active  = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT user_id FROM {$e} WHERE campaign_id = %d AND status = 'active' ORDER BY id", (int) $campaign_id ) ) );
-	$ledger  = array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT user_id, points, status FROM {$l} WHERE campaign_id = %d AND day_key = %s", (int) $campaign_id, (string) $day_key ), ARRAY_A ), null, 'user_id' );
-	$entries = array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT user_id, status FROM {$s} WHERE campaign_id = %d AND day_key = %s", (int) $campaign_id, (string) $day_key ), ARRAY_A ), 'status', 'user_id' );
+	$active = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT user_id FROM {$e} WHERE campaign_id = %d AND status = 'active' ORDER BY id", (int) $campaign_id ) ) );
+	$ledger = array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT user_id, points, status FROM {$l} WHERE campaign_id = %d AND day_key = %s", (int) $campaign_id, (string) $day_key ), ARRAY_A ), null, 'user_id' );
+	// A carried practice draft the person has not touched (#305) is not their writing for this day yet.
+	$entries = array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT user_id, status FROM {$s} WHERE campaign_id = %d AND day_key = %s AND carried_untouched = 0", (int) $campaign_id, (string) $day_key ), ARRAY_A ), 'status', 'user_id' );
 	// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	$ids      = array_values( array_unique( array_merge( $active, array_map( 'intval', array_keys( $ledger ) ) ) ) );
 	$campaign = jlife_challenges_get_campaign( (int) $campaign_id );
