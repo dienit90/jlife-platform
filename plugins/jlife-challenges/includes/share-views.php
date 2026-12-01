@@ -180,6 +180,16 @@ function jlife_challenges_group_view( $user_id, $group_id = 0 ) {
 			'groups' => $groups,
 		);
 	}
+	// Long-post disclosure (#308): a day qualifies when its feed rows (top-level shares the gate already let through; replies are not rows) come from two or more distinct authors. Only the per-day flag goes on; author IDs are dropped here so no renderer can print them.
+	$authors = array();
+	foreach ( $feed as $post ) {
+		$authors[ (string) $post['day_key'] ][ (int) $post['author_id'] ] = true;
+	}
+	foreach ( $feed as &$post ) {
+		$post['day_clamp'] = count( $authors[ (string) $post['day_key'] ] ) >= 2;
+		unset( $post['author_id'] );
+	}
+	unset( $post );
 	$titles = array();
 	foreach ( $feed as &$post ) {
 		$post['index'] = jlife_challenges_day_index( $campaign, $post['day_key'] );
