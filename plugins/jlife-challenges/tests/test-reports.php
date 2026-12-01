@@ -559,6 +559,90 @@ class Test_Reports extends Jlife_Challenges_TestCase {
 	}
 
 	/**
+	 * A closed campaign takes no new reports of posts or replies; outsiders still
+	 * get the uniform denial, and a form sent after the close says it closed.
+	 */
+	public function test_closed_campaign_takes_no_reports() {
+		$this->enable();
+		$share = $this->post()['share'];
+		$reply = $this->reply( 'a', $share );
+		$this->assertIsArray( jlife_challenges_close_campaign( $this->u['organizer'], $this->campaign ) );
+
+		$this->assertSame( 'jlife_campaign_closed', $this->report( 'b', 'share', $share )->get_error_code(), 'a post' );
+		$this->assertSame( 'jlife_campaign_closed', $this->report( 'b', 'reply', $reply )->get_error_code(), 'a reply' );
+		foreach ( array( 'outsider', 'c', 'a' ) as $who ) {
+			$this->assertSame( 'jlife_denied', $this->report( $who, 'share', $share )->get_error_code(), $who . ', post' );
+			$this->assertSame( 'jlife_denied', $this->report( $who, 'reply', $reply )->get_error_code(), $who . ', reply' );
+		}
+		update_option( JLIFE_CHALLENGES_REPLIES_OPTION, '0' );
+		$this->assertSame( 'jlife_denied', $this->report( 'b', 'reply', $reply )->get_error_code(), 'a hidden reply' );
+		$this->assertSame( array(), $this->reports(), 'no row written' );
+
+		wp_set_current_user( $this->u['b'] );
+		$_POST                     = array(
+			'jl_report_kind' => 'share',
+			'jl_report_item' => (string) $share,
+			'jl_report_inc'  => '1',
+			'jl_report_ver'  => '',
+		);
+		$_REQUEST['_jlife_report'] = wp_create_nonce( 'jlife_report' );
+		$stop                      = static function ( $url ) {
+			throw new RuntimeException( esc_url_raw( $url ) );
+		};
+		add_filter( 'wp_redirect', $stop );
+		$to = '';
+		try {
+			jlife_challenges_handle_report_post( $this->u['b'] );
+		} catch ( RuntimeException $e ) {
+			$to = $e->getMessage();
+		}
+		remove_filter( 'wp_redirect', $stop );
+		$this->assertStringContainsString( 'rpt=closed', $to );
+		$this->assertSame( jlife_challenges_campaign_closed_error()->get_error_message(), jlife_challenges_report_notice( 'closed' ) );
+		$this->assertSame( array(), $this->reports() );
+	}
+
+	/**
+	 * The group feed of a closed campaign offers no Report control.
+	 */
+	public function test_closed_campaign_has_no_report_controls() {
+		$this->enable();
+		$share = $this->post()['share'];
+		$this->reply( 'a', $share, 'walrus-reply' );
+		$open = jlife_challenges_group_body( jlife_challenges_group_view( $this->u['b'], $this->g['g1'] ) );
+		$this->assertStringContainsString( 'Report this post', $open );
+		$this->assertStringContainsString( 'Report this reply', $open );
+
+		$this->assertIsArray( jlife_challenges_close_campaign( $this->u['organizer'], $this->campaign ) );
+		$closed = jlife_challenges_group_body( jlife_challenges_group_view( $this->u['b'], $this->g['g1'] ) );
+		$this->assertStringContainsString( 'zebra-post', $closed, 'the feed is still readable' );
+		$this->assertStringContainsString( 'walrus-reply', $closed );
+		$this->assertStringNotContainsString( 'Report this', $closed );
+		$this->assertStringNotContainsString( 'jl_report_', $closed );
+	}
+
+	/**
+	 * Reports filed before the close can still be reviewed, hidden and dismissed.
+	 */
+	public function test_reports_resolve_after_close() {
+		$this->enable();
+		$share    = $this->post()['share'];
+		$reply    = $this->reply( 'a', $share, 'Unkind words' );
+		$on_post  = $this->report( 'b', 'share', $share );
+		$on_reply = $this->report( 'b', 'reply', $reply );
+		$other    = $this->report( 'a', 'share', $this->post( 'b', 'other-post' )['share'] );
+		$this->assertIsArray( jlife_challenges_close_campaign( $this->u['organizer'], $this->campaign ) );
+
+		$this->assertCount( 3, jlife_challenges_open_reports( $this->u['organizer'] ) );
+		$this->assertSame( 'Unkind words', jlife_challenges_review_report( $this->u['organizer'], $on_reply )['body'] );
+		$this->assertSame( 1, jlife_challenges_resolve_report( $this->u['organizer'], $on_reply, 'hide', 'Please be kind' ) );
+		$this->assertSame( 1, jlife_challenges_resolve_report( $this->u['organizer'], $on_post, 'hide', 'Off-topic' ) );
+		$this->assertSame( 'hidden', jlife_challenges_find_share( $share )['status'] );
+		$this->assertSame( 1, jlife_challenges_resolve_report( $this->u['organizer'], $other, 'dismiss' ) );
+		$this->assertSame( array(), jlife_challenges_open_reports( $this->u['organizer'] ) );
+	}
+
+	/**
 	 * The review names the author and every open reporter.
 	 */
 	public function test_review_names_author_and_reporters() {

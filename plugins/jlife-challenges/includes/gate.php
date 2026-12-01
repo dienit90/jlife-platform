@@ -45,9 +45,10 @@ function jlife_challenges_is_organizer( $user_id ) {
 /**
  * Does this campaign still take writes (§3c)? A closed campaign (#179) is
  * read-only: no SOAP save or submit, no share created, changed or removed, no
- * group join, start, move or invite reset, no ledger row and no reminder
- * opt-in. Reads are unchanged. Personal entries (campaign 0) always do; an
- * unknown campaign is left to the caller's own gate.
+ * group join, start, move or invite reset, no ledger row, no reminder
+ * opt-in and no new report of a post or reply (#298). Reads are unchanged.
+ * Personal entries (campaign 0) always do; an unknown campaign is left to the
+ * caller's own gate.
  *
  * @param array|int $campaign Campaign row or ID.
  * @return bool

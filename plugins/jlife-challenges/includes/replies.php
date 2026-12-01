@@ -508,7 +508,7 @@ function jlife_challenges_replies_html( $p ) {
 				$out .= '<form method="post" action="' . $url . '" class="jl-inline">' . $nonce
 					. '<input type="hidden" name="jl_reply_post" value="' . (int) $p['id'] . '">'
 					. '<button type="submit" name="jl_reply_delete" value="' . (int) $it['id'] . '" class="jl-button jl-reply-delete">' . esc_html__( 'Delete my reply', 'jlife-challenges' ) . '</button></form>';
-			} else {
+			} elseif ( empty( $p['closed'] ) ) {
 				$out .= jlife_challenges_report_html( 'reply', (int) $it['id'], (int) $p['incarnation'], '' );
 			}
 			$out .= '</li>';
