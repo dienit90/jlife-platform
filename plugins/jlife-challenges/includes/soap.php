@@ -116,9 +116,10 @@ function jlife_challenges_ensure_entry( $user_id, $campaign_id, $day_key ) {
  * @param int         $campaign_id Campaign (0 = personal).
  * @param string|null $day_key     Day (null = today).
  * @param string      $text        The entry text.
+ * @param int[]|null  $ticks       The group boxes ticked now, remembered only for a carried practice draft (#305, §3e); null = leave as they are.
  * @return int|WP_Error Entry ID.
  */
-function jlife_challenges_save_draft( $user_id, $campaign_id, $day_key, $text ) {
+function jlife_challenges_save_draft( $user_id, $campaign_id, $day_key, $text, $ticks = null ) {
 	if ( ! jlife_challenges_can_write_entry( $user_id, $campaign_id ) ) {
 		return jlife_challenges_denied();
 	}
@@ -137,12 +138,22 @@ function jlife_challenges_save_draft( $user_id, $campaign_id, $day_key, $text ) 
 		return new WP_Error( 'jlife_already_submitted', __( 'This entry is already submitted. Use Save changes instead.', 'jlife-challenges' ) );
 	}
 	global $wpdb;
+	$clean = jlife_challenges_clean_text( $text );
+	$set   = array(
+		'body'    => $clean,
+		'updated' => current_time( 'mysql', true ),
+	);
+	if ( (int) $entry['carried_from'] > 0 ) {
+		if ( null !== $ticks ) {
+			$set['carried_ticks'] = implode( ',', jlife_challenges_carry_own_groups( $user_id, (int) $campaign_id, $ticks ) );
+		}
+		if ( $clean !== (string) $entry['body'] || ( isset( $set['carried_ticks'] ) && $set['carried_ticks'] !== (string) $entry['carried_ticks'] ) ) {
+			$set['carried_untouched'] = 0;
+		}
+	}
 	$wpdb->update(
 		jlife_challenges_table( 'soap_entries' ),
-		array(
-			'body'    => jlife_challenges_clean_text( $text ),
-			'updated' => current_time( 'mysql', true ),
-		),
+		$set,
 		array( 'id' => (int) $entry['id'] )
 	);
 	return (int) $entry['id'];
@@ -184,9 +195,12 @@ function jlife_challenges_submit( $user_id, $campaign_id, $day_key, $text ) {
 	$wpdb->update(
 		$table,
 		array(
-			'body'     => $clean,
-			'revision' => $revision,
-			'updated'  => $now,
+			'body'              => $clean,
+			'revision'          => $revision,
+			'updated'           => $now,
+			// A carried practice draft (#305) is the person's own from here: its pre-ticks end with the first Submit.
+			'carried_untouched' => 0,
+			'carried_ticks'     => '',
 		),
 		array( 'id' => (int) $entry['id'] )
 	);

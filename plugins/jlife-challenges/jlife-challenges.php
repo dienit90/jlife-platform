@@ -36,6 +36,7 @@ require_once __DIR__ . '/includes/group-admin.php';
 require_once __DIR__ . '/includes/soap.php';
 require_once __DIR__ . '/includes/scores.php';
 require_once __DIR__ . '/includes/photos.php';
+require_once __DIR__ . '/includes/carry-forward.php';
 require_once __DIR__ . '/includes/shares.php';
 require_once __DIR__ . '/includes/encouragements.php';
 require_once __DIR__ . '/includes/replies.php';

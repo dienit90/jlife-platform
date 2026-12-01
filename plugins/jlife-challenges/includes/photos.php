@@ -580,6 +580,7 @@ function jlife_challenges_photo_attach( $user_id, $campaign_id, $day_key, $file 
 	if ( is_wp_error( $row ) ) {
 		return $row;
 	}
+	jlife_challenges_carry_touched( (int) $entry['id'] ); // #305: a carried draft the person changed is theirs.
 	if ( ! empty( $row['replaced'] ) && 'submitted' === $entry['status'] ) {
 		// The point and its source were written at Submit and are never touched; this only records that the picture changed (IDs only).
 		jlife_challenges_audit( $user_id, 'photo_replaced', 'photo', (int) $row['id'], (int) $campaign_id, array( 'entry_id' => (int) $entry['id'] ) );
@@ -614,6 +615,7 @@ function jlife_challenges_photo_remove( $user_id, $campaign_id, $day_key ) {
 	global $wpdb;
 	$wpdb->delete( jlife_challenges_table( 'photos' ), array( 'id' => (int) $row['id'] ), array( '%d' ) );
 	jlife_challenges_photo_delete_files( $row );
+	jlife_challenges_carry_touched( (int) $entry['id'] ); // #305: a carried draft the person changed is theirs.
 	if ( 'submitted' === $entry['status'] ) {
 		jlife_challenges_audit( $user_id, 'photo_removed', 'photo', (int) $row['id'], (int) $campaign_id, array( 'entry_id' => (int) $entry['id'] ) );
 	}

@@ -8,6 +8,14 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## Unreleased
 
+### Added
+- **Practice entries carry into the Marathon as drafts** (#305, owner decision of 2026-11-30; adds to #182 without changing it). When a Marathon day has opened and the person has nothing for it yet, opening Today or that day makes a private draft from their own **submitted** practice entry for the same day, private ones included. Design doc §3e and matrix §4p; **DB version 13** (`soap_entries.carried_from`, `carried_untouched`, `carried_ticks`).
+  - **Source:** the campaign the #180 rollover recorded for this Marathon, with the same reading plan, for people still enrolled there. No new rollover step or command.
+  - **Group boxes** are pre-ticked with the Marathon groups that `rollover-groups --execute` made from the practice groups the entry is shared to, only where the person is a member. A removed or hidden post, or a dropped or merged group, ticks nothing. Ticks the person changes are remembered.
+  - **Photos** are copied to the draft; removing one never touches the practice entry.
+  - **Nothing is shared or scored until Submit.** Existing Marathon writing is never overwritten, including writing saved only on the person's device; an untouched carried draft does not show in the organizer's Daily view. Replies and encouragements are not carried.
+  - Vietnamese strings are a DRAFT for native-speaker review. `soap.js` is now `?v=11`.
+
 ### Changed
 - **The reflection question moved out of the writing box, and Sign out names who is signed in** (#302, owner request; changes the #225 prefill).
   - **Today and `/soap`:** a new "My reflection" entry starts empty. The instruction reads "Answer the question in your own words, or add a photo of your handwritten page." (without photos: "Answer the question in your own words."), with "the question" drawn as a link: selecting the sentence opens the day's question(s) above the box, and selecting it again closes them. It is a native `<details>` element, closed at first, so it works by keyboard and without JavaScript, and never changes the box. Days without a question keep the "Write about today's reading…" line.

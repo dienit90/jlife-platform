@@ -22,7 +22,7 @@ Related: [#49](https://github.com/i12know/jlife-platform/issues/49) (spec); #60 
 | `groups` | `id`, `campaign_id`, `name` (1–60 chars, plain text), `invite_code_hash`, `invite_expires_at`, `status` (`active`/`disabled`), `started_by` (user ID of the adult who started it; `0` for organizer-made groups; DB version 4) | Invite codes stored **hashed**; a code is shown once to whoever makes it (an organizer, or the group's starter). A `disabled` group's code stops working and its members lose its feed and slot (§4c). The name is shown only to the group's members and to organizers |
 | `enrollments` | `id`, `campaign_id`, `user_id`, `group_id` (**retired**, see below), `status` (`active`/`removed`), `age_band`, `guardian_consent`, `consent_version`, `consented`, `joined`, `left_at`; **UNIQUE (`campaign_id`, `user_id`)** | **One per person per campaign**: consent, age band, progress, entries and points are personal. It says *that* the person takes part, not *which group* (D14 as changed in #112). "Read on my own" is an enrollment with no membership. `group_id` is no longer written (new rows get `0`) or read; see the note under the table |
 | `group_members` | `id`, `campaign_id`, `enrollment_id`, `user_id`, `group_id`, `role` (`member`/`starter`), `status` (`active`/`left`/`removed`), `joined_at`, `left_at`; **UNIQUE (`group_id`, `user_id`)** | **A person is solo (no active row) or in up to 3 groups per campaign** (D14 changed, #112), adults and minors alike. The only source of "who is in this group": the gate, the feed and the `jlife_huddles_group_membership` filter read it. Joining, leaving, moving and removal are audited (D18). `starter` is written by "start a group" (#112 part 2, §4c): the one extra right is resetting that group's invite code; it gives no extra view of other members |
-| `soap_entries` | `id`, `user_id`, `campaign_id` (0 = unscored/personal), `day_id` (`''` if none), `entry_date` (campaign-local date), `body` (**one** text; #98), `status` (`draft`/`submitted`), `submitted_at`, `revision`, timestamps; **UNIQUE (`user_id`, `campaign_id`, `day_id`)** for campaign entries | Drafts autosave server-side (M6). New entries on a `soap-regex` campaign are prefilled with the S/O/A/P heading template (never Bible text); on a `reflection-v1` campaign the box starts blank with an optional SOAP template button. `submitted` means the entry has passed the engine; an entry that has not passed stays `draft` with its text saved |
+| `soap_entries` | `id`, `user_id`, `campaign_id` (0 = unscored/personal), `day_id` (`''` if none), `entry_date` (campaign-local date), `body` (**one** text; #98), `status` (`draft`/`submitted`), `submitted_at`, `revision`, timestamps, `carried_from` / `carried_untouched` / `carried_ticks` (practice drafts, §3e; DB version 13); **UNIQUE (`user_id`, `campaign_id`, `day_id`)** for campaign entries | Drafts autosave server-side (M6). New entries on a `soap-regex` campaign are prefilled with the S/O/A/P heading template (never Bible text); on a `reflection-v1` campaign the box starts blank with an optional SOAP template button. `submitted` means the entry has passed the engine; an entry that has not passed stays `draft` with its text saved |
 | `soap_revisions` | `id`, `entry_id`, `revision`, `body`, `saved_at` | Edit history after submission (D3) |
 | `score_ledger` | `id`, `campaign_id`, `user_id`, `day_id`, `entry_id`, `points` (0/1), `status` (`earned`/`late_no_point`/`removed_by_review`), `reason`, `source` (`platform`/`review`), `engine`, `engine_version` (which scoring engine awarded the row; #98), `created_at`; **UNIQUE (`campaign_id`, `user_id`, `day_id`)** | Written once per person and day, append-only: points are never taken back. Review changes (P1) go through an audited path |
 | `group_shares` | `id`, `entry_id`, `user_id`, `group_id`, `campaign_id`, `day_id`, `body` (snapshot of the **whole** entry; #98), `status` (`shared`/`removed`/`hidden`), `hidden_reason`, timestamps; **UNIQUE (`entry_id`, `group_id`)** | A **snapshot**: editing the private SOAP never changes it; sharing again replaces it. One row per entry **per group**: a share to group A is a different row from a share to group B and is read only through group A's feed |
@@ -161,7 +161,7 @@ The owner wants the official Marathon and its enrollments **prepared and verifie
 | Someone already enrolled in the destination (e.g. joined directly after Dec 14) | Left exactly as they are (`already_enrolled`) |
 | Someone removed from the destination | Not put back (`skipped_removed_in_destination`) |
 
-- **What never carries over:** SOAP entries and revisions, `score_ledger` rows, shares, group memberships and groups (#182), reminder choices and queued sends (#181: consent is asked again), and guardian consent (`guardian_consent` is per campaign and recorded again by an organizer where the D19 option is on). The new enrollment is solo, with `joined` = the run time. Official points start at 0.
+- **What never carries over:** SOAP entries and revisions, `score_ledger` rows, shares, group memberships and groups (#182), reminder choices and queued sends (#181: consent is asked again), and guardian consent (`guardian_consent` is per campaign and recorded again by an organizer where the D19 option is on). The new enrollment is solo, with `joined` = the run time. Official points start at 0. (Separately from the rollover, each person's own submitted practice entries come back to them as drafts: §3e, #305.)
 - **Fails closed** (nothing written) when: the actor is not an organizer on this site; either ID is not a campaign on this site (`jlife_rollover_not_found`); the IDs are equal (`jlife_rollover_same`); the source is a `test-` campaign or a draft (`jlife_rollover_source_invalid`); the destination's key starts with `test-` or `pilot-`, it is not `active`, or it is not still upcoming (`jlife_rollover_destination_invalid`); the destination already has SOAP entries, ledger rows or shares (`jlife_rollover_destination_not_empty`). Preview and execute both check all of these.
 - **Safe to rerun:** each enrollment is one `INSERT IGNORE` on the UNIQUE (`campaign_id`, `user_id`) key, so a second run adds nothing, two runs at once cannot duplicate, and a run that stops part-way is finished by running it again. Each execute writes one `campaign_rollover` audit row (counts and a source snapshot, no user IDs). The source campaign is only read.
 - **Verify** recomputes the expected people and reports: `expected`, `enrolled_once` (expected people with exactly one active destination enrollment), `missing`, `duplicate_enrollments`, `destination_enrollments`, destination ledger rows, entries and shares (must be 0), `executed`, `source_changed_by_run` (the source's row counts before and after the last execute differ, which would mean the rollover touched it) and `source_changed_since_run` (the source changed after the last execute, e.g. someone removed a pilot post under Earlier reading: reported, not a failure). It passes only when an execute has run, `missing`, duplicates, the three destination counts and `source_changed_by_run` are all 0, and exits non-zero otherwise.
@@ -176,6 +176,35 @@ The owner wants the official Marathon and its enrollments **prepared and verifie
 - `--verify` compares the plan with the database: groups and memberships found, missing, with a different role, members not in the plan, active destination groups made outside the plan, plus `plan_errors`. It passes when nothing planned is missing or has another role and the plan has no errors.
 - **Rerun and recovery:** the plan key → group ID map is kept in the option `jlife_rollover_groups_<destination id>` and written right after each group is made; memberships are skipped when already active. A second execute adds nothing; an interrupted one is finished by running it again. A crash in the instant between making a group and recording it would leave one empty group; `--verify` counts it under `unplanned_groups`, and an organizer disables it.
 - **Never:** shares, entries, points or the source's groups, memberships or codes change; a source code never opens a destination group (separate groups; and a closed source's codes open nothing, §3c).
+
+## 3e. Practice entries carry into the Marathon as drafts (#305)
+
+Owner decision 2026-11-30 ([#305](https://github.com/i12know/jlife-platform/issues/305)): practice and Marathon share one reading plan, so when Marathon Day N opens, the person's practice Day N reflection is waiting on Today as a **draft**. It **adds to** #182 (D2-A) without changing it. The rollover itself (§3d) still copies no entry, point, share, reply or encouragement. Code: `includes/carry-forward.php`.
+
+**When the draft is made.** Lazily, when the person opens Today or `/soap?day=` (a page view, never a form post) and has **no** row for that campaign and day. There is no rollover step, so there is nothing to run or rerun. The row is written with `INSERT IGNORE` on UNIQUE (`user_id`, `campaign_id`, `day_key`): any existing row, even an empty one (a draft the person cleared, a photo added and removed), means they have started that day, and no practice text is offered. All of these must hold:
+
+- the person has an active enrollment, the campaign takes writes, and the day **has opened** (a starter reading ahead, #209, gets the draft only on the day);
+- the **source** is the campaign recorded by the #180 rollover into this campaign (the `campaign_rollover` audit row; never guessed from a name or date), it uses the same reading plan, and the person has an active enrollment there (the same people the rollover carries). With several recorded sources, the latest one the person is in;
+- the person's source entry for the same day is **submitted** (private ones too) and has text, or a photo this campaign accepts.
+
+**What the draft holds.**
+
+| Part | Rule |
+|---|---|
+| Text | The practice entry's current text |
+| Photo | The draft's **own copy** (new files, new `photos` row), made only when the draft is created. Removing or replacing it never touches the practice photo. Not copied if this campaign does not accept photos. If the copy fails, a text draft is kept without the photo; a photo-only draft is not made, and the next view tries again |
+| Group boxes | Pre-ticked: for each practice group the entry is shared to (`shared` or `scheduled`; not a post the person removed or an organizer hid), the group made from it by `rollover-groups --execute`, if the person is an active member of it. The link is the #182 plan-key map (option `jlife_rollover_groups_<campaign>`), where `g<practice group id>` names the group made from that practice group. A practice group with no such key (dropped, renamed key, merged into another group's key) stays unticked; the person can still tick any of their groups |
+| Not carried | Replies, encouragements, posts, points and revisions. They stay with the practice under Earlier reading (§3c) |
+
+**Nothing happens before Submit.** The draft is an ordinary private draft: no share, ledger row, audit row or email. Submit scores and shares it under the normal rules (§3a, §4a, §4j). The page says it was brought over and that nothing is shared or counted until Submit.
+
+**The ticks are the person's.** They are stored with the draft (`soap_entries.carried_ticks`) and replaced by what the person ticks: autosave and Save draft remember the boxes, so an unticked box does not come back. Submit clears them, and sharing then behaves as for any entry.
+
+**The person's own writing wins, also when it is only on their device.** `soap.js` keeps a backup of text that has not reached the server. While the carried draft is still untouched (`carried_untouched`), a backup that was **not** written on top of it is new writing: it replaces the practice text, the boxes are unticked, and the next save drops the carried photo and ticks (`carried_from` back to 0). A backup written on the carried draft (an offline edit of it) is restored and keeps the photo and ticks.
+
+**Organizers.** An untouched carried draft is not shown in the Daily view or its CSV: it counts as no entry until the person changes or submits it.
+
+**Data (DB version 13).** `soap_entries.carried_from` (source entry ID, 0 = not carried), `carried_untouched`, `carried_ticks` (group IDs). No new table: account deletion and test-campaign removal already delete entries and photos.
 
 ## 4. Privacy matrix: new rows for the engine
 
@@ -625,6 +654,19 @@ Reporting comes with Reply: members see **Report this post** / **Report this rep
 - Reporting is tied to the Reply switch rather than having its own.
 
 **Data.** `content_reports`: `id`, `kind` (`share`/`reply`), `item_id`, `share_id`, `incarnation`, `version`, `group_id`, `campaign_id`, `author_id`, `reporter_id`, `reason`, `status` (`open`/`hidden`/`dismissed`), `resolved_by`, `resolved_at`, `created` (DB version 12).
+
+### 4p. Practice drafts carried into the Marathon (#305)
+
+**CD** = a draft made from the person's own practice entry (§3e), with its photo copy. It is a SOAP entry (S) and an entry photo (P), so those rows apply; this table adds the carrying itself. Tests: `test-carry-forward.php`.
+
+| Actor / case | Gets a CD | Reads / changes it |
+|---|---|---|
+| Author, active in both campaigns, day open, no entry yet | ✅ from their own submitted entry only | ✅ author only |
+| Another participant, group member or starter (practice or Marathon) | ❌ nobody else's entry is ever read into their draft | ❌ nothing is visible until the author submits with their group ticked, and then only the share (§4a) |
+| Organizer, site admin | ❌ | ❌ text and photo; an untouched CD does not appear in the Daily view or CSV |
+| Anonymous, magic-link actor | ❌ | ❌ |
+| Not enrolled in the source (or removed from it), practice entry only a draft, day not open, closed or personal campaign, no recorded rollover, another reading plan | ❌ | n/a |
+| Account deletion, test-campaign removal | n/a | Deleted with the entry and photo; nothing else is stored |
 
 ## 5. Required tests (written first; CI)
 
