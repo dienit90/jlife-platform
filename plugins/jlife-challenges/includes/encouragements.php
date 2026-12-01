@@ -71,7 +71,21 @@ function jlife_challenges_set_encourage_enabled( $actor_id, $on ) {
  * @return bool
  */
 function jlife_challenges_can_encourage_in_group( $user_id, $group ) {
-	if ( ! jlife_challenges_encourage_enabled() || ! $group || ! jlife_challenges_can_read_feed( (int) $user_id, (int) $group['id'] ) ) {
+	return jlife_challenges_encourage_enabled() && jlife_challenges_group_interaction_allowed( (int) $user_id, $group );
+}
+
+/**
+ * May this person act on posts in this group right now (encourage or reply,
+ * #298)? They are an active member of the group, the campaign takes writes, and
+ * (where a deployment requires it) a guardian has agreed (D19). Each feature's
+ * own switch is checked by its caller.
+ *
+ * @param int        $user_id Viewer.
+ * @param array|null $group   Group row.
+ * @return bool
+ */
+function jlife_challenges_group_interaction_allowed( $user_id, $group ) {
+	if ( ! $group || ! jlife_challenges_can_read_feed( (int) $user_id, (int) $group['id'] ) ) {
 		return false;
 	}
 	if ( ! jlife_challenges_campaign_accepts_writes( (int) $group['campaign_id'] ) ) {
