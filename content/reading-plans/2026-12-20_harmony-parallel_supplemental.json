@@ -155,20 +155,34 @@
       "day_id": "d002",
       "day": 2,
       "date": "2026-12-21",
-      "title": "The Annunciation of the Birth of the Baptist to Zacharias",
+      "title": "Apparently Joseph's Genealogy in Matthew and Mary's in Luke | The Annunciation of the Birth of the Baptist to Zacharias",
       "titles": [
+        "Apparently Joseph's Genealogy in Matthew and Mary's in Luke",
         "The Annunciation of the Birth of the Baptist to Zacharias"
       ],
       "plusnothing_sections": [
         "1.2"
       ],
       "robertson_sections": [
+        "3",
         "4"
       ],
       "gospel_event_ids": [
+        "r1922-003",
         "r1922-004"
       ],
       "harmony_sections": [
+        {
+          "number": "3",
+          "title": "Apparently Joseph's Genealogy in Matthew and Mary's in Luke",
+          "gospel_event_id": "r1922-003",
+          "url": "https://harmony-bible.com/sections/3/",
+          "i18n": {
+            "vi": {
+              "title": "Gia phả của Giô-sép trong Ma-thi-ơ và của Ma-ri trong Lu-ca"
+            }
+          }
+        },
         {
           "number": "4",
           "title": "The Annunciation of the Birth of the Baptist to Zacharias",
@@ -182,6 +196,36 @@
         }
       ],
       "passages": [
+        {
+          "display": "Matthew 1:1-17",
+          "refs": [
+            {
+              "book": "Matthew",
+              "chapter_start": 1,
+              "verse_start": 1,
+              "verse_start_part": null,
+              "chapter_end": 1,
+              "verse_end": 17,
+              "verse_end_part": null,
+              "display": "Matthew 1:1-17"
+            }
+          ]
+        },
+        {
+          "display": "Luke 3:23-38",
+          "refs": [
+            {
+              "book": "Luke",
+              "chapter_start": 3,
+              "verse_start": 23,
+              "verse_start_part": null,
+              "chapter_end": 3,
+              "verse_end": 38,
+              "verse_end_part": null,
+              "display": "Luke 3:23-38"
+            }
+          ]
+        },
         {
           "display": "Luke 1:5-25",
           "refs": [
@@ -199,16 +243,24 @@
         }
       ],
       "word_count": 489,
-      "notes": null,
+      "notes": "folded in: #3",
       "links": {
         "en": {
           "provider": "bible_gateway",
           "version": "ERV",
           "combined": {
-            "label": "Luke 1:5-25",
-            "url": "https://www.biblegateway.com/passage/?search=Luke+1:5-25&version=ERV"
+            "label": "Matthew 1:1-17; Luke 3:23-38; Luke 1:5-25",
+            "url": "https://www.biblegateway.com/passage/?search=Matthew+1:1-17;Luke+3:23-38;Luke+1:5-25&version=ERV"
           },
           "passages": [
+            {
+              "label": "Matthew 1:1-17",
+              "url": "https://www.biblegateway.com/passage/?search=Matthew+1:1-17&version=ERV"
+            },
+            {
+              "label": "Luke 3:23-38",
+              "url": "https://www.biblegateway.com/passage/?search=Luke+3:23-38&version=ERV"
+            },
             {
               "label": "Luke 1:5-25",
               "url": "https://www.biblegateway.com/passage/?search=Luke+1:5-25&version=ERV"
@@ -219,10 +271,18 @@
           "provider": "bible_gateway",
           "version": "BPT",
           "combined": {
-            "label": "Luke 1:5-25",
-            "url": "https://www.biblegateway.com/passage/?search=Luke+1:5-25&version=BPT"
+            "label": "Matthew 1:1-17; Luke 3:23-38; Luke 1:5-25",
+            "url": "https://www.biblegateway.com/passage/?search=Matthew+1:1-17;Luke+3:23-38;Luke+1:5-25&version=BPT"
           },
           "passages": [
+            {
+              "label": "Matthew 1:1-17",
+              "url": "https://www.biblegateway.com/passage/?search=Matthew+1:1-17&version=BPT"
+            },
+            {
+              "label": "Luke 3:23-38",
+              "url": "https://www.biblegateway.com/passage/?search=Luke+3:23-38&version=BPT"
+            },
             {
               "label": "Luke 1:5-25",
               "url": "https://www.biblegateway.com/passage/?search=Luke+1:5-25&version=BPT"
@@ -1513,9 +1573,8 @@
       "day_id": "d010",
       "day": 10,
       "date": "2026-12-29",
-      "title": "Apparently Joseph's Genealogy in Matthew and Mary's in Luke | Jesus Baptized by John in the Jordan | The Three Temptations of Jesus | The Testimony of the Baptist to the Committee of the Sanhedrin",
+      "title": "Jesus Baptized by John in the Jordan | The Three Temptations of Jesus | The Testimony of the Baptist to the Committee of the Sanhedrin",
       "titles": [
-        "Apparently Joseph's Genealogy in Matthew and Mary's in Luke",
         "Jesus Baptized by John in the Jordan",
         "The Three Temptations of Jesus",
         "The Testimony of the Baptist to the Committee of the Sanhedrin"
@@ -1526,29 +1585,16 @@
         "2.4"
       ],
       "robertson_sections": [
-        "3",
         "24",
         "25",
         "26"
       ],
       "gospel_event_ids": [
-        "r1922-003",
         "r1922-024",
         "r1922-025",
         "r1922-026"
       ],
       "harmony_sections": [
-        {
-          "number": "3",
-          "title": "Apparently Joseph's Genealogy in Matthew and Mary's in Luke",
-          "gospel_event_id": "r1922-003",
-          "url": "https://harmony-bible.com/sections/3/",
-          "i18n": {
-            "vi": {
-              "title": "Gia phả của Giô-sép trong Ma-thi-ơ và của Ma-ri trong Lu-ca"
-            }
-          }
-        },
         {
           "number": "24",
           "title": "Jesus Baptized by John in the Jordan",
@@ -1584,36 +1630,6 @@
         }
       ],
       "passages": [
-        {
-          "display": "Matthew 1:1-17",
-          "refs": [
-            {
-              "book": "Matthew",
-              "chapter_start": 1,
-              "verse_start": 1,
-              "verse_start_part": null,
-              "chapter_end": 1,
-              "verse_end": 17,
-              "verse_end_part": null,
-              "display": "Matthew 1:1-17"
-            }
-          ]
-        },
-        {
-          "display": "Luke 3:23-38",
-          "refs": [
-            {
-              "book": "Luke",
-              "chapter_start": 3,
-              "verse_start": 23,
-              "verse_start_part": null,
-              "chapter_end": 3,
-              "verse_end": 38,
-              "verse_end_part": null,
-              "display": "Luke 3:23-38"
-            }
-          ]
-        },
         {
           "display": "Mark 1:9-11",
           "refs": [
@@ -1727,18 +1743,10 @@
           "provider": "bible_gateway",
           "version": "ERV",
           "combined": {
-            "label": "Matthew 1:1-17; Luke 3:23-38; Mark 1:9-11; Matthew 3:13-17; Luke 3:21-23; Mark 1:12-13; Matthew 4:1-11; Luke 4:1-13; John 1:19-28",
-            "url": "https://www.biblegateway.com/passage/?search=Matthew+1:1-17;Luke+3:23-38;Mark+1:9-11;Matthew+3:13-17;Luke+3:21-23;Mark+1:12-13;Matthew+4:1-11;Luke+4:1-13;John+1:19-28&version=ERV"
+            "label": "Mark 1:9-11; Matthew 3:13-17; Luke 3:21-23; Mark 1:12-13; Matthew 4:1-11; Luke 4:1-13; John 1:19-28",
+            "url": "https://www.biblegateway.com/passage/?search=Mark+1:9-11;Matthew+3:13-17;Luke+3:21-23;Mark+1:12-13;Matthew+4:1-11;Luke+4:1-13;John+1:19-28&version=ERV"
           },
           "passages": [
-            {
-              "label": "Matthew 1:1-17",
-              "url": "https://www.biblegateway.com/passage/?search=Matthew+1:1-17&version=ERV"
-            },
-            {
-              "label": "Luke 3:23-38",
-              "url": "https://www.biblegateway.com/passage/?search=Luke+3:23-38&version=ERV"
-            },
             {
               "label": "Mark 1:9-11",
               "url": "https://www.biblegateway.com/passage/?search=Mark+1:9-11&version=ERV"
@@ -1773,18 +1781,10 @@
           "provider": "bible_gateway",
           "version": "BPT",
           "combined": {
-            "label": "Matthew 1:1-17; Luke 3:23-38; Mark 1:9-11; Matthew 3:13-17; Luke 3:21-23; Mark 1:12-13; Matthew 4:1-11; Luke 4:1-13; John 1:19-28",
-            "url": "https://www.biblegateway.com/passage/?search=Matthew+1:1-17;Luke+3:23-38;Mark+1:9-11;Matthew+3:13-17;Luke+3:21-23;Mark+1:12-13;Matthew+4:1-11;Luke+4:1-13;John+1:19-28&version=BPT"
+            "label": "Mark 1:9-11; Matthew 3:13-17; Luke 3:21-23; Mark 1:12-13; Matthew 4:1-11; Luke 4:1-13; John 1:19-28",
+            "url": "https://www.biblegateway.com/passage/?search=Mark+1:9-11;Matthew+3:13-17;Luke+3:21-23;Mark+1:12-13;Matthew+4:1-11;Luke+4:1-13;John+1:19-28&version=BPT"
           },
           "passages": [
-            {
-              "label": "Matthew 1:1-17",
-              "url": "https://www.biblegateway.com/passage/?search=Matthew+1:1-17&version=BPT"
-            },
-            {
-              "label": "Luke 3:23-38",
-              "url": "https://www.biblegateway.com/passage/?search=Luke+3:23-38&version=BPT"
-            },
             {
               "label": "Mark 1:9-11",
               "url": "https://www.biblegateway.com/passage/?search=Mark+1:9-11&version=BPT"
