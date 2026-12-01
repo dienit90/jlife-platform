@@ -790,5 +790,8 @@ return array(
 		// #305. DRAFT for native-speaker review.
 		'This is your practice reflection for this day, brought over as a draft. Change it if you like. Nothing is shared or counted until you submit it.' => 'Đây là bài suy ngẫm bạn viết cho ngày này trong thời gian tập, được chuyển sang làm bản nháp. Bạn có thể sửa nếu muốn. Chưa có gì được chia sẻ hay tính điểm cho đến khi bạn gửi.',
 		'Some groups below are already ticked. Check them before you submit.' => 'Một số nhóm bên dưới đã được đánh dấu sẵn. Hãy kiểm tra trước khi gửi.',
+		// Long shared reflections on My Group (#308). DRAFT for native-speaker review.
+		'See more' => 'Xem thêm',
+		'See less' => 'Thu gọn',
 	),
 );

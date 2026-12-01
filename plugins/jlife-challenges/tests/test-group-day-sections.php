@@ -43,7 +43,8 @@ class Test_Group_Day_Sections extends Jlife_Challenges_TestCase {
 	 * @return array[]
 	 */
 	private function sections( $html ) {
-		preg_match_all( '#<details class="jl-day-group"( open)?><summary>(.*?)</summary>(.*?)</details>#s', $html, $m, PREG_SET_ORDER );
+		// A day with two or more posters also carries data-jl-clamp="1" (#308, test-group-see-more.php).
+		preg_match_all( '#<details class="jl-day-group"( open)?(?: data-jl-clamp="1")?><summary>(.*?)</summary>(.*?)</details>#s', $html, $m, PREG_SET_ORDER );
 		return array_map( static fn( $x ) => array( '' !== $x[1], $x[2], $x[3] ), $m );
 	}
 
