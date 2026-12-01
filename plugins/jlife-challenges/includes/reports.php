@@ -19,9 +19,10 @@
  * Organizers still cannot browse feeds (D17). Report reasons stay out of the
  * audit log, exports and notifications: the audit records IDs only.
  *
- * Reporting is part of the Reply feature: it is offered only while Reply is on.
- * The organizer screen works whatever the switch, so open reports can always be
- * resolved.
+ * Reporting has no switch (owner decision 2026-11-30 on #298): posts can be
+ * reported whatever the Reply and Encourage switches are. Replies are shown only
+ * while Reply is on, so only then can they be reported. The organizer screen
+ * works either way, including for reports already filed on replies.
  *
  * @package jlife-challenges
  */
@@ -39,15 +40,6 @@ const JLIFE_CHALLENGES_REPORT_REASON_MAX = 200;
  * Most reports one person can send in an hour.
  */
 const JLIFE_CHALLENGES_REPORT_RATE_PER_HOUR = 10;
-
-/**
- * Can members report posts and replies right now? Same switch as Reply.
- *
- * @return bool
- */
-function jlife_challenges_reports_enabled() {
-	return jlife_challenges_replies_enabled();
-}
 
 /**
  * A post's content version as a report stores it: its last content edit time,
@@ -146,11 +138,15 @@ function jlife_challenges_report_target( $kind, $item_id ) {
 function jlife_challenges_report_item( $user_id, $kind, $item_id, $incarnation, $version, $reason ) {
 	$user_id = (int) $user_id;
 	$version = jlife_challenges_report_version( $version );
-	if ( $user_id < 1 || null === $version || ! jlife_challenges_reports_enabled() ) {
+	if ( $user_id < 1 || null === $version ) {
 		return jlife_challenges_denied();
 	}
 	$target = jlife_challenges_report_target( (string) $kind, (int) $item_id );
 	if ( ! $target || ! jlife_challenges_can_read_feed( $user_id, $target['group_id'] ) || $target['author_id'] === $user_id ) {
+		return jlife_challenges_denied();
+	}
+	// Replies are shown only while Reply is on; one nobody can see cannot be reported.
+	if ( 'reply' === $target['kind'] && ! jlife_challenges_replies_enabled() ) {
 		return jlife_challenges_denied();
 	}
 	if ( 'live' !== $target['state'] || $target['incarnation'] !== (int) $incarnation || $target['version'] !== $version ) {
@@ -517,10 +513,10 @@ function jlife_challenges_report_notice( $flag ) {
  * @param int    $item_id     Share or reply ID.
  * @param int    $incarnation The post's incarnation.
  * @param string $version     The post's content version ('' for a reply).
- * @return string Escaped HTML ('' while reporting is off).
+ * @return string Escaped HTML ('' for a reply while Reply is off).
  */
 function jlife_challenges_report_html( $kind, $item_id, $incarnation, $version ) {
-	if ( ! jlife_challenges_reports_enabled() ) {
+	if ( 'reply' === $kind && ! jlife_challenges_replies_enabled() ) {
 		return '';
 	}
 	$field = 'jl-report-' . $kind . '-' . (int) $item_id;

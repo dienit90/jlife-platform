@@ -32,7 +32,7 @@ class Test_Reports extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * Switch Reply (and with it Report) on.
+	 * Switch Reply on (Report on posts works without it).
 	 */
 	private function enable() {
 		update_option( JLIFE_CHALLENGES_REPLIES_OPTION, '1' );
@@ -107,13 +107,53 @@ class Test_Reports extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * Off with Reply (the default): nothing can be reported.
+	 * With Reply off (the default) a post can still be reported; replies are
+	 * hidden, so none carries Report or can be reported.
 	 */
 	public function test_off_by_default() {
 		$share = $this->post()['share'];
-		$this->assertSame( 'jlife_denied', $this->report( 'b', 'share', $share )->get_error_code() );
-		$this->assertSame( '', jlife_challenges_report_html( 'share', $share, 1, '' ) );
-		$this->assertSame( array(), $this->reports() );
+		$this->enable();
+		$reply = $this->reply( 'a', $share );
+		update_option( JLIFE_CHALLENGES_REPLIES_OPTION, '0' );
+
+		$html = jlife_challenges_group_post_html( jlife_challenges_group_view( $this->u['b'], $this->g['g1'] )['posts'][0] );
+		$this->assertStringContainsString( 'Report this post', $html );
+		$this->assertStringNotContainsString( 'Report this reply', $html );
+		$this->assertSame( 'jlife_denied', $this->report( 'b', 'reply', $reply )->get_error_code(), 'a hidden reply' );
+		$this->assertSame( 'jlife_denied', $this->report( 'c', 'share', $share )->get_error_code(), 'other group' );
+		$this->assertSame( 'jlife_denied', $this->report( 'a', 'share', $share )->get_error_code(), 'own post' );
+		$this->assertIsInt( $this->report( 'b', 'share', $share ) );
+		$this->assertCount( 1, $this->reports() );
+	}
+
+	/**
+	 * J-Life → Reports works with Reply off: it is in the menu, lists and opens
+	 * reports on posts and on replies filed earlier, and resolves both.
+	 */
+	public function test_organizer_reviews_with_reply_off() {
+		$this->enable();
+		$share    = $this->post()['share'];
+		$reply    = $this->reply( 'a', $share, 'Unkind words' );
+		$on_reply = $this->report( 'b', 'reply', $reply );
+		update_option( JLIFE_CHALLENGES_REPLIES_OPTION, '0' );
+		$on_post = $this->report( 'b', 'share', $share );
+		$this->assertIsInt( $on_post );
+
+		wp_set_current_user( $this->u['organizer'] );
+		global $submenu;
+		jlife_challenges_reports_admin_menu();
+		$this->assertContains( JLIFE_CHALLENGES_REPORTS_PAGE, array_column( (array) ( $submenu[ JLIFE_CHALLENGES_REMINDERS_PAGE ] ?? array() ), 2 ) );
+		ob_start();
+		jlife_challenges_reports_admin_page();
+		$screen = (string) ob_get_clean();
+		$this->assertStringContainsString( 'report=' . $on_reply, $screen );
+		$this->assertStringContainsString( 'report=' . $on_post, $screen );
+
+		$this->assertSame( 'Unkind words', jlife_challenges_review_report( $this->u['organizer'], $on_reply )['body'] );
+		$this->assertSame( 1, jlife_challenges_resolve_report( $this->u['organizer'], $on_reply, 'hide', 'Please be kind' ) );
+		$this->assertTrue( jlife_challenges_review_report( $this->u['organizer'], $on_post )['current'] );
+		$this->assertSame( 1, jlife_challenges_resolve_report( $this->u['organizer'], $on_post, 'hide', 'Off-topic' ) );
+		$this->assertSame( 'hidden', jlife_challenges_find_share( $share )['status'] );
 	}
 
 	/**
@@ -497,7 +537,8 @@ class Test_Reports extends Jlife_Challenges_TestCase {
 
 		update_option( JLIFE_CHALLENGES_REPLIES_OPTION, '0' );
 		$off = jlife_challenges_group_post_html( jlife_challenges_group_view( $this->u['b'], $this->g['g1'] )['posts'][0] );
-		$this->assertStringNotContainsString( 'Report this', $off );
+		$this->assertSame( 1, substr_count( $off, 'Report this post' ), 'posts, whatever the switch' );
+		$this->assertStringNotContainsString( 'Report this reply', $off );
 	}
 
 	/**
