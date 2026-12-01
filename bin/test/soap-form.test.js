@@ -16,7 +16,9 @@ const HEADINGS = ['S — Scripture', 'O — Observation', 'A — Application', '
 const TEMPLATE = HEADINGS.join('\n\n');
 const KEY = 'jl-soap-7-d001';
 
-function load({ serverText = TEMPLATE, backup, status = 'draft', storageThrows = false } = {}) {
+// `carried` is the form's data-carried: a practice draft brought over for this day (#305),
+// with one ticked group box, its note and its copied photo.
+function load({ serverText = TEMPLATE, backup, status = 'draft', storageThrows = false, carried } = {}) {
 	const store = new Map();
 	if (backup !== undefined) { store.set(KEY, backup); }
 	const timers = [];
@@ -30,6 +32,11 @@ function load({ serverText = TEMPLATE, backup, status = 'draft', storageThrows =
 		setSelectionRange() {}
 	};
 	const saved = { textContent: '' };
+	const tick = { checked: true, value: '12', addEventListener() {} };
+	const note = { hidden: false };
+	const photo = { hidden: false };
+	const added = [];
+	const parts = carried ? { '.jl-carried-note': note, '.jl-photo-preview': photo } : {};
 	const form = {
 		elements: { jl_text: box },
 		dataset: {
@@ -42,10 +49,12 @@ function load({ serverText = TEMPLATE, backup, status = 'draft', storageThrows =
 			headings: JSON.stringify(HEADINGS),
 			i18n: JSON.stringify({ saving: 'Saving…', saved: 'Draft saved', local: 'Saved on this device (offline)', restored: 'Restored your unsaved draft' })
 		},
-		querySelector(sel) { return sel === '.jl-saved' ? saved : null; },
-		querySelectorAll() { return []; },
+		querySelector(sel) { return sel === '.jl-saved' ? saved : (parts[sel] || null); },
+		querySelectorAll(sel) { return carried && sel === 'input[name="jl_share_groups[]"]' ? [tick] : []; },
+		appendChild(node) { added.push(node); },
 		addEventListener() {}
 	};
+	if (carried) { form.dataset.carried = carried; }
 	const storage = storageThrows
 		? { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } }
 		: {
@@ -54,7 +63,11 @@ function load({ serverText = TEMPLATE, backup, status = 'draft', storageThrows =
 			removeItem(k) { store.delete(k); }
 		};
 	const context = {
-		document: { querySelector(sel) { return sel === 'form.jl-soap' ? form : null; }, querySelectorAll() { return []; } },
+		document: {
+			querySelector(sel) { return sel === 'form.jl-soap' ? form : null; },
+			querySelectorAll() { return []; },
+			createElement() { return {}; }
+		},
 		localStorage: storage,
 		fetch(url, opts) { fetches.push({ url, opts }); return Promise.resolve({ ok: true }); },
 		setTimeout(fn, ms) { timers.push({ fn, ms }); return timers.length; },
@@ -63,7 +76,7 @@ function load({ serverText = TEMPLATE, backup, status = 'draft', storageThrows =
 	};
 	vm.createContext(context);
 	vm.runInContext(SOURCE, context);
-	return { box, saved, store, timers, fetches };
+	return { box, saved, store, timers, fetches, tick, note, photo, added };
 }
 
 function type(page, text) {
@@ -104,7 +117,7 @@ test('an empty or template-only backup restores nothing', () => {
 test('typing is backed up at once and autosaved as ONE text after a pause', async () => {
 	const page = load();
 	type(page, 'S — Scripture\nJohn 1:14\n\nO — Observation\nThe Word');
-	assert.deepStrictEqual(JSON.parse(page.store.get(KEY)), { v: 2, text: 'S — Scripture\nJohn 1:14\n\nO — Observation\nThe Word' });
+	assert.deepStrictEqual(JSON.parse(page.store.get(KEY)), { v: 2, text: 'S — Scripture\nJohn 1:14\n\nO — Observation\nThe Word', carried: false });
 	assert.strictEqual(page.fetches.length, 0, 'not on every keystroke');
 	assert.strictEqual(page.timers[page.timers.length - 1].ms, 1500);
 
@@ -130,6 +143,59 @@ test('a submitted entry is only backed up, never autosaved over', () => {
 	page.timers[page.timers.length - 1].fn();
 	assert.strictEqual(page.fetches.length, 0);
 	assert.ok(page.store.has(KEY));
+});
+
+// Practice drafts carried into the Marathon (#305).
+const PRACTICE = 'What I wrote in the practice period.';
+
+function assertCarriedKept(page) {
+	assert.strictEqual(page.tick.checked, true);
+	assert.strictEqual(page.note.hidden, false);
+	assert.strictEqual(page.photo.hidden, false);
+	assert.strictEqual(page.added.length, 0, 'no jl_fresh field');
+}
+
+test('a backup written on the carried draft is an edit of it: it does not replace the draft', () => {
+	const backup = JSON.stringify({ v: 2, text: PRACTICE + ' Edited offline.', carried: true });
+	const page = load({ carried: 'untouched', serverText: PRACTICE, backup });
+	assert.strictEqual(page.box.value, PRACTICE + ' Edited offline.', 'the offline edit is not lost');
+	assertCarriedKept(page);
+	assert.strictEqual(page.fetches.length, 0, 'nothing is sent, so never "fresh"');
+
+	// Saving it still keeps the draft: the ticks go along, "fresh" does not.
+	type(page, page.box.value);
+	page.timers[page.timers.length - 1].fn();
+	assert.deepStrictEqual(JSON.parse(page.fetches[0].opts.body), { campaign_id: 7, day_key: 'd001', text: PRACTICE + ' Edited offline.', share_groups: [12] });
+});
+
+for (const [name, extra] of [['from before the deploy (no "carried")', {}], ['marked carried:false', { carried: false }]]) {
+	test(`own writing in a backup ${name} replaces an untouched carried draft`, () => {
+		const backup = JSON.stringify({ v: 2, text: 'My new words.', ...extra });
+		const page = load({ carried: 'untouched', serverText: PRACTICE, backup });
+		assert.strictEqual(page.box.value, 'My new words.');
+		assert.strictEqual(page.tick.checked, false);
+		assert.strictEqual(page.note.hidden, true);
+		assert.strictEqual(page.photo.hidden, true);
+		assert.deepStrictEqual(page.added.map((f) => [f.name, f.value]), [['jl_fresh', '1']]);
+		assert.strictEqual(page.fetches.length, 1, 'saved at once');
+		assert.deepStrictEqual(JSON.parse(page.fetches[0].opts.body), { campaign_id: 7, day_key: 'd001', text: 'My new words.', fresh: true });
+		assert.strictEqual(JSON.parse(page.store.get(KEY)).carried, false, 'still own writing if that save fails');
+	});
+}
+
+test('a template-only backup does not replace a carried draft', () => {
+	for (const backup of [{ v: 2, text: TEMPLATE, carried: false }, { v: 2, text: TEMPLATE }]) {
+		const page = load({ carried: 'untouched', serverText: PRACTICE, backup: JSON.stringify(backup) });
+		assert.strictEqual(page.box.value, PRACTICE);
+		assertCarriedKept(page);
+		assert.strictEqual(page.fetches.length, 0);
+	}
+});
+
+test('a carried draft already changed on the server is never overwritten by a backup', () => {
+	const page = load({ carried: 'edited', serverText: 'Changed online.', backup: JSON.stringify({ v: 2, text: 'old', carried: false }) });
+	assert.strictEqual(page.box.value, 'Changed online.');
+	assertCarriedKept(page);
 });
 
 test('blocked storage never breaks the form', () => {
