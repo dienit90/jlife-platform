@@ -5426,6 +5426,36 @@
       ]
     },
     {
+      "display": "Matthew 1:1-17",
+      "refs": [
+        {
+          "book": "Matthew",
+          "chapter_start": 1,
+          "verse_start": 1,
+          "verse_start_part": null,
+          "chapter_end": 1,
+          "verse_end": 17,
+          "verse_end_part": null,
+          "display": "Matthew 1:1-17"
+        }
+      ]
+    },
+    {
+      "display": "Luke 3:23-38",
+      "refs": [
+        {
+          "book": "Luke",
+          "chapter_start": 3,
+          "verse_start": 23,
+          "verse_start_part": null,
+          "chapter_end": 3,
+          "verse_end": 38,
+          "verse_end_part": null,
+          "display": "Luke 3:23-38"
+        }
+      ]
+    },
+    {
       "display": "Luke 1:46-56",
       "refs": [
         {
@@ -5722,36 +5752,6 @@
           "verse_end": 18,
           "verse_end_part": null,
           "display": "Luke 3:15-18"
-        }
-      ]
-    },
-    {
-      "display": "Matthew 1:1-17",
-      "refs": [
-        {
-          "book": "Matthew",
-          "chapter_start": 1,
-          "verse_start": 1,
-          "verse_start_part": null,
-          "chapter_end": 1,
-          "verse_end": 17,
-          "verse_end_part": null,
-          "display": "Matthew 1:1-17"
-        }
-      ]
-    },
-    {
-      "display": "Luke 3:23-38",
-      "refs": [
-        {
-          "book": "Luke",
-          "chapter_start": 3,
-          "verse_start": 23,
-          "verse_start_part": null,
-          "chapter_end": 3,
-          "verse_end": 38,
-          "verse_end_part": null,
-          "display": "Luke 3:23-38"
         }
       ]
     },
