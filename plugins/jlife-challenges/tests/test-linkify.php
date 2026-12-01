@@ -196,4 +196,157 @@ class Test_Linkify extends Jlife_Challenges_TestCase {
 		);
 		$this->assertStringContainsString( "Watch this first:\n" . $this->a( 'https://video.example.test/v?id=7' ), $html );
 	}
+
+	/**
+	 * [label](URL) shows only the label as the link text (owner, 2026-12-01).
+	 */
+	public function test_markdown_link_basic() {
+		$this->assertSame(
+			'Read ' . $this->a( 'https://study.example.test/john', 'John notes' ) . ' today',
+			jlife_challenges_linkify_text( 'Read [John notes](https://study.example.test/john) today' )
+		);
+		$this->assertSame(
+			"Line one\n" . $this->a( 'http://example.test/v?a=1&#038;b=2#x', 'Video' ) . "\nLine three",
+			jlife_challenges_linkify_text( "Line one\n[Video](http://example.test/v?a=1&b=2#x)\nLine three" )
+		);
+	}
+
+	/**
+	 * The owner's real example, with a straight and a curly apostrophe: parentheses in the label.
+	 */
+	public function test_markdown_link_owner_example() {
+		$this->assertSame(
+			$this->a( 'https://jamesbejon.substack.com/p/jesus-genealogies', 'James Bejon, Jesus&#039; Genealogies (2022)' ),
+			jlife_challenges_linkify_text( "[James Bejon, Jesus' Genealogies (2022)](https://jamesbejon.substack.com/p/jesus-genealogies)" )
+		);
+		$this->assertSame(
+			$this->a( 'https://jamesbejon.substack.com/p/jesus-genealogies', 'James Bejon, Jesus’ Genealogies (2022)' ),
+			jlife_challenges_linkify_text( '[James Bejon, Jesus’ Genealogies (2022)](https://jamesbejon.substack.com/p/jesus-genealogies)' )
+		);
+	}
+
+	/**
+	 * Balanced parentheses inside the URL stay in it; punctuation after the link stays text.
+	 */
+	public function test_markdown_link_parens_and_punctuation() {
+		$this->assertSame(
+			'See ' . $this->a( 'https://example.test/wiki/Bible_(book)', 'Bible' ) . '.',
+			jlife_challenges_linkify_text( 'See [Bible](https://example.test/wiki/Bible_(book)).' )
+		);
+		$this->assertSame(
+			'(see ' . $this->a( 'https://example.test/a', 'A' ) . ')!',
+			jlife_challenges_linkify_text( '(see [A](https://example.test/a))!' )
+		);
+	}
+
+	/**
+	 * Several Markdown links and bare URLs mixed on one line; a URL in a label is not linked again.
+	 */
+	public function test_markdown_links_mixed_with_bare_urls() {
+		$html = jlife_challenges_linkify_text( '[One](https://a.example.test/1), https://b.example.test/2 and [Ba](https://c.example.test/3); [https://d.example.test/label](https://e.example.test/5)' );
+		$this->assertSame(
+			$this->a( 'https://a.example.test/1', 'One' ) . ', '
+			. $this->a( 'https://b.example.test/2' ) . ' and '
+			. $this->a( 'https://c.example.test/3', 'Ba' ) . '; '
+			. $this->a( 'https://e.example.test/5', 'https://d.example.test/label' ),
+			$html
+		);
+		$this->assertSame( 4, substr_count( $html, '<a ' ) );
+	}
+
+	/**
+	 * When the form is not a valid http(s) link, the text stays as typed and only
+	 * the bare-URL rule applies (so a full http URL inside it may still be linked).
+	 */
+	public function test_markdown_link_invalid_stays_text() {
+		foreach ( array(
+			'[x](javascript:alert(1))',
+			'[x](JavaScript:alert(1))',
+			'[x](data:text/html;base64,PHNjcmlwdD4=)',
+			'[x](vbscript:msgbox(1))',
+			'[x](www.example.test)',
+			'[x](mailto:someone@example.test)',
+			'[x](example.test/a)',
+			'[x](https://)',
+			'[x](https:///path)',
+			'[x] (https://)',
+			"[two\nlines](javascript:alert(1))",
+		) as $in ) {
+			$this->assertSame( esc_html( $in ), jlife_challenges_linkify_text( $in ), $in );
+		}
+		// Empty or blank label: not a Markdown link; the bare URL inside is still linked.
+		$this->assertSame( '[](' . $this->a( 'https://x.test/a' ) . ')', jlife_challenges_linkify_text( '[](https://x.test/a)' ) );
+		$this->assertSame( '[ ](' . $this->a( 'https://x.test/a' ) . ')', jlife_challenges_linkify_text( '[ ](https://x.test/a)' ) );
+		// A label may not span lines.
+		$this->assertSame( "[two\nlines](" . $this->a( 'https://x.test/a' ) . ')', jlife_challenges_linkify_text( "[two\nlines](https://x.test/a)" ) );
+		// A space before the parenthesis is not the form either.
+		$this->assertSame( '[x] (' . $this->a( 'https://x.test/a' ) . ')', jlife_challenges_linkify_text( '[x] (https://x.test/a)' ) );
+	}
+
+	/**
+	 * Label and URL never break out of the anchor or its attributes.
+	 */
+	public function test_markdown_link_injection() {
+		$this->assertSame(
+			$this->a( 'https://x.test/', 'x&quot;onmouseover=alert(1)' ),
+			jlife_challenges_linkify_text( '[x"onmouseover=alert(1)](https://x.test/)' )
+		);
+		$this->assertSame(
+			$this->a( 'https://x.test/', '&lt;img src=x onerror=1&gt;' ),
+			jlife_challenges_linkify_text( '[<img src=x onerror=1>](https://x.test/)' )
+		);
+		// A quote ends the URL, so the Markdown form does not match; the bare rule links only the clean part.
+		$html = jlife_challenges_linkify_text( '[a](https://x.test/"onmouseover=1)' );
+		$this->assertSame( '[a](' . $this->a( 'https://x.test/' ) . '&quot;onmouseover=1)', $html );
+		foreach ( array( '[x](https://x.test/\'onmouseover=1)', '[x](https://x.test/`a`)', '[x](https://x.test/<b>)' ) as $in ) {
+			$html = jlife_challenges_linkify_text( $in );
+			$this->assertSame( 1, preg_match_all( '~<a href="[^"<>]*" target="_blank" rel="noopener noreferrer" class="jl-link">[^<>]*</a>~', $html ), $in . ' => ' . $html );
+			$this->assertSame( 2, substr_count( $html, '<' ), $in . ' => ' . $html . ' (only <a and </a>)' );
+			$this->assertStringNotContainsString( "'", $html, $in );
+		}
+	}
+
+	/**
+	 * Long or unclosed brackets stay fast and fall back to plain text.
+	 */
+	public function test_markdown_link_pathological_input() {
+		$cases = array(
+			'[' . str_repeat( 'a', 200000 ),
+			str_repeat( '[', 100000 ) . 'https://x.test/',
+			'[a](https://x.test/' . str_repeat( '(', 100000 ),
+			'[a](https://x.test/' . str_repeat( '(a', 50000 ),
+			str_repeat( '[a](', 50000 ),
+			'[' . str_repeat( 'a', 400 ) . '](https://x.test/)',
+			'https://x.test/' . str_repeat( ')', 100000 ),
+			'https://x.test/' . str_repeat( '.…', 50000 ),
+			str_repeat( '[a](https://x.test/', 20000 ),
+		);
+		foreach ( $cases as $n => $in ) {
+			$start = microtime( true );
+			$html  = jlife_challenges_linkify_text( $in );
+			$this->assertLessThan( 1.0, microtime( true ) - $start, "case $n" );
+			$this->assertSame( PREG_NO_ERROR, preg_last_error(), "case $n" );
+			$this->assertSame( substr_count( $html, '<a ' ), substr_count( $html, '<' ) / 2, "case $n: no markup but anchors" );
+		}
+		$this->assertSame( $this->a( 'https://x.test/' ) . str_repeat( ')', 100000 ), jlife_challenges_linkify_text( 'https://x.test/' . str_repeat( ')', 100000 ) ) );
+		// A label over the limit is not a Markdown link; its bare URL still is.
+		$this->assertSame( esc_html( '[' . str_repeat( 'a', 400 ) . '](' ) . $this->a( 'https://x.test/' ) . ')', jlife_challenges_linkify_text( '[' . str_repeat( 'a', 400 ) . '](https://x.test/)' ) );
+		$this->assertSame( $this->a( 'https://x.test/', str_repeat( 'a', 300 ) ), jlife_challenges_linkify_text( '[' . str_repeat( 'a', 300 ) . '](https://x.test/)' ) );
+	}
+
+	/**
+	 * A Markdown link in a shared post renders in My Group; the stored text keeps the brackets.
+	 */
+	public function test_markdown_link_in_group_feed_keeps_stored_text() {
+		$text  = "S — Scripture\nMatthew 1:1\n\nO — Observation\nĐọc thêm: [Gia phả Chúa Giê-xu](https://study.example.test/gia-pha?x=1&y=2).\n\nP — Prayer\nLord, help me.";
+		$entry = (int) jlife_challenges_submit( $this->u['a'], $this->campaign, 'd001', $text )['entry_id'];
+		$this->assertGreaterThan( 0, (int) jlife_challenges_share( $this->u['a'], $entry, $this->g['g1'] ) );
+
+		$html = jlife_challenges_group_body( jlife_challenges_group_view( $this->u['b'] ) );
+		$this->assertStringContainsString( 'Đọc thêm: ' . $this->a( 'https://study.example.test/gia-pha?x=1&#038;y=2', 'Gia phả Chúa Giê-xu' ) . '.', $html );
+
+		global $wpdb;
+		$stored = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT body FROM ' . jlife_challenges_table( 'soap_entries' ) . ' WHERE id = %d', $entry ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- table name from the plugin helper.
+		$this->assertStringContainsString( '[Gia phả Chúa Giê-xu](https://study.example.test/gia-pha?x=1&y=2).', $stored, 'stored text unchanged' );
+	}
 }
