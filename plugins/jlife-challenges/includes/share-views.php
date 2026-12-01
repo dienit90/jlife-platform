@@ -217,6 +217,13 @@ function jlife_challenges_group_view( $user_id, $group_id = 0 ) {
 		}
 		unset( $post );
 	}
+	if ( ! jlife_challenges_campaign_accepts_writes( $campaign ) ) {
+		// A closed campaign takes no reports (#298): no card or reply offers Report.
+		foreach ( $feed as &$post ) {
+			$post['closed'] = true;
+		}
+		unset( $post );
+	}
 	$role = '';
 	foreach ( $groups as $g ) {
 		$role = $g['selected'] ? $g['role'] : $role;

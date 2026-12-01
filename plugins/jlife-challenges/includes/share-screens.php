@@ -434,8 +434,8 @@ function jlife_challenges_group_post_html( $p ) {
 		. jlife_challenges_shared_photo_html( (int) ( $p['photo_id'] ?? 0 ) )
 		. jlife_challenges_encourage_html( $p )
 		. jlife_challenges_replies_html( $p );
-	if ( ! $p['mine'] ) {
-		// Always offered, whatever the Reply and Encourage switches (#298, owner 2026-11-30). It carries the posting and version seen, so a report never lands on a replacement.
+	if ( ! $p['mine'] && empty( $p['closed'] ) ) {
+		// Offered whatever the Reply and Encourage switches, until the campaign closes (#298, owner 2026-11-30). It carries the posting and version seen, so a report never lands on a replacement.
 		$out .= jlife_challenges_report_html( 'share', (int) ( $p['id'] ?? 0 ), (int) ( $p['incarnation'] ?? 0 ), (string) ( $p['edited'] ?? '' ) );
 	}
 	if ( $p['mine'] ) {

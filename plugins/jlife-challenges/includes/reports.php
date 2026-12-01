@@ -24,6 +24,9 @@
  * while Reply is on, so only then can they be reported. The organizer screen
  * works either way, including for reports already filed on replies.
  *
+ * A closed campaign takes no new reports (owner decision 2026-11-30 on #298);
+ * reports already filed can still be reviewed, hidden and dismissed.
+ *
  * @package jlife-challenges
  */
 
@@ -124,7 +127,7 @@ function jlife_challenges_report_target( $kind, $item_id ) {
  * Report someone else's post or reply. Only a member who can read that group's
  * feed now, only an item shown there now, and only the posting and version the
  * reporter saw. Reporting the same thing again is a no-op that returns the
- * first report. Allowed in a closed campaign too (reading still is).
+ * first report. Refused once the campaign is closed (reading still is allowed).
  *
  * @param int    $user_id     Reporter.
  * @param string $kind        `share` or `reply`.
@@ -132,8 +135,8 @@ function jlife_challenges_report_target( $kind, $item_id ) {
  * @param int    $incarnation The post's incarnation as shown to the reporter.
  * @param mixed  $version     The post's content version as shown ('' for a reply).
  * @param mixed  $reason      Optional reason (unslashed).
- * @return int|WP_Error Report ID, or jlife_denied (uniform), jlife_report_stale,
- *                      jlife_report_too_long or jlife_report_rate.
+ * @return int|WP_Error Report ID, or jlife_denied (uniform), jlife_campaign_closed,
+ *                      jlife_report_stale, jlife_report_too_long or jlife_report_rate.
  */
 function jlife_challenges_report_item( $user_id, $kind, $item_id, $incarnation, $version, $reason ) {
 	$user_id = (int) $user_id;
@@ -148,6 +151,9 @@ function jlife_challenges_report_item( $user_id, $kind, $item_id, $incarnation, 
 	// Replies are shown only while Reply is on; one nobody can see cannot be reported.
 	if ( 'reply' === $target['kind'] && ! jlife_challenges_replies_enabled() ) {
 		return jlife_challenges_denied();
+	}
+	if ( ! jlife_challenges_campaign_accepts_writes( $target['campaign_id'] ) ) {
+		return jlife_challenges_campaign_closed_error();
 	}
 	if ( 'live' !== $target['state'] || $target['incarnation'] !== (int) $incarnation || $target['version'] !== $version ) {
 		// Only a group reader gets here; it tells them no more than that the item moved on.
@@ -468,6 +474,7 @@ function jlife_challenges_handle_report_post( $user_id ) {
 	$reason  = isset( $_POST['jl_report_reason'] ) ? wp_unslash( $_POST['jl_report_reason'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned in jlife_challenges_report_item().
 	$r       = jlife_challenges_report_item( $user_id, $kind, $item_id, $inc, $version, $reason );
 	$codes   = array(
+		'jlife_campaign_closed' => 'closed',
 		'jlife_report_stale'    => 'stale',
 		'jlife_report_too_long' => 'long',
 		'jlife_report_rate'     => 'rate',
@@ -485,13 +492,15 @@ function jlife_challenges_handle_report_post( $user_id ) {
 /**
  * The message on /group after a report.
  *
- * @param string $flag `ok`, `stale`, `long`, `rate`, `no` or '' (the `rpt` query flag).
+ * @param string $flag `ok`, `closed`, `stale`, `long`, `rate`, `no` or '' (the `rpt` query flag).
  * @return string Plain text ('' = nothing to say).
  */
 function jlife_challenges_report_notice( $flag ) {
 	switch ( $flag ) {
 		case 'ok':
 			return __( 'Thank you. Your report was sent to the organizers. They will look at it; the author is not told who reported it.', 'jlife-challenges' );
+		case 'closed':
+			return jlife_challenges_campaign_closed_error()->get_error_message();
 		case 'stale':
 			return __( 'That post or reply has changed or is no longer shown, so it was not reported. Please look again.', 'jlife-challenges' );
 		case 'long':

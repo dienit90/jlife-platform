@@ -132,7 +132,8 @@ The Nov 29–Dec 13 pilot is frozen on Dec 14 (owner decision D4-A on #174). The
   - creating or re-posting (editing) a share. **Removing one's own share stays allowed** (owner decision 2026-11-20): it only reduces what others see;
   - group joins (code, organizer add, a new enrollment), moves, starts, new groups and invite resets. A code for a closed campaign is "not valid" (§3b);
   - new `score_ledger` rows, refused again inside the ledger writer itself;
-  - opting in to reminder emails. Opting out still works, and so does the unsubscribe link.
+  - opting in to reminder emails. Opting out still works, and so does the unsubscribe link;
+  - new reports of a post or reply (§4o). Reports already filed stay resolvable.
 - **Reminders:** the cron only queues for `active` campaigns, so it skips a closed one. A row queued just before the close is cancelled by the close. If a tick still picks one up, the sender cancels it instead of mailing.
 - **Reads unchanged, nothing more visible:**
   - each person still reads their own entries and points;
@@ -602,7 +603,7 @@ Definitions the tests pin down:
 | Active member of THAT group, post `shared` | ✅ | ✅ (also on their own post) | ✅ their own (text gone for good) | Same gate as the feed (§4) |
 | Member of another group, solo reader, former member, disabled group, anonymous | ❌ | ❌ uniform `jlife_denied` | Former member: see the row below | |
 | Post `scheduled`, `hidden` (D17) or `removed` | ❌ nothing shown, the count hides too | ❌ | | Hidden keeps the rows for moderation; removed deletes them |
-| Closed campaign (§3c) | ✅ read-only | ❌ `jlife_campaign_closed` | ✅ their own | Deleting only reduces what others see |
+| Closed campaign (§3c) | ✅ read-only | ❌ `jlife_campaign_closed` | ✅ their own | Deleting only reduces what others see. No new reports of replies or posts (§4o) |
 | Guardian consent required and missing (D19) | ✅ | ❌ | ✅ their own | Same rule as sharing |
 | Former member, own replies in a group they left | The group name only, on `/share` (no count, no text) | ❌ | ✅ all of theirs in that group | Never the posts, other replies or names (owner decision 4) |
 | Organizer | ❌ no browsing | ❌ | ❌ | Hides a reported reply from its report (§4o); the author still sees it, with the reason, and can delete it |
@@ -636,9 +637,12 @@ Owner decisions on [#298](https://github.com/i12know/jlife-platform/issues/298) 
 | Author of the item | ❌ `jlife_denied` | | |
 | Member of another group, solo reader, former member, anonymous | ❌ uniform `jlife_denied` | | |
 | Member, item edited, removed, re-shared, deleted or hidden since the page loaded | ❌ `jlife_report_stale` ("look again") | | |
+| Member, closed campaign (§3c) | ❌ `jlife_campaign_closed`; no Report control | | |
 | Organizer, report list | | ❌ never the text: kind, group, time, **author and reporter names**, reason, "as reported" or "changed or removed" | |
 | Organizer, one open report that is still current | | ✅ that item's text and, for a post, its photo; the author's name and every open reporter's name and reason (audited `report_viewed` on each opening) | ✅ Hide (reason required, the author sees it) or Dismiss |
 | Organizer, report on an earlier posting or version, or a resolved report | | ❌ no text | Dismiss only (stale); nothing (resolved) |
+
+**Closed campaign (owner decision of 2026-11-30 on #298).** Once the campaign is closed there are no new reports of posts or replies: the feed stays readable but shows no Report control, and a form sent after the close returns the closed-period message. The refusal comes after the access checks, so anyone who may not report still gets `jlife_denied`. Reports already filed stay: organizers can still review, hide and dismiss them.
 
 **Binding.** A report stores `kind`, `item_id`, `share_id`, the post's `incarnation` and `version` (the post's `edited` time, '' if never edited; a reply cannot be edited, so its version is ''). The form carries the incarnation and version the reporter saw, and a report for anything else is refused. The organizer screen compares the stored binding with the item now; Hide works only while they match, so a re-shared or edited post is never hidden or shown through an older report. If the new version is a problem, a member reports it again.
 
