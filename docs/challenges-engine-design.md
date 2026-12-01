@@ -193,7 +193,7 @@ Owner decision 2026-11-30 ([#305](https://github.com/i12know/jlife-platform/issu
 |---|---|
 | Text | The practice entry's current text |
 | Photo | The draft's **own copy** (new files, new `photos` row), made only when the draft is created. Removing or replacing it never touches the practice photo. Not copied if this campaign does not accept photos. If the copy fails, a text draft is kept without the photo; a photo-only draft is not made, and the next view tries again |
-| Group boxes | Pre-ticked: for each practice group the entry is shared to (`shared` or `scheduled`; not a post the person removed or an organizer hid), the group made from it by `rollover-groups --execute`, if the person is an active member of it. The link is the #182 plan-key map (option `jlife_rollover_groups_<campaign>`), where `g<practice group id>` names the group made from that practice group. A practice group with no such key (dropped, renamed key, merged into another group's key) stays unticked; the person can still tick any of their groups |
+| Group boxes | Pre-ticked: for each practice group the entry is shared to (`shared` or `scheduled`; not a post the person removed or an organizer hid), the group made from it by `rollover-groups --execute`, if the person is an active member of it. The link is the #182 plan-key map (option `jlife_rollover_groups_<campaign>`), where `g<practice group id>` names the group made from that practice group. A practice group with no such key (dropped, renamed key, merged into another group's key) stays unticked; the person can still tick any of their groups. **Owner decision 2026-11-30:** merged, dropped and re-keyed groups stay unticked, as built |
 | Not carried | Replies, encouragements, posts, points and revisions. They stay with the practice under Earlier reading (§3c) |
 
 **Nothing happens before Submit.** The draft is an ordinary private draft: no share, ledger row, audit row or email. Submit scores and shares it under the normal rules (§3a, §4a, §4j). The page says it was brought over and that nothing is shared or counted until Submit.
@@ -201,6 +201,8 @@ Owner decision 2026-11-30 ([#305](https://github.com/i12know/jlife-platform/issu
 **The ticks are the person's.** They are stored with the draft (`soap_entries.carried_ticks`) and replaced by what the person ticks: autosave and Save draft remember the boxes, so an unticked box does not come back. Submit clears them, and sharing then behaves as for any entry.
 
 **The person's own writing wins, also when it is only on their device.** `soap.js` keeps a backup of text that has not reached the server. While the carried draft is still untouched (`carried_untouched`), a backup that was **not** written on top of it is new writing: it replaces the practice text, the boxes are unticked, and the next save drops the carried photo and ticks (`carried_from` back to 0). A backup written on the carried draft (an offline edit of it) is restored and keeps the photo and ticks.
+
+**Consent wording (owner decision 2026-11-30).** The pilot sentence on `/consent` now says the practice reflection comes back as a private draft. `JLIFE_AUTH_CONSENT_VERSION` is unchanged (`draft-2026-11-28`), so nobody is asked to agree again.
 
 **Organizers.** An untouched carried draft is not shown in the Daily view or its CSV: it counts as no entry until the person changes or submits it.
 
