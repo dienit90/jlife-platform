@@ -102,9 +102,14 @@ function jlife_challenges_page_html( $title, $body, $active = '', $script = '', 
 		'bible'    => 1,
 		'language' => 1,
 		'launcher' => 1,
+		'see-more' => 2,
 	);
 	if ( false !== strpos( $body, 'jl-launcher-hint' ) ) {
 		$script = array_merge( (array) $script, array( 'launcher' ) );
+	}
+	// See more / See less (#308): only on My Group, only when a day section qualifies (server-computed flag; participant text is escaped, so it cannot fake the attribute).
+	if ( 'group' === $active && false !== strpos( $body, ' data-jl-clamp="1"' ) ) {
+		$script = array_merge( (array) $script, array( 'see-more' ) );
 	}
 	foreach ( (array) $script as $file ) {
 		if ( isset( $versions[ $file ] ) ) {
@@ -124,7 +129,7 @@ function jlife_challenges_page_html( $title, $body, $active = '', $script = '', 
 		. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
 		. jlife_challenges_launcher_head_tags()
 		. '<title>' . esc_html( $title ) . '</title>'
-		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=32' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
+		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=33' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
 		. $reader_css
 		. '</head><body>' . ( $public ? '' : '<nav class="jl-nav">' . $nav . '</nav>' ) . '<main>' . ( $public ? '' : jlife_challenges_practice_banner( get_current_user_id(), $active ) ) . $body . '</main>' . ( $public ? jlife_challenges_pilot_feedback_footer() : jlife_challenges_help_footer() ) . $dialog
 		. ( '' !== $dialog ? '<script src="' . esc_url( $base . 'nav.js?v=1' ) . '"></script>' : '' ) // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.

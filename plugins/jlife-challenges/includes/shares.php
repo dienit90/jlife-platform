@@ -335,7 +335,7 @@ function jlife_challenges_feed_name( $user_id ) {
  * @param int $viewer_user_id Viewer.
  * @param int $group_id       Group.
  * @param int $limit          Max posts.
- * @return array|WP_Error rows of { id, author, day_key, body, updated, mine, leader, photo_id (the frozen photo copy, 0 = none; opened only through /photo/<id>/) }
+ * @return array|WP_Error rows of { id, author, author_id (server-only, never rendered), day_key, body, updated, mine, leader, photo_id (the frozen photo copy, 0 = none; opened only through /photo/<id>/) }
  */
 function jlife_challenges_group_feed( $viewer_user_id, $group_id, $limit = 50 ) {
 	if ( ! jlife_challenges_can_read_feed( $viewer_user_id, (int) $group_id ) ) {
@@ -351,6 +351,8 @@ function jlife_challenges_group_feed( $viewer_user_id, $group_id, $limit = 50 ) 
 		$out[] = array(
 			'id'          => (int) $r['id'],
 			'author'      => jlife_challenges_feed_name( (int) $r['user_id'] ),
+			// Server-only (#308): jlife_challenges_group_view() turns it into a per-day flag and drops it; never rendered.
+			'author_id'   => (int) $r['user_id'],
 			'day_key'     => $r['day_key'],
 			'body'        => (string) $r['body'],
 			'updated'     => $r['updated'],

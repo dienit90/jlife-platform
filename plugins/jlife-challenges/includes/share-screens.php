@@ -363,9 +363,12 @@ function jlife_challenges_group_confirm( $view, $what ) {
  * Posts are grouped by their reading-day key (never the posting date), in the
  * order the feed already has: newest day first, then newest message first. Only
  * the first (newest) day is open. Native details/summary, so it works without
- * JavaScript and for screen readers.
+ * JavaScript and for screen readers. The sections sit in one div.jl-group-feed
+ * carrying the See more / See less labels; a day whose rows have two or more
+ * distinct authors (day_clamp, computed in jlife_challenges_group_view()) gets
+ * data-jl-clamp="1" so assets/see-more.js may collapse its long posts (#308).
  *
- * @param array $posts Feed rows from jlife_challenges_group_view() (day_key, index, refs, author, body, mine).
+ * @param array $posts Feed rows from jlife_challenges_group_view() (day_key, index, refs, author, body, mine, day_clamp).
  * @return string Escaped HTML ('' for an empty feed).
  */
 function jlife_challenges_group_days_html( $posts ) {
@@ -386,14 +389,20 @@ function jlife_challenges_group_days_html( $posts ) {
 		}
 		// A day is also open when it holds the post someone just replied under, so the page lands on it (#298).
 		$asked = (bool) array_filter( $day_posts, static fn( $p ) => ! empty( $p['replies']['open'] ) );
-		$out  .= '<details class="jl-day-group"' . ( $open || $asked ? ' open' : '' ) . '><summary>' . esc_html( $label ) . '</summary>';
+		// Long posts in a day with two or more distinct original authors collapse behind See more (#308); only this flag reaches the markup.
+		$clamp = ! empty( $first['day_clamp'] );
+		$out  .= '<details class="jl-day-group"' . ( $open || $asked ? ' open' : '' ) . ( $clamp ? ' data-jl-clamp="1"' : '' ) . '><summary>' . esc_html( $label ) . '</summary>';
 		foreach ( $day_posts as $p ) {
 			$out .= jlife_challenges_group_post_html( $p );
 		}
 		$out .= '</details>';
 		$open = false;
 	}
-	return $out;
+	if ( '' === $out ) {
+		return '';
+	}
+	// One wrapper carries the localized disclosure labels for assets/see-more.js (#308).
+	return '<div class="jl-group-feed" data-more="' . esc_attr__( 'See more', 'jlife-challenges' ) . '" data-less="' . esc_attr__( 'See less', 'jlife-challenges' ) . '">' . $out . '</div>';
 }
 
 /**
@@ -430,7 +439,7 @@ function jlife_challenges_group_post_html( $p ) {
 		. ( '' !== $p['refs'] ? ' · ' . esc_html( $p['refs'] ) : '' )
 		/* translators: %s: date and time the post was last edited. */
 		. ( '' !== $edited ? ' · <span class="jl-edited">' . esc_html( sprintf( __( 'Edited %s', 'jlife-challenges' ), $edited ) ) . '</span>' : '' ) . '</p>'
-		. ( '' !== trim( (string) $p['body'] ) ? '<p class="jl-excerpt">' . esc_html( $p['body'] ) . '</p>' : '' )
+		. ( '' !== trim( (string) $p['body'] ) ? '<p id="jl-body-' . (int) ( $p['id'] ?? 0 ) . '" class="jl-excerpt">' . esc_html( $p['body'] ) . '</p>' : '' )
 		. jlife_challenges_shared_photo_html( (int) ( $p['photo_id'] ?? 0 ) )
 		. jlife_challenges_encourage_html( $p )
 		. jlife_challenges_replies_html( $p );
