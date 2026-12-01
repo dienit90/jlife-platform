@@ -434,9 +434,9 @@ function jlife_challenges_group_post_html( $p ) {
 		. jlife_challenges_shared_photo_html( (int) ( $p['photo_id'] ?? 0 ) )
 		. jlife_challenges_encourage_html( $p )
 		. jlife_challenges_replies_html( $p );
-	if ( ! $p['mine'] && isset( $p['replies'] ) ) {
-		// Reporting comes with Reply (#298 Slice 2): it carries the posting and version seen, so a report never lands on a replacement.
-		$out .= jlife_challenges_report_html( 'share', (int) $p['id'], (int) $p['incarnation'], (string) ( $p['edited'] ?? '' ) );
+	if ( ! $p['mine'] ) {
+		// Always offered, whatever the Reply and Encourage switches (#298, owner 2026-11-30). It carries the posting and version seen, so a report never lands on a replacement.
+		$out .= jlife_challenges_report_html( 'share', (int) ( $p['id'] ?? 0 ), (int) ( $p['incarnation'] ?? 0 ), (string) ( $p['edited'] ?? '' ) );
 	}
 	if ( $p['mine'] ) {
 		$out .= '<p><a href="' . esc_url( add_query_arg( 'day', $p['day_key'], home_url( '/share/' ) ) ) . '">' . esc_html__( 'Yours — change or remove', 'jlife-challenges' ) . '</a></p>';

@@ -597,7 +597,7 @@ Definitions the tests pin down:
 
 Owner decisions on [#298](https://github.com/i12know/jlife-platform/issues/298) (2026-11-30): a small Report action for replies and for original posts, with an optional short reason; a report stores the item's ID, its context and the reason, never a copy of the text; an organizer may inspect the specifically reported item through a narrow, audited workflow that grants no feed browsing; a report is bound to the posting and content version, so a stale report cannot moderate a replacement. This **narrows D17's** "organizers never see a post" to: never browse, but may open the one reported item while it is still the reported version. Code: `includes/reports.php`, `includes/reports-admin-page.php`.
 
-Reporting comes with Reply: members see **Report this post** / **Report this reply** only while Reply is on. The organizer screen (**J-Life → Reports**) works whatever the switch, so open reports can always be resolved.
+**Switches (owner decision of 2026-11-30).** Reporting has none of its own and is not tied to Reply. Members see **Report this post** on other people's posts whatever the Reply and Encourage switches are. **Report this reply** follows the replies themselves: they are shown only while Reply is on, and a reply nobody can see cannot be reported. The organizer screen (**J-Life → Reports**) works whatever the switch, including for reports filed on replies while Reply was on.
 
 | Actor / case | Report | See the reported item | Hide / dismiss |
 |---|---|---|---|
@@ -621,8 +621,10 @@ Reporting comes with Reply: members see **Report this post** / **Report this rep
 
 **Lifecycle.** Account deletion (D15) deletes reports the person sent, reports about their posts and replies, and reports about other people's replies under their posts (those replies go with the posts). Test-campaign removal clears `content_reports`. **The pilot purge (#186) must clear this table too when it is built.** A removed post or deleted reply leaves its open reports as "changed or removed" for an organizer to dismiss. Reports are not copied by rollover.
 
-**Open points for the owner.**
-- Reporting is tied to the Reply switch rather than having its own.
+**Resolved with the owner.**
+- Whether Report should depend on the Reply switch: no, it shows on posts all the time (owner decision of 2026-11-30 on #298).
+
+**Known limit.** An organizer can hide a reported reply while Reply is off. Its author sees the hidden reply and the reason only once Reply is on again, because replies are not shown while it is off.
 
 **Data.** `content_reports`: `id`, `kind` (`share`/`reply`), `item_id`, `share_id`, `incarnation`, `version`, `group_id`, `campaign_id`, `author_id`, `reporter_id`, `reason`, `status` (`open`/`hidden`/`dismissed`), `resolved_by`, `resolved_at`, `created` (DB version 12).
 
