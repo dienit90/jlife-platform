@@ -499,7 +499,7 @@ function jlife_challenges_replies_html( $p ) {
 		$out .= '<ol class="jl-reply-list">';
 		foreach ( $items as $it ) {
 			$out .= '<li id="jl-reply-' . (int) $it['id'] . '" class="jl-reply' . ( $it['mine'] ? ' jl-mine' : '' ) . '"><p class="jl-post-meta"><strong>' . esc_html( (string) $it['author'] ) . '</strong> · ' . esc_html( jlife_challenges_feed_time( (string) $it['created'] ) ) . '</p>'
-				. '<p class="jl-excerpt">' . esc_html( (string) $it['body'] ) . '</p>';
+				. '<p class="jl-excerpt">' . jlife_challenges_linkify_text( (string) $it['body'] ) . '</p>';
 			if ( ! empty( $it['hidden'] ) ) {
 				/* translators: %s: the organizer's reason. */
 				$out .= '<p class="jl-err">' . esc_html( sprintf( __( 'An organizer hid your reply from the group: %s', 'jlife-challenges' ), (string) $it['reason'] ) ) . '</p>';

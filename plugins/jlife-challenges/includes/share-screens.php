@@ -439,7 +439,7 @@ function jlife_challenges_group_post_html( $p ) {
 		. ( '' !== $p['refs'] ? ' · ' . esc_html( $p['refs'] ) : '' )
 		/* translators: %s: date and time the post was last edited. */
 		. ( '' !== $edited ? ' · <span class="jl-edited">' . esc_html( sprintf( __( 'Edited %s', 'jlife-challenges' ), $edited ) ) . '</span>' : '' ) . '</p>'
-		. ( '' !== trim( (string) $p['body'] ) ? '<p id="jl-body-' . (int) ( $p['id'] ?? 0 ) . '" class="jl-excerpt">' . esc_html( $p['body'] ) . '</p>' : '' )
+		. ( '' !== trim( (string) $p['body'] ) ? '<p id="jl-body-' . (int) ( $p['id'] ?? 0 ) . '" class="jl-excerpt">' . jlife_challenges_linkify_text( (string) $p['body'] ) . '</p>' : '' )
 		. jlife_challenges_shared_photo_html( (int) ( $p['photo_id'] ?? 0 ) )
 		. jlife_challenges_encourage_html( $p )
 		. jlife_challenges_replies_html( $p );
@@ -737,7 +737,7 @@ function jlife_challenges_render_leader_thoughts( $view ) {
 		$label = sprintf( __( '%s leader’s thoughts', 'jlife-challenges' ), (string) $t['group_name'] );
 		$out  .= '<details class="jl-leader-thoughts"><summary>' . esc_html( $label ) . '</summary>'
 			. '<div class="jl-leader-body"><p class="jl-post-meta">' . esc_html( (string) $t['author'] ) . '</p>'
-			. ( '' !== trim( (string) $t['body'] ) ? '<p class="jl-excerpt">' . esc_html( (string) $t['body'] ) . '</p>' : '' )
+			. ( '' !== trim( (string) $t['body'] ) ? '<p class="jl-excerpt">' . jlife_challenges_linkify_text( (string) $t['body'] ) . '</p>' : '' )
 			. jlife_challenges_shared_photo_html( (int) ( $t['photo_id'] ?? 0 ) )
 			// The same post in My Group, where the group encourages and replies to it (#298); one conversation, never a copy here.
 			. ( ( jlife_challenges_encourage_enabled() || jlife_challenges_replies_enabled() ) && ! empty( $t['share_id'] ) ? '<p><a href="' . esc_url( add_query_arg( 'g', (int) $t['group_id'], home_url( '/group/' ) ) . '#jl-post-' . (int) $t['share_id'] ) . '">' . esc_html__( 'See it in My Group', 'jlife-challenges' ) . '</a></p>' : '' )
