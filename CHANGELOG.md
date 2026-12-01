@@ -14,7 +14,6 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
   - **Group boxes** are pre-ticked with the Marathon groups that `rollover-groups --execute` made from the practice groups the entry is shared to, only where the person is a member. A removed or hidden post, or a dropped or merged group, ticks nothing. Ticks the person changes are remembered.
   - **Photos** are copied to the draft; removing one never touches the practice entry.
   - **Nothing is shared or scored until Submit.** Existing Marathon writing is never overwritten, including writing saved only on the person's device; an untouched carried draft does not show in the organizer's Daily view. Replies and encouragements are not carried.
-  - **Consent page:** the practice-period sentence now says the reflection comes back as a draft only its author sees (it said reflections "might not be shown in the journey"). The consent version is unchanged, so nobody is asked again.
   - Vietnamese strings are a DRAFT for native-speaker review. `soap.js` is now `?v=11`.
 
 ### Changed

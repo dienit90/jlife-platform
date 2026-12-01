@@ -202,7 +202,7 @@ Owner decision 2026-11-30 ([#305](https://github.com/i12know/jlife-platform/issu
 
 **The person's own writing wins, also when it is only on their device.** `soap.js` keeps a backup of text that has not reached the server. While the carried draft is still untouched (`carried_untouched`), a backup that was **not** written on top of it is new writing: it replaces the practice text, the boxes are unticked, and the next save drops the carried photo and ticks (`carried_from` back to 0). A backup written on the carried draft (an offline edit of it) is restored and keeps the photo and ticks.
 
-**Consent wording (owner decision 2026-11-30).** The pilot sentence on `/consent` now says the practice reflection comes back as a private draft. `JLIFE_AUTH_CONSENT_VERSION` is unchanged (`draft-2026-11-28`), so nobody is asked to agree again.
+**Consent wording (owner decision 2026-11-30).** The practice-period sentence on `/consent` is deliberately unchanged: it keeps saying reflections "might not be shown in the journey".
 
 **Organizers.** An untouched carried draft is not shown in the Daily view or its CSV: it counts as no entry until the person changes or submits it.
 

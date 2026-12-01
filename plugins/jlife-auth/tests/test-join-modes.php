@@ -305,7 +305,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 	public function test_consent_text_says_what_carries_over_only_for_the_pilot() {
 		$now  = static fn() => new DateTimeImmutable( '2026-11-29 18:00:00', new DateTimeZone( 'UTC' ) );
 		$text = static fn() => html_entity_decode( jlife_auth_consent_body(), ENT_QUOTES );
-		$en   = "We don't promise to keep them more than 60 days after LATOC ends on April 2, 2027.";
+		$en   = "we don't promise to keep them more than 60 days after LATOC ends on April 2, 2027.";
 		add_filter( 'jlife_challenges_now', $now );
 		$this->assertStringNotContainsString( $en, $text(), 'no pilot' );
 
@@ -323,13 +323,12 @@ class Test_Join_Modes extends WP_UnitTestCase {
 		$this->assertIsInt( $pilot );
 		$this->assertStringContainsString( $en, $text(), 'new people join the pilot' );
 		$this->assertStringContainsString( 'Your account and group carry into the 104-day journey on Dec 20', $text() );
-		$this->assertStringContainsString( 'comes back to you as a draft that only you see, to submit or change.', $text() );
 
 		$force = static fn() => 'vi';
 		add_filter( 'determine_locale', $force, 99 );
 		jlife_auth_refresh_translations();
 		$this->assertStringContainsString( 'Tài khoản và nhóm của bạn được chuyển sang hành trình 104 ngày', $text() );
-		$this->assertStringContainsString( 'Chúng tôi không cam kết giữ chúng quá 60 ngày sau khi LATOC kết thúc vào ngày 2 tháng 4 năm 2027.', $text() );
+		$this->assertStringContainsString( 'chúng tôi không cam kết giữ chúng quá 60 ngày sau khi LATOC kết thúc vào ngày 2 tháng 4 năm 2027.', $text() );
 		remove_filter( 'determine_locale', $force, 99 );
 		jlife_auth_refresh_translations();
 
