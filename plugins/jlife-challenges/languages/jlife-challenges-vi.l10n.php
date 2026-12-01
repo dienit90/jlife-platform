@@ -153,7 +153,8 @@ return array(
 		'You are signed in with an account that has not joined. If you joined with a different account, switch to it: this signs out of the current account and opens the sign-in page. Nothing is moved or changed on either account.' => 'Bạn đang đăng nhập bằng một tài khoản chưa tham gia. Nếu bạn đã tham gia bằng tài khoản khác, hãy chuyển sang tài khoản đó: thao tác này đăng xuất khỏi tài khoản hiện tại và mở trang đăng nhập. Không có gì bị chuyển hay thay đổi trên cả hai tài khoản.',
 		'Sign out and sign in with my Marathon account' => 'Đăng xuất và đăng nhập bằng tài khoản Marathon của tôi',
 		'Sign out of J-Life?' => 'Đăng xuất khỏi J-Life?',
-		'You will need a new email code to sign back in.' => 'Bạn sẽ cần một mã mới qua email để đăng nhập lại.',
+		// #302. DRAFT for native-speaker review.
+		'%s, you will need a new email code to sign back in.' => '%s ơi, bạn sẽ cần một mã mới qua email để đăng nhập lại.',
 		'The reading for this day is not loaded yet.' => 'Bài đọc của ngày này chưa được tải lên.',
 		'Optional: parallel Harmony readings for deeper study' => 'Không bắt buộc: các đoạn song song trong Harmony để học sâu hơn', // #188. DRAFT.
 		'Optional. Reading these does not change your points.' => 'Không bắt buộc. Đọc các đoạn này không thay đổi điểm của bạn.',
@@ -443,7 +444,9 @@ return array(
 		'Write a few more words of your own.' => 'Hãy viết thêm vài từ của chính bạn.',
 		'My reflection' => 'Suy ngẫm của tôi',
 		// #225: guided reflection box.
-		'Answer the question in the box below in your own words.' => 'Hãy trả lời câu hỏi trong ô bên dưới bằng lời của chính bạn.',
+		// #302: "the question" is a button that opens the day's question. DRAFT for native-speaker review.
+		'the question' => 'câu hỏi',
+		'Answer %s in your own words.' => 'Hãy trả lời %s bằng lời của chính bạn.',
 		'Write about today\'s reading in your own words.' => 'Hãy viết về bài đọc hôm nay bằng lời của chính bạn.',
 		'Use SOAP' => 'Dùng SOAP',
 		'Submit' => 'Gửi',
@@ -541,7 +544,7 @@ return array(
 		'Saving your photo…' => 'Đang lưu ảnh của bạn…',
 		'Photo saved' => 'Đã lưu ảnh',
 		'The photo was not saved. Check your connection and choose it again.' => 'Ảnh chưa được lưu. Hãy kiểm tra kết nối và chọn lại ảnh.',
-		'Answer the question in the box below in your own words, or add a photo of your handwritten page.' => 'Hãy trả lời câu hỏi trong ô bên dưới bằng lời của chính bạn, hoặc thêm ảnh trang viết tay của bạn.',
+		'Answer %s in your own words, or add a photo of your handwritten page.' => 'Hãy trả lời %s bằng lời của chính bạn, hoặc thêm ảnh trang viết tay của bạn.', // #302. DRAFT.
 		'Write about today\'s reading in your own words, or add a photo of your handwritten page.' => 'Hãy viết về bài đọc hôm nay bằng lời của chính bạn, hoặc thêm ảnh trang viết tay của bạn.',
 		'You can also add a photo of your handwritten page.' => 'Bạn cũng có thể thêm ảnh trang viết tay của mình.',
 		'Your group will see this photo. Make sure it doesn\'t show anything private about other people.' => 'Nhóm của bạn sẽ thấy ảnh này. Hãy chắc rằng ảnh không có thông tin riêng tư của người khác.',

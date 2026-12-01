@@ -11,7 +11,7 @@
 	var key = 'jl-soap-' + form.dataset.campaign + '-' + form.dataset.day;
 	var status = form.querySelector('.jl-saved');
 	var template = form.dataset.template || '';
-	var prefill = form.dataset.prefill || ''; // the question(s) a new guided entry starts with (#225)
+	var prefill = form.dataset.prefill || ''; // the question(s) an older draft may hold untouched (#225; no longer typed into the box, #302)
 	var headings = ['S \u2014 Scripture', 'O \u2014 Observation', 'A \u2014 Application', 'P \u2014 Prayer'];
 	var legacyKeys = ['scripture', 'observation', 'application', 'prayer'];
 	var timer = null;
@@ -52,7 +52,7 @@
 		return typeof saved.text === 'string' ? saved.text : joinLegacy(saved);
 	}
 
-	// Restore a local backup only when the server copy is untouched (empty, just the template, or just the prefilled questions).
+	// Restore a local backup only when the server copy is untouched (empty, just the template, or just an older draft's prefilled questions).
 	try {
 		var restored = backupText(localStorage.getItem(key));
 		var current = box.value.replace(/\s+$/, '');

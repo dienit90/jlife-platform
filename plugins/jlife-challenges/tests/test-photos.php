@@ -1123,15 +1123,26 @@ class Test_Photo_Reflections extends Jlife_Challenges_TestCase {
 	}
 
 	/**
+	 * The reflection instruction as it reads, without its markup.
+	 *
+	 * @param string $html Writing panel.
+	 * @return string
+	 */
+	private function help_line( $html ) {
+		$this->assertSame( 1, preg_match( '/<summary class="jl-soap-def">(Answer .*?)<\/summary>/s', $html, $m ) );
+		return wp_strip_all_tags( $m[1] );
+	}
+
+	/**
 	 * The help line is extended only when photos are on, for a day with a question and one without.
 	 */
 	public function test_the_help_line_mentions_the_photo() {
 		$this->make_devotional( 'publish', $this->marked_content( array( 'What stood out to you today?' ) ) );
 		$with = jlife_challenges_render_soap_panel( jlife_challenges_day_view( $this->u['a'] ) );
-		$this->assertStringContainsString( 'Answer the question in the box below in your own words, or add a photo of your handwritten page.', $with );
+		$this->assertSame( 'Answer the question in your own words, or add a photo of your handwritten page.', $this->help_line( $with ) );
 		$this->photos_on( false );
 		$without = jlife_challenges_render_soap_panel( jlife_challenges_day_view( $this->u['a'] ) );
-		$this->assertStringContainsString( 'Answer the question in the box below in your own words.', $without );
+		$this->assertSame( 'Answer the question in your own words.', $this->help_line( $without ) );
 		$this->assertStringNotContainsString( 'photo', $without );
 	}
 
@@ -1350,7 +1361,7 @@ class Test_Photo_Reflections extends Jlife_Challenges_TestCase {
 	public function test_the_vietnamese_drafts() {
 		$catalog = include dirname( __DIR__ ) . '/languages/jlife-challenges-vi.l10n.php';
 		$m       = $catalog['messages'];
-		$this->assertSame( 'Hãy trả lời câu hỏi trong ô bên dưới bằng lời của chính bạn, hoặc thêm ảnh trang viết tay của bạn.', $m['Answer the question in the box below in your own words, or add a photo of your handwritten page.'] );
+		$this->assertSame( 'Hãy trả lời %s bằng lời của chính bạn, hoặc thêm ảnh trang viết tay của bạn.', $m['Answer %s in your own words, or add a photo of your handwritten page.'] );
 		$this->assertSame( 'Nhóm của bạn sẽ thấy ảnh này. Hãy chắc rằng ảnh không có thông tin riêng tư của người khác.', $m["Your group will see this photo. Make sure it doesn't show anything private about other people."] );
 		$this->assertSame( 'Đã được điểm – ảnh tải lên', $m['Point earned – photo upload'] );
 		foreach ( array( 'Add a photo of my handwritten reflection', 'Replace', 'Photo saved', 'Photo removed.', 'That photo is too large. Please choose a smaller one (under 12 MB).', 'Please choose a JPEG or PNG photo.' ) as $key ) {
