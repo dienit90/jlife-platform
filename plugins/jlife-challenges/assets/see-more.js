@@ -114,6 +114,22 @@
 	showLinked();
 	window.addEventListener('hashchange', showLinked);
 
+	// A link on a hidden line can still be reached with Tab, so focus inside a
+	// collapsed body opens it, as See more would. Focus stays where it is.
+	feed.addEventListener('focusin', function (event) {
+		var body = event.target.closest('p.jl-excerpt');
+		if (body && body.jlButton && !body.jlOpen) {
+			body.jlOpen = true;
+			render(body);
+			// The browser aimed its scroll at the collapsed text, so a link further
+			// down can be left off screen: centre it, as the browser would have.
+			var box = event.target.getBoundingClientRect();
+			if (box.top < navHeight() || box.bottom > window.innerHeight) {
+				event.target.scrollIntoView({ block: 'center' });
+			}
+		}
+	});
+
 	// Only a width change rewraps text; phones also "resize" as the address bar hides.
 	var width = window.innerWidth;
 	var timer = null;

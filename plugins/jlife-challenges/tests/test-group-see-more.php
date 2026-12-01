@@ -324,7 +324,7 @@ class Test_Group_See_More extends Jlife_Challenges_TestCase {
 		$double = $this->body();
 		$this->assertSame( array( 'Day 1' ), $this->clamped( $double ) );
 		$page = jlife_challenges_page_html( 'My Group', $double, 'group' );
-		$this->assertSame( 1, substr_count( $page, 'see-more.js?v=1' ) );
+		$this->assertSame( 1, substr_count( $page, 'see-more.js?v=2' ) );
 		$this->assertStringNotContainsString( 'see-more.js', jlife_challenges_page_html( 'Today', $double, 'today' ), 'never on another page' );
 	}
 

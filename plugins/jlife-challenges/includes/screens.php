@@ -102,7 +102,7 @@ function jlife_challenges_page_html( $title, $body, $active = '', $script = '', 
 		'bible'    => 1,
 		'language' => 1,
 		'launcher' => 1,
-		'see-more' => 1,
+		'see-more' => 2,
 	);
 	if ( false !== strpos( $body, 'jl-launcher-hint' ) ) {
 		$script = array_merge( (array) $script, array( 'launcher' ) );
