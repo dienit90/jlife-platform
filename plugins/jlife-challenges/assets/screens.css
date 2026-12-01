@@ -205,3 +205,6 @@ h1{font-size:1.5rem;margin:.5rem 0}h2{font-size:1.25rem;margin:.25rem 0 .5rem}h3
 .jl-report-form label{display:block;font-weight:600}
 .jl-report-form textarea{width:100%;box-sizing:border-box;font:inherit}
 .jl-edited{color:var(--muted);font-weight:400}
+/* Links in reflections (#312): long URLs wrap instead of widening the page; the normal link colour and focus ring stay. */
+.jl-link{overflow-wrap:anywhere;word-break:break-word}
+.jl-link:focus-visible{outline:3px solid var(--accent);outline-offset:2px}

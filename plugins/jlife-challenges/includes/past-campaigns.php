@@ -275,7 +275,7 @@ function jlife_challenges_screen_past( $user_id, $campaign_id ) {
 		$head  = sprintf( __( 'Day %1$d · %2$s', 'jlife-challenges' ), $e['index'], '' !== $e['date'] ? jlife_challenges_format_date( $e['date'] ) : '' );
 		$body .= '<section class="jl-left jl-past-day"><h2>' . esc_html( $head ) . '</h2>'
 			. ( 'draft' === $e['status'] ? '<p class="jl-hint">' . esc_html__( 'draft', 'jlife-challenges' ) . '</p>' : '' )
-			. ( '' !== trim( $e['body'] ) ? '<div class="jl-preview">' . esc_html( trim( $e['body'] ) ) . '</div>' : '' );
+			. ( '' !== trim( $e['body'] ) ? '<div class="jl-preview">' . jlife_challenges_linkify_text( trim( $e['body'] ) ) . '</div>' : '' );
 		$live  = $e['shares'];
 		if ( $live ) {
 			$body .= '<form method="post">' . wp_nonce_field( JLIFE_CHALLENGES_PAST_UNSHARE_NONCE, '_jlife_unshare_past', true, false ) . '<ul>';

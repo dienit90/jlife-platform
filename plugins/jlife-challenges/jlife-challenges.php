@@ -55,6 +55,7 @@ require_once __DIR__ . '/includes/questions-admin-page.php';
 require_once __DIR__ . '/includes/questions-screens.php';
 require_once __DIR__ . '/includes/lifecycle.php';
 require_once __DIR__ . '/includes/views.php';
+require_once __DIR__ . '/includes/linkify.php';
 require_once __DIR__ . '/includes/help-pages.php';
 require_once __DIR__ . '/includes/pilot-feedback.php';
 require_once __DIR__ . '/includes/launcher.php';
