@@ -1283,7 +1283,7 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 	 * navigation above both and exactly one SOAP form, in the writing column.
 	 */
 	public function test_today_and_soap_put_the_reading_and_the_form_in_two_columns() {
-		$view = $this->view_with_reading( $this->u['a'] );
+		$view   = $this->view_with_reading( $this->u['a'] );
 		$bodies = array(
 			'today' => jlife_challenges_today_body( $view ),
 			'soap'  => jlife_challenges_soap_body( $view ),
@@ -1323,9 +1323,8 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 		$this->assertStringContainsString( 'class="jl-photo-status" role="status" aria-live="polite"', $form );
 		$this->assertStringContainsString( 'class="jl-saved" aria-live="polite"', $form );
 		$this->assertStringContainsString( 'name="jl_share_groups[]"', $form, 'the share boxes' );
-		$this->assertStringContainsString( 'value="template"', $form, 'the SOAP template button' );
-		$this->assertStringContainsString( 'href="#jlife-soap-help"', $form );
-		$this->assertStringContainsString( 'id="jlife-soap-help"', $form );
+		$this->assertStringContainsString( 'name="jl_action" value="submit"', $form );
+		$this->assertStringContainsString( 'name="jl_action" value="draft"', $form );
 		$this->assertStringContainsString( 'data-campaign="' . $this->campaign . '"', $form );
 		$this->assertStringNotContainsString( ' form="', $body, 'no control is tied to the form from outside' );
 	}
@@ -1368,8 +1367,8 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 	 * Every new layout rule is inside a min-width query, so a phone is unchanged, and none is sticky (#314).
 	 */
 	public function test_the_layout_css_is_only_inside_min_width_queries() {
-		$css   = (string) file_get_contents( dirname( __DIR__ ) . '/assets/screens.css' );
-		$tail  = substr( $css, (int) strpos( $css, '/* Today and My Reflection on larger screens (#314)' ) );
+		$css  = (string) file_get_contents( dirname( __DIR__ ) . '/assets/screens.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the plugin's own stylesheet.
+		$tail = substr( $css, (int) strpos( $css, '/* Today and My Reflection on larger screens (#314)' ) );
 		$this->assertNotSame( '', $tail );
 		$outer = preg_replace( '#/\*.*?\*/#s', '', $tail );
 		$outer = preg_replace( '#@media \(min-width:[0-9.]+rem\)\{.*?\n\}#s', '', (string) $outer );

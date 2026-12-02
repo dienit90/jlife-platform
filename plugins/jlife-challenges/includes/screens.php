@@ -1415,12 +1415,12 @@ function jlife_challenges_render_ahead_notice( $view ) {
  * @return string
  */
 function jlife_challenges_today_body( $view, $state = array(), $after = '' ) {
-	$state   = jlife_challenges_page_state( $state );
-	$head    = jlife_challenges_render_day_nav( $view )
+	$state  = jlife_challenges_page_state( $state );
+	$head   = jlife_challenges_render_day_nav( $view )
 		. jlife_challenges_render_ahead_notice( $view )
 		. jlife_challenges_render_soap_feedback( $view, $state );
-	$status  = '';
-	$parts   = jlife_challenges_render_soap_panel_parts( $view, $state );
+	$status = '';
+	$parts  = jlife_challenges_render_soap_panel_parts( $view, $state );
 	// After a save, the message above already says where things stand.
 	if ( '' !== $state['error'] || ! ( $state['flags']['done'] || $state['flags']['incomplete'] ) ) {
 		// The running score lives on My Marathon only (#137).
