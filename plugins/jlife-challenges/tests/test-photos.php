@@ -260,6 +260,46 @@ class Test_Photo_Reflections extends Jlife_Challenges_TestCase {
 	}
 
 	/**
+	 * Cache versions are not credentials: the real request resolver gates full
+	 * images and thumbnails even with a valid, stale, forged or malformed v (#317).
+	 */
+	public function test_photo_request_versions_never_grant_access() {
+		$this->attach( 'a' );
+		$private = (int) $this->photo_of( 'a' )['id'];
+		$this->submit( 'a', 'short', true );
+		$copy         = $this->share_photo_id( 'a', $this->g['g1'] );
+		$readers      = array(
+			$private => array( $this->u['a'] ),
+			$copy    => array( $this->u['a'], $this->u['b'] ),
+		);
+		$before       = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- preserve simulated request.
+		$query_before = get_query_var( 'jlife_photo' );
+		try {
+			foreach ( array( $private, $copy ) as $id ) {
+				parse_str( (string) wp_parse_url( jlife_challenges_photo_url( $id ), PHP_URL_QUERY ), $query );
+				foreach ( array( null, $query['v'], 'stale', '0', '../../private', array( 'forged' ) ) as $version ) {
+					foreach ( array( '', 'thumb' ) as $size ) {
+						$_GET = array( 'size' => $size );
+						if ( null !== $version ) {
+							$_GET['v'] = $version;
+						}
+						set_query_var( 'jlife_photo', $id );
+						foreach ( array( 0, $this->u['a'], $this->u['b'], $this->u['c'], $this->u['outsider'], $this->u['organizer'] ) as $viewer ) {
+							wp_set_current_user( $viewer );
+							$allowed = in_array( $viewer, $readers[ $id ], true );
+							$this->assertSame( $allowed, is_string( jlife_challenges_requested_photo_file() ), 'the version never changes access' );
+						}
+					}
+				}
+			}
+		} finally {
+			$_GET = $before;
+			set_query_var( 'jlife_photo', $query_before );
+			wp_set_current_user( $this->u['a'] );
+		}
+	}
+
+	/**
 	 * A group mate of the author cannot open the private photo before anything is shared, and
 	 * never the author's draft photo itself, even after the text is shared.
 	 */
@@ -832,6 +872,43 @@ class Test_Photo_Reflections extends Jlife_Challenges_TestCase {
 		$this->assertSame( array(), $this->stored_files() );
 	}
 
+	/**
+	 * Replace keeps the ID but changes both REST URLs, even when the database
+	 * timestamps match. Rendering uses the same URLs and never reveals a file name.
+	 */
+	public function test_replacing_a_photo_versions_full_and_thumbnail_urls() {
+		$upload = function ( $bytes ) {
+			$request = new WP_REST_Request( 'POST', '/jlife/v1/soap/photo' );
+			$request->set_param( 'campaign_id', $this->campaign );
+			$request->set_param( 'day_key', 'd001' );
+			$request->set_file_params( array( 'photo' => $this->upload( $bytes ) ) );
+			$response = jlife_challenges_rest_save_photo( $request );
+			$this->assertInstanceOf( WP_REST_Response::class, $response );
+			return $response->get_data();
+		};
+		$first  = $upload( $this->jpeg( 700, 500 ) );
+		$row    = $this->photo_of( 'a' );
+		$id     = (int) $row['id'];
+		$this->assertFalse( $first['replaced'] );
+		$second = $upload( $this->png() );
+		$this->assertTrue( $second['replaced'] );
+		$this->assertSame( $id, (int) $this->photo_of( 'a' )['id'] );
+		global $wpdb;
+		$wpdb->update( jlife_challenges_table( 'photos' ), array( 'updated' => $row['updated'] ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- simulate two replacements in one timestamp tick.
+		foreach ( array(
+			'url'   => false,
+			'thumb' => true,
+		) as $key => $thumb ) {
+			$this->assertNotSame( $first[ $key ], $second[ $key ], 'the browser must receive a different src/href' );
+			$this->assertSame( $second[ $key ], jlife_challenges_photo_url( $id, $thumb ), 'stable on render, independent of the timestamp' );
+			$this->assertStringNotContainsString( $this->photo_of( 'a' )['file'], $second[ $key ] );
+			$this->assertStringNotContainsString( 'jlife-private', $second[ $key ] );
+		}
+		$html = jlife_challenges_render_soap_panel( jlife_challenges_day_view( $this->u['a'] ) );
+		$this->assertStringContainsString( esc_url( $second['thumb'] ), $html );
+		$this->assertStringContainsString( esc_url( $second['url'] ), $html );
+	}
+
 	// ------------------------------------------------------------------
 	// Sharing.
 	// ------------------------------------------------------------------
@@ -912,7 +989,8 @@ class Test_Photo_Reflections extends Jlife_Challenges_TestCase {
 		$copy = $this->share_photo_id( 'a', $this->g['g1'] );
 		$view = jlife_challenges_group_view( $this->u['b'], $this->g['g1'] );
 		$html = jlife_challenges_group_days_html( $view['posts'] );
-		$this->assertStringContainsString( 'href="' . esc_url( home_url( '/photo/' . $copy . '/' ) ) . '"', $html );
+		$this->assertStringContainsString( 'href="' . esc_url( jlife_challenges_photo_url( $copy ) ) . '"', $html );
+		$this->assertStringContainsString( 'src="' . esc_url( jlife_challenges_photo_url( $copy, true ) ) . '"', $html );
 		$this->assertStringContainsString( 'size=thumb', $html );
 		$this->assertStringContainsString( 'loading="lazy"', $html );
 		$this->assertStringNotContainsString( 'jlife-private', $html );
