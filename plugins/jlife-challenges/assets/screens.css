@@ -227,3 +227,12 @@ h1{font-size:1.5rem;margin:.5rem 0}h2{font-size:1.25rem;margin:.25rem 0 .5rem}h3
 	.jl-screen-today main:has(.jl-cols) .jl-cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:2rem;align-items:start}
 	.jl-screen-today .jl-col-read,.jl-screen-today .jl-col-write{min-width:0}
 }
+/* My Marathon on larger screens (#315). Keep settings, score, calendar and history in phone source order. */
+@media (min-width:48rem){
+	.jl-screen-marathon main:has(.jl-marathon-layout){max-width:42rem}
+	.jl-screen-marathon .jl-marathon-layout .jl-grid,.jl-screen-marathon .jl-marathon-layout .jl-legend{max-width:28rem}
+	.jl-screen-marathon .jl-marathon-layout .jl-settings{max-width:36rem}
+}
+@media (min-width:64rem){
+	.jl-screen-marathon main:has(.jl-marathon-layout){max-width:48rem}
+}

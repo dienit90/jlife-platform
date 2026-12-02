@@ -132,7 +132,7 @@ function jlife_challenges_page_html( $title, $body, $active = '', $script = '', 
 		. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
 		. jlife_challenges_launcher_head_tags()
 		. '<title>' . esc_html( $title ) . '</title>'
-		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=35' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
+		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=36' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
 		. $reader_css
 		. '</head><body' . $body_class . '>' . ( $public ? '' : '<nav class="jl-nav">' . $nav . '</nav>' ) . '<main>' . ( $public ? '' : jlife_challenges_practice_banner( get_current_user_id(), $active ) ) . $body . '</main>' . ( $public ? jlife_challenges_pilot_feedback_footer() : jlife_challenges_help_footer() ) . $dialog
 		. ( '' !== $dialog ? '<script src="' . esc_url( $base . 'nav.js?v=1' ) . '"></script>' : '' ) // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
@@ -1625,15 +1625,33 @@ function jlife_challenges_screen_marathon() {
 		jlife_challenges_send_page( __( 'My Marathon', 'jlife-challenges' ), (string) jlife_challenges_render_no_day( array( 'state' => 'not_enrolled' ) ), 'marathon' );
 	}
 	// Settings first (#204): Language, Bible and, in Live mode only (#189), the reminder checkbox.
+	$body = jlife_challenges_marathon_body( $view, $user_id, $cid, isset( $_GET['reminders'] ), isset( $_GET['bible'] ), isset( $_GET['language'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display flags after a redirect.
+	jlife_challenges_send_page( __( 'My Marathon', 'jlife-challenges' ), $body, 'marathon', array( 'language', 'reminder', 'bible' ) );
+}
+
+/**
+ * My Marathon in its existing phone order, with a wide-screen layout hook (#315).
+ *
+ * @param array $view           Existing Marathon view.
+ * @param int   $user_id        Participant.
+ * @param int   $cid            Reminder campaign.
+ * @param bool  $saved          Reminder saved.
+ * @param bool  $bible_saved    Bible saved.
+ * @param bool  $language_saved Language saved.
+ * @return string Escaped HTML.
+ */
+function jlife_challenges_marathon_body( $view, $user_id, $cid, $saved = false, $bible_saved = false, $language_saved = false ) {
 	$body = '<h1>' . esc_html__( 'My Marathon', 'jlife-challenges' ) . '</h1>'
-		. jlife_challenges_render_reminder_settings( $user_id, $cid, isset( $_GET['reminders'] ), isset( $_GET['bible'] ), isset( $_GET['language'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display flags after a redirect.
+		. '<div class="jl-marathon-layout">'
+		. jlife_challenges_render_reminder_settings( $user_id, $cid, $saved, $bible_saved, $language_saved )
 		/* translators: 1: points, 2: number of days. */
 		. '<p class="jl-score">' . esc_html( sprintf( __( '%1$d of %2$d', 'jlife-challenges' ), $view['points'], $view['day_count'] ) ) . '</p>'
 		. '<p>' . esc_html__( 'Every day is a fresh start. Tap any day to read it or write your SOAP.', 'jlife-challenges' ) . '</p>'
 		. jlife_questions_marathon_link_html() // Ask the Pastors (#249).
 		. jlife_challenges_render_grid( $view )
-		. jlife_challenges_render_past_section( $user_id ); // Earlier reading periods (#174, D4-A).
-	jlife_challenges_send_page( __( 'My Marathon', 'jlife-challenges' ), $body, 'marathon', array( 'language', 'reminder', 'bible' ) );
+		. jlife_challenges_render_past_section( $user_id ) // Earlier reading periods (#174, D4-A).
+		. '</div>';
+	return $body;
 }
 
 add_action( 'template_redirect', 'jlife_challenges_route' );

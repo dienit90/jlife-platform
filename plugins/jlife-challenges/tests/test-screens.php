@@ -984,12 +984,8 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 		$this->assertStringNotContainsString( 'jl-score', $body );
 		$this->assertStringNotContainsString( '1 of 104', $body );
 
-		// My Marathon renders and exits, so check its source still prints the score.
-		$src = (string) file_get_contents( dirname( __DIR__ ) . '/includes/screens.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the plugin's own source.
-		$fn  = substr( $src, (int) strpos( $src, 'function jlife_challenges_screen_marathon' ) );
-		$fn  = substr( $fn, 0, (int) strpos( $fn, "\n}\n" ) );
-		$this->assertStringContainsString( '<p class="jl-score">', $fn );
-		$this->assertStringContainsString( "__( '%1\$d of %2\$d', 'jlife-challenges' ), \$view['points'], \$view['day_count']", $fn );
+		$marathon = jlife_challenges_marathon_body( jlife_challenges_marathon_view( $this->u['a'] ), $this->u['a'], $this->campaign );
+		$this->assertStringContainsString( '<p class="jl-score">1 of 104</p>', $marathon );
 	}
 
 	/**
@@ -1274,7 +1270,7 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 		$html = jlife_challenges_page_html( 'Today', $body, 'today', array( 'soap', 'reminder' ) );
 		$this->assertStringContainsString( 'assets/soap.js?v=11', $html );
 		$this->assertStringContainsString( 'assets/reminder.js?v=2', $html );
-		$this->assertStringContainsString( 'assets/screens.css?v=35', $html );
+		$this->assertStringContainsString( 'assets/screens.css?v=36', $html );
 		$this->assertStringNotContainsString( 'reminder.js', jlife_challenges_page_html( 'SOAP', '', 'today', 'soap' ) );
 	}
 
