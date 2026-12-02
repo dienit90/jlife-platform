@@ -1303,7 +1303,7 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 			$this->assertLessThan( $write, strpos( $body, '<details class="jl-reader"' ), "{$screen}: the reader is in the reading column" );
 			$this->assertGreaterThan( $write, strpos( $body, '<form method="post" class="jl-soap"' ), "{$screen}: the form is in the writing column" );
 		}
-		$today = jlife_challenges_today_body( $view );
+		$today  = jlife_challenges_today_body( $view );
 		$status = strpos( $today, 'class="jl-status"' );
 		$this->assertNotFalse( $status );
 		$this->assertGreaterThan( strpos( $today, 'John the Baptizer Prepares the Way' ), $status, 'Today: the status line comes after the day title' );
