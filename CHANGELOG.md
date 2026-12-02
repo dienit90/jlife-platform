@@ -8,6 +8,9 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## Unreleased
 
+### Fixed
+- Photo Replace refreshes the full-size link and thumbnail immediately (#317). Photo URLs carry a stable hash of the stored file's random name, which changes on replacement even within the same second. The version is only a cache key; the existing photo access gate and private/no-store response remain unchanged. No JavaScript changes.
+
 ### Added
 - **Practice entries carry into the Marathon as drafts** (#305, owner decision of 2026-11-30; adds to #182 without changing it). When a Marathon day has opened and the person has nothing for it yet, opening Today or that day makes a private draft from their own **submitted** practice entry for the same day, private ones included. Design doc §3e and matrix §4p; **DB version 13** (`soap_entries.carried_from`, `carried_untouched`, `carried_ticks`).
   - **Source:** the campaign the #180 rollover recorded for this Marathon, with the same reading plan, for people still enrolled there. No new rollover step or command.

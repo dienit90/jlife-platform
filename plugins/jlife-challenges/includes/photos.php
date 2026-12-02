@@ -753,6 +753,13 @@ function jlife_challenges_share_photo_ids( $share_ids ) {
  */
 function jlife_challenges_photo_url( $photo_id, $thumb = false ) {
 	$url = home_url( '/photo/' . (int) $photo_id . '/' );
+	$row = jlife_challenges_find_photo( (int) $photo_id );
+	// A replacement keeps its row ID, but always gets a fresh random file name.
+	// Hash that name so even replacements in the same second get a new URL (#317).
+	// This is a cache version only, never a credential or a path to the private file.
+	if ( $row ) {
+		$url = add_query_arg( 'v', hash( 'sha256', (string) $row['file'] ), $url );
+	}
 	return $thumb ? add_query_arg( 'size', 'thumb', $url ) : $url;
 }
 
@@ -780,9 +787,19 @@ function jlife_challenges_photo_file_for( $viewer_user_id, $photo_id, $size = ''
  * Never cached; never indexed.
  */
 function jlife_challenges_screen_photo() {
+	jlife_challenges_send_photo( jlife_challenges_requested_photo_file() );
+}
+
+/**
+ * Resolve the current photo request through the gate. Extra query arguments,
+ * including the cache version, never participate in authorization.
+ *
+ * @return string|null File, or null for every refusal.
+ */
+function jlife_challenges_requested_photo_file() {
 	$photo_id = absint( get_query_var( 'jlife_photo' ) );
 	$size     = isset( $_GET['size'] ) && 'thumb' === sanitize_key( wp_unslash( $_GET['size'] ) ) ? 'thumb' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only; the gate decides.
-	jlife_challenges_send_photo( jlife_challenges_photo_file_for( get_current_user_id(), $photo_id, $size ) );
+	return jlife_challenges_photo_file_for( get_current_user_id(), $photo_id, $size );
 }
 
 /**
