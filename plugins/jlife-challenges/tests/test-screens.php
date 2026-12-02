@@ -1304,7 +1304,11 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 			$this->assertGreaterThan( $write, strpos( $body, '<form method="post" class="jl-soap"' ), "{$screen}: the form is in the writing column" );
 		}
 		$today = jlife_challenges_today_body( $view );
-		$this->assertGreaterThan( strpos( $today, 'class="jl-col-write"' ), strpos( $today, 'class="jl-status"' ), 'Today: the status line is in the writing column' );
+		$status = strpos( $today, 'class="jl-status"' );
+		$this->assertNotFalse( $status );
+		$this->assertGreaterThan( strpos( $today, 'John the Baptizer Prepares the Way' ), $status, 'Today: the status line comes after the day title' );
+		$this->assertLessThan( strpos( $today, '<details class="jl-reader"' ), $status, 'Today: the status line comes before the reader, as on a phone before #314' );
+		$this->assertLessThan( strpos( $today, 'class="jl-col-write"' ), $status, 'Today: the status line is in the reading column' );
 	}
 
 	/**
@@ -1374,5 +1378,8 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 		$outer = preg_replace( '#@media \(min-width:[0-9.]+rem\)\{.*?\n\}#s', '', (string) $outer );
 		$this->assertSame( '', trim( (string) $outer ), 'every #314 rule is inside a min-width query' );
 		$this->assertStringNotContainsString( 'position:sticky', $tail );
+		// Today with no reading day has no columns, so it keeps the narrow column (#316 review).
+		$this->assertStringNotContainsString( '.jl-screen-today main{', $tail, 'only a page with the columns widens' );
+		$this->assertStringContainsString( '.jl-screen-today main:has(.jl-cols){max-width:72rem}', $tail );
 	}
 }

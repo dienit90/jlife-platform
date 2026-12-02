@@ -1406,8 +1406,8 @@ function jlife_challenges_render_ahead_notice( $view ) {
 }
 
 /**
- * Today's page body: day, feedback, then two columns (#314): the reading with
- * the reader, and the status, the SOAP form and anything passed in $after.
+ * Today's page body: day, feedback, then two columns (#314): the reading, the
+ * status and the reader, and the SOAP form and anything passed in $after.
  *
  * @param array  $view  Day view.
  * @param array  $state Page state.
@@ -1426,7 +1426,8 @@ function jlife_challenges_today_body( $view, $state = array(), $after = '' ) {
 		// The running score lives on My Marathon only (#137).
 		$status = '<section class="jl-status"><p>' . esc_html( jlife_challenges_status_text( $view ) ) . '</p></section>';
 	}
-	return $head . jlife_challenges_render_day_columns( jlife_challenges_render_reading( $view ) . $parts['reading'], $status . $parts['writing'] . $after );
+	// The status stays between the day's title and the reader, so a phone keeps its order (#316 review).
+	return $head . jlife_challenges_render_day_columns( jlife_challenges_render_reading( $view ) . $status . $parts['reading'], $parts['writing'] . $after );
 }
 
 /**
