@@ -711,7 +711,7 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 
 		$this->assertStringContainsString( 'John the Baptizer Prepares the Way', $body );
 		$this->assertLessThan( strpos( $body, '<details class="jl-reader">' ), strpos( $body, 'John the Baptizer Prepares the Way' ), 'the reading comes first' );
-		$this->assertStringContainsString( '</details><form method="post" class="jl-soap"', $body, 'the reader sits directly above the form' );
+		$this->assertLessThan( strpos( $body, '<form method="post" class="jl-soap"' ), strpos( $body, '</details>' ), 'the reader sits above the form (#314: the columns now sit between them)' );
 		$this->assertStringContainsString( esc_html( "Read today's passages" ), $body );
 		$this->assertStringNotContainsString( '<details class="jl-reader" open', $body, 'collapsed by default' );
 
@@ -911,7 +911,7 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 		$body = jlife_challenges_today_body( $this->view_with_reading( $this->u['a'] ) );
 		$form = $this->form_of( $body );
 
-		$this->assertStringContainsString( '</details><form method="post" class="jl-soap"', $body );
+		$this->assertLessThan( strpos( $body, '<form method="post" class="jl-soap"' ), strpos( $body, '</details>' ), 'the reader is above the form' );
 		$this->assertStringContainsString( 'Save changes', $form );
 		$this->assertStringNotContainsString( 'Submit SOAP', $form );
 		$this->assertStringNotContainsString( 'Save draft', $form );
@@ -1208,7 +1208,7 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 		$body = jlife_challenges_soap_body( $view );
 		$this->assertStringContainsString( 'Day 3: ', $body );
 		$this->assertStringContainsString( 'John the Baptizer Prepares the Way', $body );
-		$this->assertStringContainsString( '</details><form method="post" class="jl-soap"', $body );
+		$this->assertLessThan( strpos( $body, '<form method="post" class="jl-soap"' ), strpos( $body, '</details>' ), 'the reader is above the form' );
 		$this->assertStringContainsString( 'data-day="d003"', $body );
 		$this->assertStringContainsString( 'Submit SOAP', $body );
 		$this->assertStringContainsString( 'name="jl_text"', $body );
@@ -1274,7 +1274,112 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 		$html = jlife_challenges_page_html( 'Today', $body, 'today', array( 'soap', 'reminder' ) );
 		$this->assertStringContainsString( 'assets/soap.js?v=11', $html );
 		$this->assertStringContainsString( 'assets/reminder.js?v=2', $html );
-		$this->assertStringContainsString( 'assets/screens.css?v=34', $html );
+		$this->assertStringContainsString( 'assets/screens.css?v=35', $html );
 		$this->assertStringNotContainsString( 'reminder.js', jlife_challenges_page_html( 'SOAP', '', 'today', 'soap' ) );
+	}
+
+	/**
+	 * Today and /soap are two columns, reading then writing (#314), with the day
+	 * navigation above both and exactly one SOAP form, in the writing column.
+	 */
+	public function test_today_and_soap_put_the_reading_and_the_form_in_two_columns() {
+		$view   = $this->view_with_reading( $this->u['a'] );
+		$bodies = array(
+			'today' => jlife_challenges_today_body( $view ),
+			'soap'  => jlife_challenges_soap_body( $view ),
+		);
+		foreach ( $bodies as $screen => $body ) {
+			$this->assertSame( 1, substr_count( $body, '<form method="post" class="jl-soap"' ), "{$screen}: one SOAP form" );
+			$this->assertSame( 1, substr_count( $body, 'id="jl-text"' ), "{$screen}: one textarea id" );
+			$this->assertSame( 1, substr_count( $body, 'class="jl-cols"' ), "{$screen}: one column wrapper" );
+			$cols  = strpos( $body, 'class="jl-cols"' );
+			$read  = strpos( $body, 'class="jl-col-read"' );
+			$write = strpos( $body, 'class="jl-col-write"' );
+			$this->assertLessThan( $cols, strpos( $body, 'class="jl-daynav"' ), "{$screen}: the day navigation spans both columns" );
+			$this->assertLessThan( $read, $cols );
+			$this->assertLessThan( $write, $read, "{$screen}: reading before writing in source order" );
+			$this->assertGreaterThan( $read, strpos( $body, 'John the Baptizer Prepares the Way' ) );
+			$this->assertLessThan( $write, strpos( $body, 'John the Baptizer Prepares the Way' ), "{$screen}: the title is in the reading column" );
+			$this->assertLessThan( $write, strpos( $body, '<details class="jl-reader"' ), "{$screen}: the reader is in the reading column" );
+			$this->assertGreaterThan( $write, strpos( $body, '<form method="post" class="jl-soap"' ), "{$screen}: the form is in the writing column" );
+		}
+		$today  = jlife_challenges_today_body( $view );
+		$status = strpos( $today, 'class="jl-status"' );
+		$this->assertNotFalse( $status );
+		$this->assertGreaterThan( strpos( $today, 'John the Baptizer Prepares the Way' ), $status, 'Today: the status line comes after the day title' );
+		$this->assertLessThan( strpos( $today, '<details class="jl-reader"' ), $status, 'Today: the status line comes before the reader, as on a phone before #314' );
+		$this->assertLessThan( strpos( $today, 'class="jl-col-write"' ), $status, 'Today: the status line is in the reading column' );
+	}
+
+	/**
+	 * The form's controls and their label and aria links survive the wrappers (#314).
+	 */
+	public function test_the_form_controls_and_labels_are_intact_inside_the_columns() {
+		global $wpdb;
+		$wpdb->update( jlife_challenges_table( 'campaigns' ), array( 'accepts_photos' => 1 ), array( 'id' => $this->campaign ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- test fixture.
+		$view = $this->view_with_reading( $this->u['a'] );
+		$body = jlife_challenges_today_page_body( $view, array(), $this->u['a'] );
+		$form = $this->form_of( $body );
+		$this->assertStringContainsString( '<label for="jl-text">', $form );
+		$this->assertStringContainsString( '<textarea id="jl-text" name="jl_text"', $form );
+		$this->assertStringContainsString( '<input type="file" id="jl-photo" name="jl_photo"', $form, 'the photo field' );
+		$this->assertStringContainsString( '<label for="jl-photo"', $form );
+		$this->assertStringContainsString( 'class="jl-photo-status" role="status" aria-live="polite"', $form );
+		$this->assertStringContainsString( 'class="jl-saved" aria-live="polite"', $form );
+		$this->assertStringContainsString( 'name="jl_share_groups[]"', $form, 'the share boxes' );
+		$this->assertStringContainsString( 'name="jl_action" value="submit"', $form );
+		$this->assertStringContainsString( 'name="jl_action" value="draft"', $form );
+		$this->assertStringContainsString( 'data-campaign="' . $this->campaign . '"', $form );
+		$this->assertStringNotContainsString( ' form="', $body, 'no control is tied to the form from outside' );
+	}
+
+	/**
+	 * The reminder toggle sits in the writing column, after the SOAP form, outside it (#314).
+	 */
+	public function test_the_reminder_toggle_sits_in_the_writing_column_outside_the_form() {
+		update_option( 'jlife_reminders_mode', 'live' );
+		$body   = jlife_challenges_today_page_body( $this->view_with_reading( $this->u['a'] ), array(), $this->u['a'] );
+		$toggle = strpos( $body, '<form method="post" class="jl-reminder-toggle"' );
+		$this->assertNotFalse( $toggle );
+		$this->assertGreaterThan( strpos( $body, 'class="jl-col-write"' ), $toggle );
+		$this->assertGreaterThan( strpos( $body, '</form>' ), $toggle, 'after the SOAP form' );
+		$this->assertSame( 1, preg_match( '#<label class="jl-check" for="(jl-[a-z-]+)"><input type="checkbox" id="\1" name="jl_reminder"#', $body ), 'the checkbox label still points at the checkbox' );
+		$this->assertSame( 1, substr_count( $body, '<form method="post" class="jl-soap"' ) );
+	}
+
+	/**
+	 * The page gets a per-screen body class for Today and /soap only; other screens keep none of the new hooks (#314).
+	 */
+	public function test_only_today_and_soap_get_the_layout_wrappers_and_class() {
+		$view = $this->view_with_reading( $this->u['a'] );
+		foreach ( array( jlife_challenges_today_body( $view ), jlife_challenges_soap_body( $view ) ) as $body ) {
+			$this->assertStringContainsString( '<body class="jl-screen-today">', jlife_challenges_page_html( 'Today', $body, 'today' ) );
+		}
+		$marathon = jlife_challenges_render_grid( jlife_challenges_marathon_view( $this->u['a'] ) );
+		$page     = jlife_challenges_page_html( 'My Marathon', $marathon, 'marathon' );
+		$this->assertStringNotContainsString( 'jl-cols', $page );
+		$this->assertStringNotContainsString( 'jl-col-read', $page );
+		$this->assertStringNotContainsString( 'jl-screen-today', $page );
+		$this->assertStringContainsString( '<body class="jl-screen-marathon">', $page );
+		$this->assertStringContainsString( '<body>', jlife_challenges_page_html( 'Join', '', '' ), 'a screen with no nav item has no class' );
+		$public = jlife_challenges_page_html( 'Reading', '', 'public' );
+		$this->assertStringContainsString( '<body>', $public );
+		$this->assertStringNotContainsString( 'jl-screen-', $public );
+	}
+
+	/**
+	 * Every new layout rule is inside a min-width query, so a phone is unchanged, and none is sticky (#314).
+	 */
+	public function test_the_layout_css_is_only_inside_min_width_queries() {
+		$css  = (string) file_get_contents( dirname( __DIR__ ) . '/assets/screens.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the plugin's own stylesheet.
+		$tail = substr( $css, (int) strpos( $css, '/* Today and My Reflection on larger screens (#314)' ) );
+		$this->assertNotSame( '', $tail );
+		$outer = preg_replace( '#/\*.*?\*/#s', '', $tail );
+		$outer = preg_replace( '#@media \(min-width:[0-9.]+rem\)\{.*?\n\}#s', '', (string) $outer );
+		$this->assertSame( '', trim( (string) $outer ), 'every #314 rule is inside a min-width query' );
+		$this->assertStringNotContainsString( 'position:sticky', $tail );
+		// Today with no reading day has no columns, so it keeps the narrow column (#316 review).
+		$this->assertStringNotContainsString( '.jl-screen-today main{', $tail, 'only a page with the columns widens' );
+		$this->assertStringContainsString( '.jl-screen-today main:has(.jl-cols){max-width:72rem}', $tail );
 	}
 }

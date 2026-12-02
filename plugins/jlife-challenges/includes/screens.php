@@ -125,13 +125,16 @@ function jlife_challenges_page_html( $title, $body, $active = '', $script = '', 
 		$reader_css = (string) ob_get_clean();
 	}
 
+	// A hook for per-screen layout (#314). The public page and screens with no nav item get none.
+	$body_class = ( ! $public && '' !== $active ) ? ' class="jl-screen-' . esc_attr( sanitize_html_class( $active ) ) . '"' : '';
+
 	$html = '<!doctype html><html lang="' . esc_attr( '' !== $lang ? $lang : str_replace( '_', '-', determine_locale() ) ) . '"><head><meta charset="utf-8">'
 		. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
 		. jlife_challenges_launcher_head_tags()
 		. '<title>' . esc_html( $title ) . '</title>'
-		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=34' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
+		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=35' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
 		. $reader_css
-		. '</head><body>' . ( $public ? '' : '<nav class="jl-nav">' . $nav . '</nav>' ) . '<main>' . ( $public ? '' : jlife_challenges_practice_banner( get_current_user_id(), $active ) ) . $body . '</main>' . ( $public ? jlife_challenges_pilot_feedback_footer() : jlife_challenges_help_footer() ) . $dialog
+		. '</head><body' . $body_class . '>' . ( $public ? '' : '<nav class="jl-nav">' . $nav . '</nav>' ) . '<main>' . ( $public ? '' : jlife_challenges_practice_banner( get_current_user_id(), $active ) ) . $body . '</main>' . ( $public ? jlife_challenges_pilot_feedback_footer() : jlife_challenges_help_footer() ) . $dialog
 		. ( '' !== $dialog ? '<script src="' . esc_url( $base . 'nav.js?v=1' ) . '"></script>' : '' ) // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
 		. $scripts
 		. '</body></html>';
@@ -1146,15 +1149,31 @@ function jlife_challenges_soap_guidance() {
  * @return string
  */
 function jlife_challenges_render_soap_panel( $view, $state = array() ) {
+	$parts = jlife_challenges_render_soap_panel_parts( $view, $state );
+	return $parts['reading'] . $parts['writing'];
+}
+
+/**
+ * The SOAP panel in its two halves (#314): the reading material (the reader, the
+ * devotional and the leader's thoughts) and the writing (the one SOAP form, or
+ * the read-only entry on a closed campaign). The screens put them in two
+ * columns on wide screens; the form is still rendered once.
+ *
+ * @param array $view  Day view.
+ * @param array $state Page state (text null = the saved entry or the template).
+ * @return array{reading:string,writing:string} Escaped HTML.
+ */
+function jlife_challenges_render_soap_panel_parts( $view, $state = array() ) {
 	if ( ! empty( $view['closed'] ) ) {
 		// A closed campaign (#179): the reading and the person's own words, read-only; no form, no share boxes.
 		$body = ! empty( $view['entry'] ) ? trim( (string) $view['entry']['body'] ) : '';
-		return jlife_challenges_render_reader( $view )
-			. jlife_challenges_render_devotional( $view )
-			. '<h2>' . esc_html__( 'My SOAP', 'jlife-challenges' ) . '</h2>'
-			. '<p class="jl-note" role="status">' . esc_html( jlife_challenges_campaign_closed_error()->get_error_message() ) . '</p>'
-			. ( '' !== $body ? '<div class="jl-preview">' . jlife_challenges_linkify_text( $body ) . '</div>' : '' )
-			. jlife_challenges_render_photo_closed( $view );
+		return array(
+			'reading' => jlife_challenges_render_reader( $view ) . jlife_challenges_render_devotional( $view ),
+			'writing' => '<h2>' . esc_html__( 'My SOAP', 'jlife-challenges' ) . '</h2>'
+				. '<p class="jl-note" role="status">' . esc_html( jlife_challenges_campaign_closed_error()->get_error_message() ) . '</p>'
+				. ( '' !== $body ? '<div class="jl-preview">' . jlife_challenges_linkify_text( $body ) . '</div>' : '' )
+				. jlife_challenges_render_photo_closed( $view ),
+		);
 	}
 	$state     = jlife_challenges_page_state( $state );
 	$text      = null === $state['text'] ? jlife_challenges_entry_text( $view ) : (string) $state['text'];
@@ -1169,10 +1188,10 @@ function jlife_challenges_render_soap_panel( $view, $state = array() ) {
 	$carried   = jlife_challenges_is_carried_draft( $entry ); // #305: a practice entry brought over as this day's draft.
 	$photos    = jlife_challenges_campaign_accepts_photos( $view['campaign'] ); // #244: the photo option shows only when the campaign accepts it, so the pilot stays text-only.
 	$photo     = $photos ? jlife_challenges_day_photo( get_current_user_id(), (int) $view['campaign']['id'], (string) $view['day_key'] ) : null;
-	$out       = jlife_challenges_render_reader( $view )
+	$reading   = jlife_challenges_render_reader( $view )
 		. jlife_challenges_render_devotional( $view )
-		. jlife_challenges_render_leader_thoughts( $view )
-		. jlife_questions_entry_html( $view ) // Ask the Pastors (#249): a link to its own screen, before the reflection editor.
+		. jlife_challenges_render_leader_thoughts( $view );
+	$out       = jlife_questions_entry_html( $view ) // Ask the Pastors (#249): a link to its own screen, before the reflection editor.
 		. '<form method="post" class="jl-soap"' . ( $photos ? ' enctype="multipart/form-data"' : '' ) . ' data-status="' . esc_attr( $submitted ? 'submitted' : 'draft' ) . '"'
 		. ( $photos ? ' data-photo-rest="' . esc_url( rest_url( 'jlife/v1/soap/photo' ) ) . '" data-photo-remove="' . esc_url( rest_url( 'jlife/v1/soap/photo/remove' ) ) . '"' : '' )
 		. ' data-rest="' . esc_url( rest_url( 'jlife/v1/soap/draft' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '"'
@@ -1241,10 +1260,13 @@ function jlife_challenges_render_soap_panel( $view, $state = array() ) {
 	}
 	$out .= '<p class="jl-saved" aria-live="polite"></p>'
 		. jlife_challenges_render_share_boxes( $groups, (array) $state['share_groups'], ! empty( $view['ahead'] ) ? (string) $view['release_label'] : '', $photos ? is_array( $photo ) : null );
-	return $out
-		. '<button type="submit" name="jl_action" value="submit" class="jl-button jl-primary">' . esc_html( $submitted ? __( 'Save changes', 'jlife-challenges' ) : ( $guided || $free ? __( 'Submit', 'jlife-challenges' ) : __( 'Submit SOAP', 'jlife-challenges' ) ) ) . '</button>'
+	$out .= '<button type="submit" name="jl_action" value="submit" class="jl-button jl-primary">' . esc_html( $submitted ? __( 'Save changes', 'jlife-challenges' ) : ( $guided || $free ? __( 'Submit', 'jlife-challenges' ) : __( 'Submit SOAP', 'jlife-challenges' ) ) ) . '</button>'
 		. ( $submitted ? '' : '<button type="submit" name="jl_action" value="draft" class="jl-button" formnovalidate>' . esc_html__( 'Save draft', 'jlife-challenges' ) . '</button>' )
 		. '</form>';
+	return array(
+		'reading' => $reading,
+		'writing' => $out,
+	);
 }
 
 /**
@@ -1384,39 +1406,56 @@ function jlife_challenges_render_ahead_notice( $view ) {
 }
 
 /**
- * Today's page body: day, feedback, reading, status, then the reader and the SOAP form.
+ * Today's page body: day, feedback, then two columns (#314): the reading, the
+ * status and the reader, and the SOAP form and anything passed in $after.
  *
- * @param array $view  Day view.
- * @param array $state Page state.
+ * @param array  $view  Day view.
+ * @param array  $state Page state.
+ * @param string $after Escaped HTML at the end of the writing column (the reminder toggle).
  * @return string
  */
-function jlife_challenges_today_body( $view, $state = array() ) {
-	$state = jlife_challenges_page_state( $state );
-	$body  = jlife_challenges_render_day_nav( $view )
+function jlife_challenges_today_body( $view, $state = array(), $after = '' ) {
+	$state  = jlife_challenges_page_state( $state );
+	$head   = jlife_challenges_render_day_nav( $view )
 		. jlife_challenges_render_ahead_notice( $view )
-		. jlife_challenges_render_soap_feedback( $view, $state )
-		. jlife_challenges_render_reading( $view );
+		. jlife_challenges_render_soap_feedback( $view, $state );
+	$status = '';
+	$parts  = jlife_challenges_render_soap_panel_parts( $view, $state );
 	// After a save, the message above already says where things stand.
 	if ( '' !== $state['error'] || ! ( $state['flags']['done'] || $state['flags']['incomplete'] ) ) {
 		// The running score lives on My Marathon only (#137).
-		$body .= '<section class="jl-status"><p>' . esc_html( jlife_challenges_status_text( $view ) ) . '</p></section>';
+		$status = '<section class="jl-status"><p>' . esc_html( jlife_challenges_status_text( $view ) ) . '</p></section>';
 	}
-	return $body . jlife_challenges_render_soap_panel( $view, $state );
+	// The status stays between the day's title and the reader, so a phone keeps its order (#316 review).
+	return $head . jlife_challenges_render_day_columns( jlife_challenges_render_reading( $view ) . $status . $parts['reading'], $parts['writing'] . $after );
 }
 
 /**
- * The /soap page body: day, feedback, reading, then the reader and the SOAP form.
+ * The reading and the writing as two columns (#314). Plain blocks on a phone;
+ * the stylesheet sets them side by side on wide screens. The reading comes
+ * first in the source, so reading order and tab order do not change.
+ *
+ * @param string $reading Escaped HTML for the reading column.
+ * @param string $writing Escaped HTML for the writing column.
+ * @return string
+ */
+function jlife_challenges_render_day_columns( $reading, $writing ) {
+	return '<div class="jl-cols"><div class="jl-col-read">' . $reading . '</div><div class="jl-col-write">' . $writing . '</div></div>';
+}
+
+/**
+ * The /soap page body: day, feedback, then the reading and the SOAP form in two columns.
  *
  * @param array $view  Day view.
  * @param array $state Page state.
  * @return string
  */
 function jlife_challenges_soap_body( $view, $state = array() ) {
+	$parts = jlife_challenges_render_soap_panel_parts( $view, $state );
 	return jlife_challenges_render_day_nav( $view )
 		. jlife_challenges_render_ahead_notice( $view )
 		. jlife_challenges_render_soap_feedback( $view, $state )
-		. jlife_challenges_render_reading( $view )
-		. jlife_challenges_render_soap_panel( $view, $state );
+		. jlife_challenges_render_day_columns( jlife_challenges_render_reading( $view ) . $parts['reading'], $parts['writing'] );
 }
 
 /**
@@ -1454,8 +1493,7 @@ function jlife_challenges_run_soap_screen( $screen, $title, $view, $user_id ) {
  * @return string
  */
 function jlife_challenges_today_page_body( $view, $state, $user_id, $saved = false ) {
-	return jlife_challenges_today_body( $view, $state )
-		. jlife_challenges_render_reminder_toggle( $user_id, jlife_challenges_reminder_campaign_id( $user_id ), false, $saved );
+	return jlife_challenges_today_body( $view, $state, jlife_challenges_render_reminder_toggle( $user_id, jlife_challenges_reminder_campaign_id( $user_id ), false, $saved ) );
 }
 
 /**
