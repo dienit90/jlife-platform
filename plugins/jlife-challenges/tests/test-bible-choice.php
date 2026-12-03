@@ -615,7 +615,7 @@ class Test_Bible_Choice extends Jlife_Challenges_TestCase {
 	 */
 	public function test_settings_come_before_the_grid_and_the_reminder_follows_live_mode() {
 		$src = (string) file_get_contents( dirname( __DIR__ ) . '/includes/screens.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the plugin's own source.
-		$fn  = substr( $src, (int) strpos( $src, 'function jlife_challenges_screen_marathon' ) );
+		$fn  = substr( $src, (int) strpos( $src, 'function jlife_challenges_marathon_body' ) );
 		$fn  = substr( $fn, 0, (int) strpos( $fn, "\n}\n" ) );
 		$this->assertSame( 1, substr_count( $fn, 'jlife_challenges_render_reminder_settings(' ), 'one copy of the settings' );
 		$h1       = strpos( $fn, "'<h1>'" );
@@ -695,7 +695,7 @@ class Test_Bible_Choice extends Jlife_Challenges_TestCase {
 		$html = jlife_challenges_page_html( 'My Marathon', $this->section( $this->u['a'] ), 'marathon', array( 'reminder', 'bible' ) );
 		$this->assertStringContainsString( 'assets/bible.js?v=1', $html );
 		$this->assertStringContainsString( 'assets/reminder.js?v=2', $html );
-		$this->assertStringContainsString( 'assets/screens.css?v=35', $html );
+		$this->assertStringContainsString( 'assets/screens.css?v=36', $html );
 		$this->assertStringNotContainsString( 'bible.js', jlife_challenges_page_html( 'Today', '', 'today', array( 'soap', 'reminder' ) ) );
 		$css = (string) file_get_contents( dirname( __DIR__ ) . '/assets/screens.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- plugin asset.
 		$this->assertStringContainsString( '.jl-bible-picker', $css );
