@@ -20,7 +20,7 @@ function latoc_operator_mail_policy() {
 
 // Reminders and automatic HTTP/cron dispatch require a later, separate review.
 add_filter( 'pre_option_jlife_reminders_mode', static fn() => 'off' );
-add_filter( 'pre_wp_mail', static function ( $pre, $atts ) {
+function latoc_operator_mail_guard( $pre, $atts ) {
 	$p = latoc_operator_mail_policy();
 	$mode = $p['mode'] ?? 'blocked';
 	if ( ! in_array( $mode, array( 'capture', 'smtp' ), true ) ) { return false; }
@@ -50,12 +50,12 @@ add_filter( 'pre_wp_mail', static function ( $pre, $atts ) {
 		if ( ! is_string( $p[$key] ?? null ) || '' === $p[$key] || preg_match( '/[\r\n]/', $p[$key] ) ) { return false; }
 	}
 	if ( ! is_email( $p['from_email'] ) || ! in_array( $p['encryption'] ?? '', array( 'tls', 'ssl' ), true ) || ! in_array( (int) ( $p['port'] ?? 0 ), array( 465, 587 ), true ) ) { return false; }
-	return $pre;
-}, 1, 2 );
+	return null !== $pre ? $pre : latoc_operator_smtp_send( $atts, $p );
+}
+add_filter( 'pre_wp_mail', 'latoc_operator_mail_guard', 1, 2 );
 
-add_action( 'phpmailer_init', static function ( $mailer ) {
-	$p = latoc_operator_mail_policy();
-	if ( 'smtp' !== ( $p['mode'] ?? '' ) ) { return; }
+/** Configure from the validated per-send snapshot, never a second file read. */
+function latoc_operator_configure_smtp( $mailer, $p ) {
 	$mailer->isSMTP();
 	$mailer->Host = $p['host'];
 	$mailer->Port = (int) $p['port'];
@@ -72,7 +72,37 @@ add_action( 'phpmailer_init', static function ( $mailer ) {
 	$mailer->Sender = $p['from_email'];
 	$mailer->clearReplyTos();
 	$mailer->addReplyTo( $p['reply_to'] ?? $p['from_email'] );
-} );
+}
+
+/**
+ * Keep WordPress's header/attachment handling with a fresh, isolated mailer.
+ * Reuses jlife-auth's temporary-hook/restore pattern; policy changes apply to
+ * the next send, never turn this already validated send into PHP mail().
+ */
+function latoc_operator_smtp_send( $atts, $policy ) {
+	global $phpmailer;
+	$previous = $phpmailer;
+	$configure = static function ( $mailer ) use ( $policy ) {
+		latoc_operator_configure_smtp( $mailer, $policy );
+	};
+	remove_filter( 'pre_wp_mail', 'latoc_operator_mail_guard', 1 );
+	add_action( 'phpmailer_init', $configure, PHP_INT_MAX );
+	$sent = false;
+	try {
+		$class = is_object( $previous ) ? get_class( $previous ) : null;
+		$phpmailer = $class ? new $class( true ) : null;
+		$sent = wp_mail( $atts['to'], $atts['subject'], $atts['message'], $atts['headers'] ?? array(), $atts['attachments'] ?? array(), $atts['embeds'] ?? array() );
+	} catch ( Throwable $error ) {
+		// No raw SMTP errors, secrets, recipients or message bodies in logs.
+		$sent = false;
+	} finally {
+		if ( is_object( $phpmailer ) && $phpmailer !== $previous ) { $phpmailer->smtpClose(); }
+		$phpmailer = $previous;
+		remove_action( 'phpmailer_init', $configure, PHP_INT_MAX );
+		add_filter( 'pre_wp_mail', 'latoc_operator_mail_guard', 1, 2 );
+	}
+	return $sent;
+}
 
 add_action( 'send_headers', static function () {
 	header( 'X-Robots-Tag: noindex, nofollow, noarchive' );

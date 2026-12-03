@@ -172,8 +172,17 @@ function install_rewrites(array $c): void {
 }
 function put_known(string $file, string $content, int $mode=0644): void {
     if(is_file($file)) { require_ok(hash_equals(hash('sha256',$content),hash_file('sha256',$file)),'Existing managed file differs: '.basename($file)); return; }
-    if(!is_dir(dirname($file))) { require_ok(mkdir(dirname($file),0755,true),'Cannot create managed directory.'); }
+    if(!is_dir(dirname($file))) { create_managed_directory(dirname($file),$mode===0600?0700:0755); }
     require_ok(file_put_contents($file,$content,LOCK_EX)!==false,'Cannot write managed file.'); chmod($file,$mode);
+}
+function create_managed_directory(string $directory, int $mode): void {
+    require_ok(!is_link($directory),'Managed directory cannot be a symlink.');
+    if(is_dir($directory)) { return; }
+    create_managed_directory(dirname($directory),$mode);
+    require_ok(mkdir($directory,$mode),'Cannot create managed directory.');
+    // mkdir is filtered by the installer's 0077 mask. Set only directories this
+    // operation just created; never normalize an operator's existing ancestors.
+    require_ok(chmod($directory,$mode),'Cannot set new managed directory mode.');
 }
 function http_request(array $c, string $path): string {
     $origin=$c['probe_origin'] ?? $c['url'];

@@ -40,6 +40,10 @@ On shared-user hosting, narrow owner-only permissions are sufficient but do
 not eliminate same-user exposure. Separate-identity hosts need operator-managed
 groups/ACLs; do not make data world-writable to pass a probe.
 
+New public code/asset directories are explicitly0755 and files0644 despite the
+process's restrictive umask. New private storage directories remain0700 and
+private files0600. Existing ancestor modes are preserved, not normalized.
+
 ## Build and operator configuration
 
 Reuse five runtime ZIPs and separately pinned Polylang from the reviewed build,
@@ -86,6 +90,13 @@ the whole staging vhost with Basic Auth (including REST/admin/uploads); email
 allowlisting is not a substitute for site access control. Browser auth sessions
 work behind Basic Auth. Use explicit WP-CLI dry-run work rather than a web cron
 exception. Product invitations remain user-shared links/codes.
+
+Each SMTP send uses one validated policy snapshot and an isolated WordPress
+mailer. An atomic policy update/deletion between authorization and dispatch
+cannot cause PHP mail fallback: the in-flight send uses its validated SMTP
+configuration, subsequent sends read the new policy, and failures return false.
+No credentials or raw SMTP diagnostics are logged. CI exercises the race with
+real WordPress/PHPMailer dispatch and instrumented transports (no network mail).
 
 ## Install, resume and rerun
 
@@ -163,3 +174,15 @@ installer/application upgrades are deliberately refused in v1. A future upgrade
 must back up before loading migrating code, explicitly journal migrations and
 rehearse matched restoration. PHP-only runtime rollback freezes code/schema;
 it does not undo installer/schema/data upgrades.
+
+The immutable PHP/configuration guard is intentional: changing the web runtime
+to8.2 does not make an8.4 receipt an8.2 verified installation. Do not edit the
+configuration hash, receipt, installer code or guard to make verification pass.
+During an explicitly authorized temporary runtime-only rehearsal, freeze code
+and writes, keep the configuration intact, observe the actual web runtime and
+run separately reviewed read-only WP-CLI compatibility checks with the selected
+binary. Installer verification is expected to refuse a different runtime. Return
+the handler and explicit CLI executable to the receipt's original version,
+restore only the recorded operator-owned handler preamble if necessary, then
+run normal installer verification. A sustained different-runtime generation
+needs its own configuration/receipts and owner-approved fresh-target recovery.
