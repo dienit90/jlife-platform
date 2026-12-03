@@ -507,18 +507,19 @@ function jlife_challenges_group_body( $view, $error = '', $joined = '', $more = 
 		return $body . $picker . '<p class="jl-err" role="alert">' . esc_html( jlife_challenges_denied()->get_error_message() ) . '</p>';
 	}
 
-	$body .= $picker
+	// Plain blocks on phones; keep the feed and all its descendants together (#315).
+	$body .= '<div class="jl-group-layout"><div class="jl-group-main">' . $picker
 		. ( '' !== $view['group_name'] ? '<p class="jl-day">' . esc_html( $view['group_name'] ) . '</p>' : '' )
 		. '<p>' . esc_html__( 'What members chose to share from their daily reading. Only this group can see this. Points are personal and never shown here.', 'jlife-challenges' ) . '</p>';
 	if ( ! $view['posts'] ) {
 		$body .= '<p class="jl-empty">' . esc_html__( 'Nothing shared with this group yet. When you save your SOAP, tick this group\'s box to post it here.', 'jlife-challenges' ) . '</p>';
 	}
 	$body .= jlife_challenges_group_days_html( (array) $view['posts'] );
-	$body .= jlife_challenges_group_controls( $view );
+	$body .= '</div><div class="jl-group-side">' . jlife_challenges_group_controls( $view );
 	if ( count( $groups ) < jlife_challenges_max_groups() ) {
 		$body .= jlife_challenges_join_prompt( $error ) . $start;
 	}
-	return $body;
+	return $body . '</div></div>';
 }
 
 /**

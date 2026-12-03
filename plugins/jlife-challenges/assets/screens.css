@@ -236,3 +236,13 @@ h1{font-size:1.5rem;margin:.5rem 0}h2{font-size:1.25rem;margin:.25rem 0 .5rem}h3
 @media (min-width:64rem){
 	.jl-screen-marathon main:has(.jl-marathon-layout){max-width:48rem}
 }
+/* My Group on larger screens (#315 PR B). Notices stay above the columns; feed precedes group controls in source order. */
+@media (min-width:48rem){
+	.jl-screen-group main:has(.jl-group-layout){max-width:42rem}
+}
+@media (min-width:64rem){
+	.jl-screen-group main:has(.jl-group-layout){max-width:72rem}
+	.jl-screen-group main:has(.jl-group-layout) .jl-group-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:2rem;align-items:start}
+	.jl-screen-group .jl-group-main{min-width:0;max-width:44rem}
+	.jl-screen-group .jl-group-side{min-width:0}
+}
