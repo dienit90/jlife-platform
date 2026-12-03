@@ -1,0 +1,13 @@
+{
+  "site_url": "https://latoc.example.test",
+  "mode": "blocked",
+  "approved_recipients": ["tester@example.test"],
+  "host": "smtp.example.test",
+  "port": 465,
+  "encryption": "ssl",
+  "username": "REPLACE-WITH-STAGING-ONLY-LOGIN",
+  "password": "REPLACE-WITH-STAGING-ONLY-SECRET",
+  "from_email": "staging@example.test",
+  "from_name": "Example LATOC Staging",
+  "reply_to": "staging@example.test"
+}
