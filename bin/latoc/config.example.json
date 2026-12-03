@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "installation_id": "REPLACE-WITH-NEW-UUID",
+  "url": "https://latoc.example.test",
+  "local_http": false,
+  "root": "/srv/example/http",
+  "state": "/srv/example/private/state",
+  "photos": "/srv/example/private/photos",
+  "backups": "/srv/example/private/backups",
+  "core_source": "/srv/example/releases/wordpress",
+  "bundle": "/srv/example/releases/latoc",
+  "manifest_sha256": "REPLACE-WITH-REVIEWED-MANIFEST-SHA256",
+  "php_branch": "8.4",
+  "php_bin": "/usr/bin/php8.4",
+  "wp_cli": "/srv/example/tools/wp-cli.phar",
+  "database": {
+    "host": "localhost",
+    "port": 3306,
+    "name": "example_latoc",
+    "user": "example_latoc",
+    "password": "REPLACE-WITH-INDEPENDENT-SECRET",
+    "prefix": "latoc_"
+  },
+  "administrator": {
+    "login": "example-owner",
+    "email": "owner@example.test",
+    "password": "REPLACE-WITH-INDEPENDENT-SECRET"
+  },
+  "mail_file": "/srv/example/private/mail.json",
+  "http_basic": {
+    "username": "REPLACE-WITH-PROBE-ACCESS-USER",
+    "password": "REPLACE-WITH-PRIVATE-ACCESS-SECRET"
+  },
+  "protected_roots": ["/srv/existing-live-site"],
+  "protected_databases": ["example_live"]
+}

@@ -1,0 +1,10 @@
+{
+  "version": "operator-approved-content-v1",
+  "title": "Example LATOC",
+  "core_version": "7.1.5",
+  "approved_for_this_deployment": false,
+  "rights_review": "OWNER TO CONFIRM: identify deployment-specific content and asset permission; software GPL does not grant these rights",
+  "seed_scripts": ["latoc-landing.php"],
+  "reading_plans": [],
+  "support_files": ["latoc-landing-content.php"]
+}
