@@ -1246,7 +1246,7 @@ function jlife_challenges_render_soap_panel_parts( $view, $state = array() ) {
 		$soap_how .= '</ul>';
 		$out      .= $instruction
 			. $box
-			. ( $photos ? jlife_challenges_render_photo_field( $photo ) : '' )
+			. ( $photos ? jlife_challenges_render_photo_field( $photo, (bool) $groups ) : '' )
 			. '<details id="jlife-soap-help" class="jl-optional jl-guidance"><summary>' . esc_html__( 'Use SOAP', 'jlife-challenges' ) . '</summary>'
 			. $soap_def . $soap_how
 			. '<button type="submit" name="jl_action" value="template" class="jl-button jl-soap-template" formnovalidate>' . esc_html__( 'Use SOAP template', 'jlife-challenges' ) . '</button><small>' . esc_html__( 'Adds the four SOAP headings. Nothing you wrote is removed.', 'jlife-challenges' ) . '</small>'
@@ -1256,10 +1256,10 @@ function jlife_challenges_render_soap_panel_parts( $view, $state = array() ) {
 		$out .= '<p class="jl-soap-def">' . esc_html__( 'SOAP = Scripture, Observation, Application, Prayer.', 'jlife-challenges' ) . jlife_challenges_soap_help_page_link( ' ' ) . '</p>'
 			. '<small>' . esc_html( $free ? __( 'A few sentences in your own words earn the point for the day. SOAP headings are optional, and they do not count as your words.', 'jlife-challenges' ) : __( 'Write under each heading. Keep the headings: they help you and your group read it.', 'jlife-challenges' ) ) . '</small>'
 			. $box
-			. ( $photos ? '<p class="jl-soap-def">' . esc_html__( 'You can also add a photo of your handwritten page.', 'jlife-challenges' ) . '</p>' . jlife_challenges_render_photo_field( $photo ) : '' );
+			. ( $photos ? '<p class="jl-soap-def">' . esc_html__( 'You can also add a photo of your handwritten page.', 'jlife-challenges' ) . '</p>' . jlife_challenges_render_photo_field( $photo, (bool) $groups ) : '' );
 	}
 	$out .= '<p class="jl-saved" aria-live="polite"></p>'
-		. jlife_challenges_render_share_boxes( $groups, (array) $state['share_groups'], ! empty( $view['ahead'] ) ? (string) $view['release_label'] : '', $photos ? is_array( $photo ) : null );
+		. jlife_challenges_render_share_boxes( $groups, (array) $state['share_groups'], ! empty( $view['ahead'] ) ? (string) $view['release_label'] : '' );
 	$out .= '<button type="submit" name="jl_action" value="submit" class="jl-button jl-primary">' . esc_html( $submitted ? __( 'Save changes', 'jlife-challenges' ) : ( $guided || $free ? __( 'Submit', 'jlife-challenges' ) : __( 'Submit SOAP', 'jlife-challenges' ) ) ) . '</button>'
 		. ( $submitted ? '' : '<button type="submit" name="jl_action" value="draft" class="jl-button" formnovalidate>' . esc_html__( 'Save draft', 'jlife-challenges' ) . '</button>' )
 		. '</form>';
@@ -1305,10 +1305,11 @@ function jlife_challenges_photo_js_strings() {
  * without JavaScript the photo is sent with Save draft or Submit; the script saves it
  * the moment it is chosen. Choosing a file never earns a point.
  *
- * @param array|null $photo The person's photo row for this day, or null.
+ * @param array|null $photo     The person's photo row for this day, or null.
+ * @param bool       $can_share Whether the form offers group sharing.
  * @return string Escaped HTML.
  */
-function jlife_challenges_render_photo_field( $photo ) {
+function jlife_challenges_render_photo_field( $photo, $can_share = false ) {
 	$has = is_array( $photo );
 	$id  = $has ? (int) $photo['id'] : 0;
 	return '<div class="jl-photo" data-has="' . ( $has ? '1' : '0' ) . '">'
@@ -1320,6 +1321,7 @@ function jlife_challenges_render_photo_field( $photo ) {
 		. '<button type="submit" name="jl_action" value="photo_remove" class="jl-button jl-photo-remove" formnovalidate>' . esc_html__( 'Remove', 'jlife-challenges' ) . '</button></span>'
 		. '</div>'
 		. '<small class="jl-photo-note">' . esc_html__( 'JPEG or PNG. Your photo is saved with your draft. It counts toward your point only when you press Submit.', 'jlife-challenges' ) . '</small>'
+		. ( $can_share ? '<small class="jl-share-note jl-share-photo-note"' . ( $has ? '' : ' hidden' ) . '>' . esc_html__( "If you share this entry with a group, its members will also see your photo. Make sure it doesn't show anything private about other people.", 'jlife-challenges' ) . '</small>' : '' )
 		. '<p class="jl-photo-status" role="status" aria-live="polite"></p>'
 		. '</div>';
 }
@@ -1348,10 +1350,9 @@ function jlife_challenges_render_photo_closed( $view ) {
  * @param array[]   $groups  Rows of { id, name, status } (see jlife_challenges_share_groups()).
  * @param int[]     $ticked  Group IDs to show ticked.
  * @param string    $release When the day opens ('' for a day that has opened).
- * @param bool|null $photo   null = this campaign takes no photos (no reminder line); true or false = it does, and the person has (true) or has not (false) added one: the line shows only for true (the script toggles it as the photo changes).
  * @return string
  */
-function jlife_challenges_render_share_boxes( $groups, $ticked, $release = '', $photo = null ) {
+function jlife_challenges_render_share_boxes( $groups, $ticked, $release = '' ) {
 	if ( ! $groups ) {
 		return '';
 	}
@@ -1382,8 +1383,7 @@ function jlife_challenges_render_share_boxes( $groups, $ticked, $release = '', $
 	if ( $any_fresh ) {
 		$note .= ' ' . __( "Groups you leave unticked don't see this entry.", 'jlife-challenges' );
 	}
-	$reminder = null === $photo ? '' : '<small class="jl-share-note jl-share-photo-note"' . ( $photo ? '' : ' hidden' ) . '>' . esc_html__( "Your group will see this photo. Make sure it doesn't show anything private about other people.", 'jlife-challenges' ) . '</small>';
-	return $out . '</fieldset><small class="jl-share-note">' . esc_html( $note ) . '</small>' . $reminder;
+	return $out . '</fieldset><small class="jl-share-note">' . esc_html( $note ) . '</small>';
 }
 
 /**

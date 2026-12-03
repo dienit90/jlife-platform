@@ -1225,20 +1225,45 @@ class Test_Photo_Reflections extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * The "your group will see this photo" reminder sits by the share boxes, hidden until a photo is
-	 * attached, and absent when the campaign takes no photos.
+	 * The photo privacy reminder sits immediately after the upload help, hidden until a photo
+	 * is attached, and absent without group sharing or when the campaign takes no photos.
 	 */
 	public function test_the_group_reminder_follows_the_photo() {
 		$none = jlife_challenges_render_soap_panel( jlife_challenges_day_view( $this->u['a'] ) );
-		$this->assertMatchesRegularExpression( '/jl-share-photo-note"\s+hidden>Your group will see this photo\. Make sure it doesn&#039;t show anything private about other people\./', $none );
+		$this->assertStringContainsString( 'press Submit.</small><small class="jl-share-note jl-share-photo-note" hidden>If you share this entry with a group,', $none );
 		$this->attach( 'a' );
 		$have = jlife_challenges_render_soap_panel( jlife_challenges_day_view( $this->u['a'] ) );
-		$this->assertStringContainsString( 'jl-share-photo-note">Your group will see this photo.', $have );
+		$this->assertStringContainsString( 'press Submit.</small><small class="jl-share-note jl-share-photo-note">If you share this entry with a group, its members will also see your photo. Make sure it doesn&#039;t show anything private about other people.</small>', $have );
+		$this->assertSame( 1, substr_count( $have, 'jl-share-photo-note' ) );
+		$this->assertStringNotContainsString( 'jl-share-photo-note', jlife_challenges_render_share_boxes( jlife_challenges_day_view( $this->u['a'] )['share_groups'], array() ) );
+		$this->assertStringNotContainsString( 'jl-share-photo-note', jlife_challenges_render_photo_field( $this->photo_of( 'a' ), false ) );
 		$this->assertStringContainsString( 'class="jl-photo-img" src="' . esc_url( jlife_challenges_photo_url( (int) $this->photo_of( 'a' )['id'], true ) ), $have, 'the preview comes through the route' );
 		$this->assertStringContainsString( 'data-has="1"', $have );
 		$this->photos_on( false );
 		$off = jlife_challenges_render_soap_panel( jlife_challenges_day_view( $this->u['a'] ) );
 		$this->assertStringNotContainsString( 'jl-share-photo-note', $off );
+	}
+
+	/**
+	 * Reading ahead uses the same upload notice, while the scheduled sharing note remains by the groups.
+	 */
+	public function test_reading_ahead_photo_reminder_is_next_to_upload() {
+		$starter = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$member  = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$this->assertIsInt( jlife_challenges_enroll_solo( $starter, $this->campaign, 'adult' ) );
+		$group = jlife_challenges_start_group( $starter, 'Photo test group' );
+		$this->assertIsArray( $group );
+		$this->assertIsInt( jlife_challenges_enroll( $this->u['organizer'], $member, (int) $group['id'] ) );
+		wp_set_current_user( $starter );
+		$view = jlife_challenges_day_view( $starter, 'd002' );
+		$this->assertTrue( $view['ahead'] );
+		$none = jlife_challenges_render_soap_panel( $view );
+		$this->assertStringContainsString( 'press Submit.</small><small class="jl-share-note jl-share-photo-note" hidden>', $none );
+		$this->assertIsArray( jlife_challenges_photo_attach( $starter, $this->campaign, 'd002', $this->upload( $this->jpeg() ) ) );
+		$have = jlife_challenges_render_soap_panel( jlife_challenges_day_view( $starter, 'd002' ) );
+		$this->assertStringContainsString( 'press Submit.</small><small class="jl-share-note jl-share-photo-note">If you share this entry with a group,', $have );
+		$this->assertSame( 1, substr_count( $have, 'jl-share-photo-note' ) );
+		$this->assertStringContainsString( '</fieldset><small class="jl-share-note">Nothing shows in the group until the reading day opens, and only you can see it until then.', $have );
 	}
 
 	/**
@@ -1440,7 +1465,7 @@ class Test_Photo_Reflections extends Jlife_Challenges_TestCase {
 		$catalog = include dirname( __DIR__ ) . '/languages/jlife-challenges-vi.l10n.php';
 		$m       = $catalog['messages'];
 		$this->assertSame( 'Hãy trả lời %s bằng lời của chính bạn, hoặc thêm ảnh trang viết tay của bạn.', $m['Answer %s in your own words, or add a photo of your handwritten page.'] );
-		$this->assertSame( 'Nhóm của bạn sẽ thấy ảnh này. Hãy chắc rằng ảnh không có thông tin riêng tư của người khác.', $m["Your group will see this photo. Make sure it doesn't show anything private about other people."] );
+		$this->assertSame( 'Nếu bạn chia sẻ bài suy ngẫm này với một nhóm, các thành viên trong nhóm cũng sẽ thấy ảnh của bạn. Hãy đảm bảo ảnh không chứa thông tin riêng tư của người khác.', $m["If you share this entry with a group, its members will also see your photo. Make sure it doesn't show anything private about other people."] );
 		$this->assertSame( 'Đã được điểm – ảnh tải lên', $m['Point earned – photo upload'] );
 		foreach ( array( 'Add a photo of my handwritten reflection', 'Replace', 'Photo saved', 'Photo removed.', 'That photo is too large. Please choose a smaller one (under 12 MB).', 'Please choose a JPEG or PNG photo.' ) as $key ) {
 			$this->assertArrayHasKey( $key, $m, $key );

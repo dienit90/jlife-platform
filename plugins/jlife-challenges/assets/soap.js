@@ -227,7 +227,7 @@
 			if (photoPreview) { photoPreview.hidden = !has; }
 			if (has && photoImg) { photoImg.src = thumb; }
 			if (has && photoLink) { photoLink.href = full; }
-			if (groupNote) { groupNote.hidden = !has; } // the "your group will see this photo" reminder
+			if (groupNote) { groupNote.hidden = !has; } // the photo privacy reminder
 		};
 		var send = function (url, extra) {
 			var data = new FormData();
