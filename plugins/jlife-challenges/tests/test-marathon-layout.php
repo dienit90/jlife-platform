@@ -56,6 +56,7 @@ class Test_Marathon_Layout extends Jlife_Challenges_TestCase {
 	public function test_marathon_css_guards_and_width_caps() {
 		$css  = (string) file_get_contents( dirname( __DIR__ ) . '/assets/screens.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- own stylesheet.
 		$tail = substr( $css, (int) strpos( $css, '/* My Marathon on larger screens (#315)' ) );
+		$tail = explode( '/* My Group on larger screens', $tail )[0];
 		$this->assertStringContainsString( 'main:has(.jl-marathon-layout){max-width:42rem}', $tail );
 		$this->assertStringContainsString( 'main:has(.jl-marathon-layout){max-width:48rem}', $tail );
 		$this->assertStringContainsString( '.jl-grid,', $tail );
