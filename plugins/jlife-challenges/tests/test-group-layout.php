@@ -39,7 +39,7 @@ class Test_Group_Layout extends Jlife_Challenges_TestCase {
 				. jlife_challenges_group_days_html( $view['posts'] )
 				. jlife_challenges_group_controls( $view )
 				. jlife_challenges_join_prompt( 'Join error' ) . jlife_challenges_start_form();
-			$plain = str_replace( array( '<div class="jl-group-layout"><div class="jl-group-main">', '</div><div class="jl-group-side">' ), '', substr( $body, 0, -12 ) );
+			$plain    = str_replace( array( '<div class="jl-group-layout"><div class="jl-group-main">', '</div><div class="jl-group-side">' ), '', substr( $body, 0, -12 ) );
 			// The start form generates a fresh anti-replay token on each render; compare everything except its random value.
 			$token = '/(name="jl_start_token" value=")[^"]+/';
 			$this->assertSame( preg_replace( $token, '$1TOKEN', $expected ), preg_replace( $token, '$1TOKEN', $plain ), 'removing only wrappers recovers the complete previous phone document, including fields, labels and aria links' );
