@@ -42,6 +42,10 @@ global $phpmailer;
 $saved_mailer = $phpmailer;
 $previous = new Latoc_Transport_Probe( true );
 $phpmailer = $previous;
+// wp-env's localhost default From is not an Internet email address. Supply a
+// synthetic valid From so core reaches phpmailer_init before exercising races.
+$test_from = static fn() => 'sender@example.test';
+add_filter( 'wp_mail_from', $test_from, PHP_INT_MAX );
 $checks = 0;
 $assert = static function ( $ok, $label ) use ( &$checks ) { if ( ! $ok ) { throw new RuntimeException( $label ); } ++$checks; WP_CLI::log( 'PASS ' . $label ); };
 $flip = null;
@@ -73,6 +77,7 @@ try {
 } catch ( Throwable $error ) { $failure = $error->getMessage(); }
 finally {
 	if ( $flip ) { remove_action( 'phpmailer_init', $flip, 5 ); }
+	remove_filter( 'wp_mail_from', $test_from, PHP_INT_MAX );
 	$phpmailer = $saved_mailer;
 	if ( $saved !== null ) { $write( $saved ); } elseif ( is_file( JLIFE_INSTALL_MAIL ) ) { unlink( JLIFE_INSTALL_MAIL ); }
 	if ( $owned_temp ) { rmdir( $owned_temp ); }
