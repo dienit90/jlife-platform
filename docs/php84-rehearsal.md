@@ -21,7 +21,9 @@ review. Its default remains ea-php82. The separately installed cron script must 
 reviewed and explicitly changed during an authorized cutover, not by this PR.
 
 Installer preflight must record and validate both web and CLI versions and
-required extensions, not infer the web runtime from PHP on PATH. Record the
+required extensions, not infer the web runtime from PHP on PATH. Check writable
+private storage as the actual web-process identity; CLI writability alone is
+insufficient when CLI-created directories have a different owner. Record the
 selected runtime separately from application/schema/content build receipts.
 Do not silently raise plugin minimum PHP requirements or reuse secrets from
 another installation. The portable profile is still a local prototype.
@@ -40,8 +42,27 @@ and runtime rollback. Keep captured mail results distinct from real delivery.
 Keep credentials, inbox rosters, account paths and detailed QA evidence in
 private work records, outside the repository.
 
-No production change or schedule is authorized here. #282's existing timing
-proposal must be reviewed against PHP 8.2 support ending December 31, 2026;
-a January switch leaves an upstream-support gap. The owner decides a reviewed
-schedule and rollback window after rehearsal and delivery gates are met.
+## Owner-confirmed schedule
+
+The Timing section of [#282](https://github.com/i12know/jlife-platform/issues/282)
+is authoritative. The owner confirmed this schedule on December 3, 2026;
+all dates are Pacific time. It supersedes the January and December 21-23 targets.
+
+| Window | Readiness / action |
+| --- | --- |
+| Before December 14 | Staging/host checks, actual external authentication-code delivery, matched backup and hosted scratch restore, reviewed cutover/rollback runbook |
+| December 14-16 | Target production maintenance after pilot close, a fresh verified backup and explicit owner go-ahead |
+| December 17-18 | Observe production, verify web/deploy/cron/restore runtimes and complete rollover verification by December 18 |
+| December 19 | Final acceptance and launch freeze |
+| December 20 | Marathon launch on the verified runtime |
+
+Coordinate the short maintenance interruption with #174's official onboarding
+and reminder consent. Staging may use 8.4 earlier. The exact production window
+and responsible operator are chosen at readiness review. An unmet gate or new
+advisory requires an owner-reviewed schedule adjustment. PHP 8.2 upstream
+support ends December 31, 2026.
+
+This CI/documentation PR can be merged after owner approval without switching
+production. Its green CI and local rehearsal do not satisfy the hosted gates
+or authorize provisioning, external exposure, runtime cutover or schema upgrades.
 
