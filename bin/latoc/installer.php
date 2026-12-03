@@ -46,7 +46,7 @@ function process_run(array $argv, ?string $input = null, bool $allow_failure = f
     if ($input !== null) { fwrite($pipes[0], $input); } fclose($pipes[0]);
     $out = stream_get_contents($pipes[1]); fclose($pipes[1]); $code = proc_close($p);
     // Never echo raw subprocess errors/arguments: they can contain private configuration.
-    require_ok($allow_failure || $code === 0, 'Executable failed; inspect the named phase and host configuration privately.');
+    require_ok($allow_failure || $code === 0, 'Executable failed: '.basename($argv[0]).'; inspect the named phase and host configuration privately.');
     return [$code, $out];
 }
 function wp(array $cfg, array $args, ?string $input = null, bool $allow_failure = false): array {
@@ -147,7 +147,7 @@ function preflight(array $c): ?array {
         require_ok(table_count($c)===0,'Database is nonempty; existing single-site/network adoption refused.');
     }
     foreach(['root','state','photos','backups'] as $key) { require_ok(is_writable($c[$key]),'CLI cannot write configured directory: '.$key); }
-    foreach([['tar','--version'],['gzip','--version'],['mysql','--version'],['mysqldump','--version']] as $binary) { process_run($binary); }
+    foreach([['tar','--help'],['gzip','--help'],['mysql','--version'],['mysqldump','--version']] as $binary) { process_run($binary); }
     wp($c,['--info']); return $j;
 }
 function configuration_php(array $c): string {
