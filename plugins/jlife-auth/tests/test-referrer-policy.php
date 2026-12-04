@@ -122,12 +122,13 @@ class Test_Referrer_Policy extends WP_UnitTestCase {
 	public function test_join_page_loads_nothing_from_another_site() {
 		$_GET['code'] = 'ABCD2345';
 		$this->run_page( 'jlife_auth_page_join' );
-		$own = wp_parse_url( home_url(), PHP_URL_HOST );
+		$parts = wp_parse_url( home_url() );
+		$own   = $parts['host'] . ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' ); // The site's own host and port.
 		preg_match_all( '/(?:src|href|action|data-src)="(https?:)?\/\/([^\/"]+)/i', $this->html, $m );
 		foreach ( $m[2] as $host ) {
 			$this->assertSame( $own, $host, 'a link or asset on another host: ' . $host );
 		}
-		$this->assertDoesNotMatchRegularExpression( '/<(script|link|img|iframe)[^>]+(src|href)="https?:\/\/(?!' . preg_quote( (string) $own, '/' ) . ')/i', $this->html );
+		$this->assertDoesNotMatchRegularExpression( '/<(script|link|img|iframe)[^>]+(src|href)="https?:\/\/(?!' . preg_quote( $own, '/' ) . ')/i', $this->html );
 		$this->assertDoesNotMatchRegularExpression( '/@import|url\(\s*[\'"]?https?:/i', $this->html, 'no remote CSS' );
 	}
 }
