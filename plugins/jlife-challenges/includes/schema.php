@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const JLIFE_CHALLENGES_DB_VERSION = '13';
+const JLIFE_CHALLENGES_DB_VERSION = '14';
 
 /**
  * Table name helper.
@@ -379,6 +379,67 @@ function jlife_challenges_install_tables() {
 add_action( 'plugins_loaded', 'jlife_challenges_maybe_upgrade' );
 
 /**
+ * DB version 14 (#330): extend, never shorten. For every active group with a
+ * stored code that is still valid, the code's expiry moves to the end of its
+ * campaign (jlife_challenges_invite_expiry_for_campaign()) when that is later.
+ * A code is never rotated, and these are left alone: revoked codes (empty
+ * hash), expired codes (so nothing is revived), codes with no expiry, longer
+ * expiries, and disabled groups. Idempotent: a second run finds nothing to
+ * extend. One audit row with counts only (never a name or code), written only
+ * when something changed.
+ *
+ * @return array { examined: int, extended: int } Counts.
+ */
+function jlife_challenges_upgrade_invite_expiry() {
+	global $wpdb;
+	$groups    = jlife_challenges_table( 'groups' );
+	$campaigns = jlife_challenges_table( 'campaigns' );
+	$now       = jlife_challenges_now_mysql();
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
+	$rows     = (array) $wpdb->get_results( $wpdb->prepare( "SELECT g.id, g.invite_hash, g.invite_expires, c.end_date, c.timezone FROM {$groups} g INNER JOIN {$campaigns} c ON c.id = g.campaign_id WHERE g.status = 'active' AND g.invite_hash <> '' AND g.invite_expires IS NOT NULL AND g.invite_expires >= %s", $now ), ARRAY_A );
+	$extended = 0;
+	foreach ( $rows as $row ) {
+		$end = jlife_challenges_invite_expiry_for_campaign( $row );
+		if ( null === $end || $end <= (string) $row['invite_expires'] ) {
+			continue;
+		}
+		// Only the row as it was read: a code replaced or revoked meanwhile is left alone.
+		$done = $wpdb->update(
+			$groups,
+			array( 'invite_expires' => $end ),
+			array(
+				'id'             => (int) $row['id'],
+				'invite_hash'    => (string) $row['invite_hash'],
+				'invite_expires' => (string) $row['invite_expires'],
+			),
+			array( '%s' ),
+			array( '%d', '%s', '%s' )
+		);
+		if ( $done ) {
+			++$extended;
+		}
+	}
+	if ( $extended > 0 ) {
+		jlife_challenges_audit(
+			0,
+			'invite_expiry_extended',
+			'system',
+			0,
+			0,
+			array(
+				'examined' => count( $rows ),
+				'extended' => $extended,
+			)
+		);
+	}
+	return array(
+		'examined' => count( $rows ),
+		'extended' => $extended,
+	);
+}
+
+/**
  * Upgrade an already-installed site on its first request after a deploy (the
  * activation hook doesn't run again). Sites without the version option are
  * left to activation.
@@ -394,9 +455,14 @@ function jlife_challenges_maybe_upgrade() {
 		return;
 	}
 	update_option( 'jlife_challenges_upgrading', time(), false );
+	// v14 (#330) first, so a failure leaves the version unchanged and the next request tries again; it is idempotent.
+	if ( version_compare( (string) $installed, '14', '<' ) ) {
+		jlife_challenges_upgrade_invite_expiry();
+	}
 	jlife_challenges_install_tables();
 	// A deploy may add a route (v5: /unsubscribe/); regenerate the rewrite rules on the next request.
 	delete_option( 'rewrite_rules' );
+	// v14 (#330): invite codes last until the campaign end. The step above extends still-valid codes of active groups to 23:59:59 of the campaign's end_date (its own timezone) only when that is later: never shortened, never rotated, and expired, revoked, disabled and no-expiry groups are not touched. No table or column changes. One audit row with counts only.
 	// v11 (#298 Slice 2): group_shares.content_hash and .edited (empty/NULL on existing rows, so nothing shows as edited until its content really changes; on such a row only a text change counts the first time, since its photo was never recorded) and the share_replies table are added by dbDelta above. Reply stays off until an organizer switches it on.
 	// v13 (#305): soap_entries.carried_from / carried_untouched / carried_ticks, added by dbDelta above; 0/'' on every existing entry, so none counts as carried.
 	// v12 (#298 Slice 2 part 2): the content_reports table, added by dbDelta above. Nothing to migrate.

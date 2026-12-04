@@ -209,13 +209,13 @@ function jlife_challenges_hash_invite( $code ) {
  * Create a group with a fresh invite code. Organizers only. The name follows the
  * same rules as starting a group: plain text, 1 to 60 characters.
  *
- * @param int    $actor       Organizer.
- * @param int    $campaign_id Campaign.
- * @param string $name        Group name.
- * @param int    $days        Days until the first invite code expires.
- * @return array|WP_Error { id, invite_code } — the code is returned only here.
+ * @param int      $actor       Organizer.
+ * @param int      $campaign_id Campaign.
+ * @param string   $name        Group name.
+ * @param int|null $days        Days until the first invite code expires; null (the default) is the campaign's end (#330).
+ * @return array|WP_Error { id, invite_code } — the code is returned only here. If the code cannot be stored, the new group is removed again and the error returned.
  */
-function jlife_challenges_create_group( $actor, $campaign_id, $name, $days = 60 ) {
+function jlife_challenges_create_group( $actor, $campaign_id, $name, $days = null ) {
 	if ( ! jlife_challenges_is_organizer( $actor ) || ! jlife_challenges_get_campaign( $campaign_id ) ) {
 		return jlife_challenges_denied();
 	}
@@ -242,11 +242,65 @@ function jlife_challenges_create_group( $actor, $campaign_id, $name, $days = 60 
 	}
 	$id = (int) $wpdb->insert_id;
 	jlife_challenges_audit( $actor, 'group_created', 'group', $id, (int) $campaign_id );
-	$code = jlife_challenges_reset_invite( $actor, $id, (int) $days );
-	return is_wp_error( $code ) ? $code : array(
+	$code = jlife_challenges_reset_invite( $actor, $id, $days );
+	if ( is_wp_error( $code ) ) {
+		jlife_challenges_discard_group( $actor, $id, (int) $campaign_id );
+		return $code;
+	}
+	return array(
 		'id'          => $id,
 		'invite_code' => $code,
 	);
+}
+
+/**
+ * Take back a group that was just made and could not be finished (its invite code
+ * was not stored): its members and the group are removed, so no group is left
+ * with a dead code, and the removal is audited (no name, no code). Only for a
+ * group made in this request.
+ *
+ * @param int $actor       Who made it.
+ * @param int $group_id    Group.
+ * @param int $campaign_id Campaign.
+ */
+function jlife_challenges_discard_group( $actor, $group_id, $campaign_id ) {
+	global $wpdb;
+	$wpdb->delete( jlife_challenges_table( 'group_members' ), array( 'group_id' => (int) $group_id ), array( '%d' ) );
+	$wpdb->delete( jlife_challenges_table( 'groups' ), array( 'id' => (int) $group_id ), array( '%d' ) );
+	jlife_challenges_audit( $actor, 'group_discarded', 'group', (int) $group_id, (int) $campaign_id, array( 'reason' => 'invite_not_saved' ) );
+}
+
+/**
+ * The moment an invite code stops working when it lasts to the end of the
+ * campaign (#330): 23:59:59 on the campaign's `end_date` in the campaign's own
+ * timezone, as a stored UTC value ('Y-m-d H:i:s'). Joining is still governed by
+ * jlife_challenges_campaign_is_open(); this only stops a code from outliving
+ * the campaign, and from running out in the middle of it.
+ *
+ * @param array $campaign Campaign row.
+ * @return string|null UTC 'Y-m-d H:i:s', or null when the date or timezone is unusable.
+ */
+function jlife_challenges_invite_expiry_for_campaign( $campaign ) {
+	$end = (string) ( $campaign['end_date'] ?? '' );
+	if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $end ) ) {
+		return null;
+	}
+	try {
+		$moment = new DateTimeImmutable( $end . ' 23:59:59', new DateTimeZone( (string) ( $campaign['timezone'] ?? '' ) ) );
+	} catch ( Exception $e ) {
+		return null;
+	}
+	return $moment->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
+}
+
+/**
+ * The refusal when a new invite code could not be stored. Nothing was changed:
+ * the group's current code still works, and no code is shown.
+ *
+ * @return WP_Error
+ */
+function jlife_challenges_invite_save_error() {
+	return new WP_Error( 'jlife_invite_save_failed', __( 'We could not save a new invite code, so nothing was changed. Any code you already have still works. Please try again in a moment.', 'jlife-challenges' ) );
 }
 
 /**
@@ -255,12 +309,17 @@ function jlife_challenges_create_group( $actor, $campaign_id, $name, $days = 60 
  * starter may, and only while the group is active. Anyone else, including
  * another member, a non-member and a starter who has left, is denied.
  *
- * @param int $actor    Organizer, or the group's starter.
- * @param int $group_id Group.
- * @param int $days     Days until the code expires.
+ * The code lasts until the end of the campaign (#330) unless an organizer tool
+ * passes a number of days. It fails closed: if the new hash cannot be stored
+ * (a database error, or no row changed) the old code and expiry are untouched,
+ * no `invite_reset` is audited and the caller gets an error, never a code.
+ *
+ * @param int      $actor    Organizer, or the group's starter.
+ * @param int      $group_id Group.
+ * @param int|null $days     Days until the code expires; null (the default) is the campaign's end.
  * @return string|WP_Error The new code (shown once).
  */
-function jlife_challenges_reset_invite( $actor, $group_id, $days = 60 ) {
+function jlife_challenges_reset_invite( $actor, $group_id, $days = null ) {
 	$group     = jlife_challenges_get_group( $group_id );
 	$organizer = jlife_challenges_is_organizer( $actor );
 	if ( ! $group || ! ( $organizer || jlife_challenges_is_group_starter( $actor, $group_id ) ) ) {
@@ -269,22 +328,34 @@ function jlife_challenges_reset_invite( $actor, $group_id, $days = 60 ) {
 	if ( ! jlife_challenges_campaign_accepts_writes( (int) $group['campaign_id'] ) ) {
 		return jlife_challenges_campaign_closed_error();
 	}
+	if ( null === $days ) {
+		$expires = jlife_challenges_invite_expiry_for_campaign( (array) jlife_challenges_get_campaign( (int) $group['campaign_id'] ) );
+		if ( null === $expires ) {
+			return jlife_challenges_invite_save_error();
+		}
+	} else {
+		$expires = gmdate( 'Y-m-d H:i:s', jlife_challenges_now()->getTimestamp() + (int) $days * DAY_IN_SECONDS );
+	}
 	$alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // No 0/O/1/I confusion.
 	$code     = '';
 	for ( $i = 0; $i < 8; $i++ ) {
 		$code .= $alphabet[ random_int( 0, strlen( $alphabet ) - 1 ) ];
 	}
 	global $wpdb;
-	$wpdb->update(
+	$updated = $wpdb->update(
 		jlife_challenges_table( 'groups' ),
 		array(
 			'invite_hash'    => jlife_challenges_hash_invite( $code ),
-			'invite_expires' => gmdate( 'Y-m-d H:i:s', time() + (int) $days * DAY_IN_SECONDS ),
+			'invite_expires' => $expires,
 		),
 		array( 'id' => (int) $group_id ),
 		array( '%s', '%s' ),
 		array( '%d' )
 	);
+	if ( false === $updated || 0 === (int) $updated ) {
+		// Fail closed: the new code was not stored, so never show it and never say the old one stopped.
+		return jlife_challenges_invite_save_error();
+	}
 	jlife_challenges_audit( $actor, 'invite_reset', 'group', (int) $group_id, (int) $group['campaign_id'], array( 'by' => $organizer ? 'organizer' : 'starter' ) );
 	return $code;
 }
@@ -467,6 +538,11 @@ function jlife_challenges_start_group( $user_id, $name ) {
 	jlife_challenges_audit( $user_id, 'group_started', 'group', $group_id, (int) $campaign['id'] );
 	$code = jlife_challenges_reset_invite( $user_id, $group_id );
 	if ( is_wp_error( $code ) ) {
+		// No half-made group with a dead code: take the group and the starter's slot back, so trying again starts clean.
+		jlife_challenges_discard_group( $user_id, $group_id, (int) $campaign['id'] );
+		if ( 'jlife_invite_save_failed' === $code->get_error_code() ) {
+			return new WP_Error( 'jlife_invite_save_failed', __( 'We could not start your group because its invite code could not be saved. Nothing was created. Please try again in a moment.', 'jlife-challenges' ) );
+		}
 		return $code;
 	}
 	return array(
@@ -750,7 +826,7 @@ function jlife_challenges_group_for_invite( $code ) {
 	}
 	global $wpdb;
 	$group = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . jlife_challenges_table( 'groups' ) . " WHERE invite_hash = %s AND status = 'active'", jlife_challenges_hash_invite( $code ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table name from $wpdb->prefix.
-	if ( ! $group || ( $group['invite_expires'] && strtotime( $group['invite_expires'] . ' UTC' ) < time() ) ) {
+	if ( ! $group || ( $group['invite_expires'] && strtotime( $group['invite_expires'] . ' UTC' ) < jlife_challenges_now()->getTimestamp() ) ) {
 		return null;
 	}
 	return $group;
