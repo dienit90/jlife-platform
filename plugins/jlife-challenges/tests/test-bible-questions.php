@@ -727,7 +727,7 @@ class Test_Bible_Questions extends Jlife_Challenges_TestCase {
 		$html = jlife_challenges_today_body( $view );
 		$this->assertStringContainsString( 'Ask the Pastors', $html );
 		$this->assertStringContainsString( '/ask/?day=d001', $html );
-		$this->assertLessThan( strpos( $html, 'class="jl-soap"' ), strpos( $html, 'Ask the Pastors' ), 'before the reflection editor' );
+		$this->assertGreaterThan( strpos( $html, '</form>', strpos( $html, 'class="jl-soap"' ) ), strpos( $html, 'Ask the Pastors' ), 'after the reflection form and outside it (#333)' );
 		$this->set_now( '2026-12-22 18:00:00' );
 		$old = jlife_challenges_soap_body( jlife_challenges_day_view( $this->u['a'], 'd001' ) );
 		$this->assertStringContainsString( '/ask/?day=d001', $old );

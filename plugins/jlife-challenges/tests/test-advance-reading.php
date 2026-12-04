@@ -449,7 +449,7 @@ class Test_Advance_Reading extends Jlife_Challenges_TestCase {
 		$html = jlife_challenges_render_leader_thoughts( $view );
 		$this->assertStringContainsString( '<details class="jl-leader-thoughts">', $html );
 		$this->assertStringNotContainsString( ' open', $html );
-		$this->assertStringContainsString( 'Alpha leader’s thoughts', $html );
+		$this->assertStringContainsString( 'Alpha’s Starter’s thoughts', $html );
 		$this->assertStringContainsString( 'pane-words', $html );
 
 		// A member of another group, the author and a day with nothing get no pane.

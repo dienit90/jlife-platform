@@ -722,27 +722,35 @@ function jlife_challenges_share_button_text( $dest, $ahead ) {
 }
 
 /**
- * Today: the group starters' released thoughts, one collapsed disclosure per
- * group, between the Scripture / devotional and the writing area (#209). It is
- * the same post My Group shows first. Native details/summary: it opens with the
- * keyboard (Tab, Enter or Space) and screen readers announce the state. Nothing
- * is printed when no group has a released post, so the page is unchanged.
+ * Today and /soap: the group starters' released thoughts (#209, #333), one
+ * collapsed disclosure per group, in the writing column immediately before the
+ * "My reflection" / "My SOAP" form. It shows the same post My Group shows.
+ * Native details/summary: it opens with the keyboard (Tab, Enter or Space) and
+ * screen readers announce the state. Nothing is printed when no group has a
+ * released starter post, so the page is unchanged.
  *
  * @param array $view Day view (needs leader_thoughts).
  * @return string Escaped HTML, or ''.
  */
 function jlife_challenges_render_leader_thoughts( $view ) {
-	$out = '';
+	$by_group = array();
 	foreach ( (array) ( $view['leader_thoughts'] ?? array() ) as $t ) {
-		/* translators: %s: group name. */
-		$label = sprintf( __( '%s leader’s thoughts', 'jlife-challenges' ), (string) $t['group_name'] );
-		$out  .= '<details class="jl-leader-thoughts"><summary>' . esc_html( $label ) . '</summary>'
-			. '<div class="jl-leader-body"><p class="jl-post-meta">' . esc_html( (string) $t['author'] ) . '</p>'
-			. ( '' !== trim( (string) $t['body'] ) ? '<p class="jl-excerpt">' . jlife_challenges_linkify_text( (string) $t['body'] ) . '</p>' : '' )
-			. jlife_challenges_shared_photo_html( (int) ( $t['photo_id'] ?? 0 ) )
-			// The same post in My Group, where the group encourages and replies to it (#298); one conversation, never a copy here.
-			. ( ( jlife_challenges_encourage_enabled() || jlife_challenges_replies_enabled() ) && ! empty( $t['share_id'] ) ? '<p><a href="' . esc_url( add_query_arg( 'g', (int) $t['group_id'], home_url( '/group/' ) ) . '#jl-post-' . (int) $t['share_id'] ) . '">' . esc_html__( 'See it in My Group', 'jlife-challenges' ) . '</a></p>' : '' )
-			. '</div></details>';
+		$by_group[ (int) ( $t['group_id'] ?? 0 ) ][] = $t;
+	}
+	$out = '';
+	foreach ( $by_group as $rows ) {
+		/* translators: %s: group name, e.g. "RP's Starter's thoughts". */
+		$label = sprintf( __( '%s’s Starter’s thoughts', 'jlife-challenges' ), (string) $rows[0]['group_name'] );
+		$out  .= '<details class="jl-leader-thoughts"><summary>' . esc_html( $label ) . '</summary>';
+		foreach ( $rows as $t ) {
+			$out .= '<div class="jl-leader-body"><p class="jl-post-meta">' . esc_html( (string) $t['author'] ) . '</p>'
+				. ( '' !== trim( (string) $t['body'] ) ? '<p class="jl-excerpt">' . jlife_challenges_linkify_text( (string) $t['body'] ) . '</p>' : '' )
+				. jlife_challenges_shared_photo_html( (int) ( $t['photo_id'] ?? 0 ) )
+				// The same post in My Group, where the group encourages and replies to it (#298); one conversation, never a copy here.
+				. ( ( jlife_challenges_encourage_enabled() || jlife_challenges_replies_enabled() ) && ! empty( $t['share_id'] ) ? '<p><a href="' . esc_url( add_query_arg( 'g', (int) $t['group_id'], home_url( '/group/' ) ) . '#jl-post-' . (int) $t['share_id'] ) . '">' . esc_html__( 'See it in My Group', 'jlife-challenges' ) . '</a></p>' : '' )
+				. '</div>';
+		}
+		$out .= '</details>';
 	}
 	return $out;
 }

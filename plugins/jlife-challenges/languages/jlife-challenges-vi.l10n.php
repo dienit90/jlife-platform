@@ -519,7 +519,7 @@ return array(
 		'Nothing shows in this group until %s. Then the whole entry above, from your latest saved text, appears first in that day.' => 'Nhóm này sẽ không thấy gì cho đến %s. Khi đó toàn bộ bài ở trên, theo nội dung bạn lưu mới nhất, sẽ hiện đầu tiên trong ngày đó.',
 		'Update scheduled post in %s' => 'Cập nhật bài đã hẹn giờ trong %s',
 		'Schedule for %s' => 'Hẹn giờ cho %s',
-		'%s leader’s thoughts' => 'Suy nghĩ của trưởng nhóm %s',
+		'%s’s Starter’s thoughts' => 'Suy nghĩ của người lập nhóm %s',
 		'Group starter' => 'Người lập nhóm',
 		'It was not scheduled for %s: only the person who started that group can schedule before the reading day. Your entry is saved.' => 'Chưa hẹn giờ cho %s: chỉ người đã lập nhóm đó mới có thể hẹn giờ trước ngày đọc. Bài của bạn đã được lưu.',
 		'Share with this group on the reading day' => 'Chia sẻ với nhóm này vào ngày đọc',
