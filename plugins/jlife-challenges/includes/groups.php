@@ -244,7 +244,9 @@ function jlife_challenges_create_group( $actor, $campaign_id, $name, $days = nul
 	jlife_challenges_audit( $actor, 'group_created', 'group', $id, (int) $campaign_id );
 	$code = jlife_challenges_reset_invite( $actor, $id, $days );
 	if ( is_wp_error( $code ) ) {
-		jlife_challenges_discard_group( $actor, $id, (int) $campaign_id );
+		if ( ! jlife_challenges_discard_group( $actor, $id, (int) $campaign_id ) ) {
+			return jlife_challenges_group_cleanup_error();
+		}
 		return $code;
 	}
 	return array(
@@ -259,15 +261,78 @@ function jlife_challenges_create_group( $actor, $campaign_id, $name, $days = nul
  * with a dead code, and the removal is audited (no name, no code). Only for a
  * group made in this request.
  *
+ * The removal is checked, not assumed: afterwards the group row and its
+ * membership rows are counted again. If anything is left (a DELETE failed),
+ * the leftovers are made harmless as far as the database allows (the group is
+ * disabled, has no code and no longer counts as anyone's started group; the
+ * memberships are marked removed), the failure is audited as
+ * `group_discard_failed` with counts only, and false is returned so the caller
+ * never says "nothing was created".
+ *
  * @param int $actor       Who made it.
  * @param int $group_id    Group.
  * @param int $campaign_id Campaign.
+ * @return bool True when nothing of the group is left.
  */
 function jlife_challenges_discard_group( $actor, $group_id, $campaign_id ) {
 	global $wpdb;
-	$wpdb->delete( jlife_challenges_table( 'group_members' ), array( 'group_id' => (int) $group_id ), array( '%d' ) );
-	$wpdb->delete( jlife_challenges_table( 'groups' ), array( 'id' => (int) $group_id ), array( '%d' ) );
-	jlife_challenges_audit( $actor, 'group_discarded', 'group', (int) $group_id, (int) $campaign_id, array( 'reason' => 'invite_not_saved' ) );
+	$groups  = jlife_challenges_table( 'groups' );
+	$members = jlife_challenges_table( 'group_members' );
+	$wpdb->delete( $members, array( 'group_id' => (int) $group_id ), array( '%d' ) );
+	$wpdb->delete( $groups, array( 'id' => (int) $group_id ), array( '%d' ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
+	$left_group = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$groups} WHERE id = %d", (int) $group_id ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
+	$left_members = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$members} WHERE group_id = %d", (int) $group_id ) );
+	if ( 0 === $left_group && 0 === $left_members && '' === (string) $wpdb->last_error ) {
+		jlife_challenges_audit( $actor, 'group_discarded', 'group', (int) $group_id, (int) $campaign_id, array( 'reason' => 'invite_not_saved' ) );
+		return true;
+	}
+	// Could not remove it all: make what is left harmless, and say so.
+	$now = current_time( 'mysql', true );
+	$wpdb->update(
+		$groups,
+		array(
+			'status'      => 'disabled',
+			'started_by'  => 0,
+			'invite_hash' => '',
+		),
+		array( 'id' => (int) $group_id ),
+		array( '%s', '%d', '%s' ),
+		array( '%d' )
+	);
+	$wpdb->update(
+		$members,
+		array(
+			'status'  => 'removed',
+			'left_at' => $now,
+		),
+		array( 'group_id' => (int) $group_id ),
+		array( '%s', '%s' ),
+		array( '%d' )
+	);
+	jlife_challenges_audit(
+		$actor,
+		'group_discard_failed',
+		'group',
+		(int) $group_id,
+		(int) $campaign_id,
+		array(
+			'group_rows'  => $left_group,
+			'member_rows' => $left_members,
+		)
+	);
+	return false;
+}
+
+/**
+ * The refusal when a just-made group could not be finished and could not be
+ * fully taken back either. It does not claim that nothing was created.
+ *
+ * @return WP_Error
+ */
+function jlife_challenges_group_cleanup_error() {
+	return new WP_Error( 'jlife_group_cleanup_failed', __( 'Something went wrong while starting this group, and we could not fully undo it. Please ask an organizer for help before you try again.', 'jlife-challenges' ) );
 }
 
 /**
@@ -539,7 +604,9 @@ function jlife_challenges_start_group( $user_id, $name ) {
 	$code = jlife_challenges_reset_invite( $user_id, $group_id );
 	if ( is_wp_error( $code ) ) {
 		// No half-made group with a dead code: take the group and the starter's slot back, so trying again starts clean.
-		jlife_challenges_discard_group( $user_id, $group_id, (int) $campaign['id'] );
+		if ( ! jlife_challenges_discard_group( $user_id, $group_id, (int) $campaign['id'] ) ) {
+			return jlife_challenges_group_cleanup_error();
+		}
 		if ( 'jlife_invite_save_failed' === $code->get_error_code() ) {
 			return new WP_Error( 'jlife_invite_save_failed', __( 'We could not start your group because its invite code could not be saved. Nothing was created. Please try again in a moment.', 'jlife-challenges' ) );
 		}

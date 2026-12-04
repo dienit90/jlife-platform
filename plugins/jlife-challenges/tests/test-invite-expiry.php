@@ -282,19 +282,24 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * The upgrade step runs the migration from maybe_upgrade, once, for a site below the new version.
+	 * The upgrade step runs the migration from maybe_upgrade, once, for a site below the new version:
+	 * at v13, and at v14 (#333 already deployed, so the invite step must not be skipped).
+	 *
+	 * @dataProvider installed_versions
+	 *
+	 * @param string $installed The stored version before the deploy.
 	 */
-	public function test_maybe_upgrade_runs_the_migration_once() {
+	public function test_maybe_upgrade_runs_the_migration_once( $installed ) {
 		global $wpdb;
 		$t     = jlife_challenges_table( 'groups' );
 		$valid = jlife_challenges_create_group( $this->u['organizer'], $this->campaign, 'Valid', 60 );
 		$wpdb->update( $t, array( 'invite_expires' => '2027-02-05 00:00:00' ), array( 'id' => $valid['id'] ) );
-		update_option( 'jlife_challenges_db_version', '13', false );
+		update_option( 'jlife_challenges_db_version', $installed, false );
 		delete_option( 'jlife_challenges_upgrading' );
 		jlife_challenges_maybe_upgrade();
 		$this->assertSame( jlife_challenges_invite_expiry_for_campaign( $this->campaign_row() ), $this->group( $valid['id'] )['invite_expires'] );
 		$this->assertSame( JLIFE_CHALLENGES_DB_VERSION, get_option( 'jlife_challenges_db_version' ) );
-		$this->assertSame( '14', JLIFE_CHALLENGES_DB_VERSION );
+		$this->assertSame( '15', JLIFE_CHALLENGES_DB_VERSION );
 		$wpdb->update( $t, array( 'invite_expires' => '2027-02-05 00:00:00' ), array( 'id' => $valid['id'] ) );
 		jlife_challenges_maybe_upgrade();
 		$this->assertSame( '2027-02-05 00:00:00', $this->group( $valid['id'] )['invite_expires'], 'a site already at the version is not migrated again' );
@@ -452,5 +457,227 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 		jlife_challenges_reset_invite( $this->u['organizer'], $this->g['g1'] );
 		$this->assertSame( $other['invite_hash'], $this->group( $this->g['g2'] )['invite_hash'] );
 		$this->assertSame( $other['invite_expires'], $this->group( $this->g['g2'] )['invite_expires'] );
+	}
+
+	/**
+	 * Stored versions a deployed site can have before this upgrade.
+	 *
+	 * @return array[]
+	 */
+	public function installed_versions() {
+		return array(
+			'before #333' => array( '13' ),
+			'after #333'  => array( '14' ),
+		);
+	}
+
+	/**
+	 * Two groups whose codes are still valid but end before the campaign does.
+	 *
+	 * @return int[] Group IDs.
+	 */
+	private function two_short_codes() {
+		global $wpdb;
+		$t   = jlife_challenges_table( 'groups' );
+		$ids = array();
+		foreach ( array( 'Short A', 'Short B' ) as $name ) {
+			$g = jlife_challenges_create_group( $this->u['organizer'], $this->campaign, $name, 60 );
+			$wpdb->update( $t, array( 'invite_expires' => '2027-02-05 00:00:00' ), array( 'id' => $g['id'] ) );
+			$ids[] = (int) $g['id'];
+		}
+		return $ids;
+	}
+
+	/**
+	 * Make the migration's UPDATEs (they set invite_expires guarded by the hash) fail from the Nth on.
+	 *
+	 * @param int    $from 1-based UPDATE that fails first.
+	 * @param string $mode 'error' or 'noop'.
+	 */
+	private function break_migration_updates( $from, $mode = 'error' ) {
+		$groups      = jlife_challenges_table( 'groups' );
+		$seen        = 0;
+		$this->fault = static function ( $sql ) use ( $from, $mode, $groups, &$seen ) {
+			if ( 0 === strpos( ltrim( $sql ), 'UPDATE `' . $groups . '` SET `invite_expires`' ) ) {
+				++$seen;
+				if ( $seen >= $from ) {
+					return 'error' === $mode ? 'UPDATE jlife_no_such_table SET x = 1' : 'UPDATE `' . $groups . '` SET name = name WHERE id = -1';
+				}
+			}
+			return $sql;
+		};
+		add_filter( 'query', $this->fault );
+	}
+
+	/**
+	 * A failed read returns an error; maybe_upgrade then keeps the version, releases the lock, and a later request finishes.
+	 */
+	public function test_a_failed_read_stops_the_upgrade_and_it_is_retried() {
+		$ids         = $this->two_short_codes();
+		$groups      = jlife_challenges_table( 'groups' );
+		$this->fault = static function ( $sql ) use ( $groups ) {
+			return ( 0 === strpos( ltrim( $sql ), 'SELECT g.id, g.invite_hash' ) ) ? 'SELECT * FROM jlife_no_such_table' : $sql;
+		};
+		add_filter( 'query', $this->fault );
+		global $wpdb;
+		$wpdb->suppress_errors( true );
+		$this->assertWPError( jlife_challenges_upgrade_invite_expiry() );
+		update_option( 'jlife_challenges_db_version', '14', false );
+		delete_option( 'jlife_challenges_upgrading' );
+		jlife_challenges_maybe_upgrade();
+		$wpdb->suppress_errors( false );
+		$this->heal();
+		$this->assertSame( '14', get_option( 'jlife_challenges_db_version' ), 'the version is not advanced' );
+		$this->assertFalse( get_option( 'jlife_challenges_upgrading' ), 'the lock is released' );
+		$this->assertSame( '2027-02-05 00:00:00', $this->group( $ids[0] )['invite_expires'] );
+		// The next request finishes the job.
+		jlife_challenges_maybe_upgrade();
+		$this->assertSame( JLIFE_CHALLENGES_DB_VERSION, get_option( 'jlife_challenges_db_version' ) );
+		$end = jlife_challenges_invite_expiry_for_campaign( $this->campaign_row() );
+		$this->assertSame( $end, $this->group( $ids[0] )['invite_expires'] );
+		$this->assertSame( $end, $this->group( $ids[1] )['invite_expires'] );
+	}
+
+	/**
+	 * A write that fails part-way: the first group is extended, the run reports failure, the version
+	 * stays, and the rerun extends the rest; a third run changes nothing.
+	 */
+	public function test_a_failed_write_part_way_is_reported_and_the_rerun_finishes() {
+		global $wpdb;
+		$ids = $this->two_short_codes();
+		$end = jlife_challenges_invite_expiry_for_campaign( $this->campaign_row() );
+		$this->break_migration_updates( 2 );
+		update_option( 'jlife_challenges_db_version', '14', false );
+		delete_option( 'jlife_challenges_upgrading' );
+		$wpdb->suppress_errors( true );
+		jlife_challenges_maybe_upgrade();
+		$wpdb->suppress_errors( false );
+		$this->heal();
+		$this->assertSame( '14', get_option( 'jlife_challenges_db_version' ), 'a failed write does not advance the version' );
+		$extended = array_filter(
+			$ids,
+			function ( $id ) use ( $end ) {
+				return $this->group( $id )['invite_expires'] === $end;
+			}
+		);
+		$this->assertCount( 1, $extended, 'partial progress is kept (and is safe: extend-only)' );
+		$rows = $this->audits( 'invite_expiry_extended' );
+		$this->assertCount( 1, $rows );
+		$detail = json_decode( (string) $rows[0]['detail'], true );
+		$this->assertSame( 1, $detail['failed'] );
+		$this->assertSame( 1, $detail['extended'] );
+
+		jlife_challenges_maybe_upgrade();
+		$this->assertSame( JLIFE_CHALLENGES_DB_VERSION, get_option( 'jlife_challenges_db_version' ) );
+		foreach ( $ids as $id ) {
+			$this->assertSame( $end, $this->group( $id )['invite_expires'] );
+		}
+		$again = jlife_challenges_upgrade_invite_expiry();
+		$this->assertSame( 0, $again['extended'], 'idempotent' );
+	}
+
+	/**
+	 * An update that matches no row (the group changed after it was read) is skipped, not a failure.
+	 */
+	public function test_a_row_changed_meanwhile_is_skipped_not_failed() {
+		$this->two_short_codes();
+		$this->break_migration_updates( 1, 'noop' );
+		$r = jlife_challenges_upgrade_invite_expiry();
+		$this->heal();
+		$this->assertIsArray( $r );
+		$this->assertSame( 0, $r['extended'] );
+		$this->assertSame( 2, $r['skipped'] );
+	}
+
+	/**
+	 * A group disabled after the migration read it is not extended (the update requires active).
+	 */
+	public function test_the_update_requires_an_active_group() {
+		global $wpdb;
+		$ids         = $this->two_short_codes();
+		$groups      = jlife_challenges_table( 'groups' );
+		$target      = $ids[0];
+		$this->fault = static function ( $sql ) use ( $groups, $target ) {
+			global $wpdb;
+			static $done = false;
+			if ( ! $done && 0 === strpos( ltrim( $sql ), 'UPDATE `' . $groups . '` SET `invite_expires`' ) ) {
+				$done = true;
+				// Simulate an organizer disabling the group between the read and the write.
+				$wpdb->query( $wpdb->prepare( "UPDATE {$groups} SET status = 'disabled' WHERE id = %d", $target ) ); // phpcs:ignore WordPress.DB
+			}
+			return $sql;
+		};
+		add_filter( 'query', $this->fault );
+		$r = jlife_challenges_upgrade_invite_expiry();
+		$this->heal();
+		$this->assertIsArray( $r );
+		$this->assertSame( '2027-02-05 00:00:00', $this->group( $target )['invite_expires'], 'not extended once disabled' );
+	}
+
+	/**
+	 * If taking a half-made group back fails, the caller is told so (not "nothing was created"),
+	 * the leftovers are made harmless, the slot is freed and the failure is audited.
+	 */
+	public function test_a_failed_take_back_is_reported_and_made_harmless() {
+		global $wpdb;
+		$u      = $this->adult();
+		$groups = jlife_challenges_table( 'groups' );
+		$this->break_invite_writes( 'error' );
+		$inner       = $this->fault;
+		$this->fault = static function ( $sql ) use ( $inner, $groups ) {
+			if ( 0 === strpos( ltrim( $sql ), 'DELETE FROM `' . $groups . '`' ) ) {
+				return 'DELETE FROM jlife_no_such_table WHERE 1 = 0';
+			}
+			// The take-back's own fallback (disable the leftover) is allowed through.
+			if ( 0 === strpos( ltrim( $sql ), 'UPDATE `' . $groups . '` SET `status`' ) ) {
+				return $sql;
+			}
+			return $inner( $sql );
+		};
+		remove_filter( 'query', $inner );
+		add_filter( 'query', $this->fault );
+		$wpdb->suppress_errors( true );
+		$r = jlife_challenges_start_group( $u, 'Stuck' );
+		$wpdb->suppress_errors( false );
+		$this->heal();
+		$this->assertWPError( $r );
+		$this->assertSame( 'jlife_group_cleanup_failed', $r->get_error_code() );
+		$this->assertStringNotContainsString( 'Nothing was created', $r->get_error_message() );
+		$this->assertCount( 0, $this->audits( 'group_discarded' ), 'no false success audit' );
+		$failed = $this->audits( 'group_discard_failed' );
+		$this->assertCount( 1, $failed );
+		foreach ( (array) json_decode( (string) $failed[0]['detail'], true ) as $what => $n ) {
+			$this->assertIsInt( $n, "audit {$what} is a count" );
+		}
+		$row = $this->group( (int) $failed[0]['object_id'] );
+		$this->assertSame( 'disabled', $row['status'] );
+		$this->assertSame( '', (string) $row['invite_hash'] );
+		$this->assertSame( 0, jlife_challenges_started_count( $u, $this->campaign ), 'the start slot is freed' );
+		$this->assertSame( array(), jlife_challenges_active_memberships( $this->campaign, $u ), 'no active membership left' );
+	}
+
+	/**
+	 * Same for an organizer-made group.
+	 */
+	public function test_a_failed_take_back_of_an_organizer_group_is_reported() {
+		global $wpdb;
+		$groups = jlife_challenges_table( 'groups' );
+		$this->break_invite_writes( 'error' );
+		$inner       = $this->fault;
+		$this->fault = static function ( $sql ) use ( $inner, $groups ) {
+			if ( 0 === strpos( ltrim( $sql ), 'UPDATE `' . $groups . '` SET `status`' ) ) {
+				return $sql;
+			}
+			return 0 === strpos( ltrim( $sql ), 'DELETE FROM `' . $groups . '`' ) ? 'DELETE FROM jlife_no_such_table WHERE 1 = 0' : $inner( $sql );
+		};
+		remove_filter( 'query', $inner );
+		add_filter( 'query', $this->fault );
+		$wpdb->suppress_errors( true );
+		$r = jlife_challenges_create_group( $this->u['organizer'], $this->campaign, 'Stuck too' );
+		$wpdb->suppress_errors( false );
+		$this->heal();
+		$this->assertWPError( $r );
+		$this->assertSame( 'jlife_group_cleanup_failed', $r->get_error_code() );
+		$this->assertCount( 1, $this->audits( 'group_discard_failed' ) );
 	}
 }

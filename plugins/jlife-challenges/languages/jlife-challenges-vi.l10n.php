@@ -796,5 +796,6 @@ return array(
 		// A new invite code that could not be saved (#330). DRAFT for native-speaker review.
 		'We could not start your group because its invite code could not be saved. Nothing was created. Please try again in a moment.' => 'Chúng tôi chưa lập được nhóm vì chưa lưu được mã mời của nhóm. Chưa có gì được tạo. Vui lòng thử lại sau ít phút.',
 		'We could not save a new invite code, so nothing was changed. Any code you already have still works. Please try again in a moment.' => 'Chúng tôi chưa lưu được mã mời mới nên chưa có gì thay đổi. Mã bạn đang có vẫn dùng được. Vui lòng thử lại sau ít phút.',
+		'Something went wrong while starting this group, and we could not fully undo it. Please ask an organizer for help before you try again.' => 'Đã có lỗi khi lập nhóm này và chúng tôi chưa hoàn tác được hết. Vui lòng nhờ ban tổ chức giúp trước khi thử lại.',
 	),
 );
