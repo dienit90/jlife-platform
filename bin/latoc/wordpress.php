@@ -27,4 +27,20 @@ if ( 'bind' === $task ) {
 } elseif ( 'verify' === $task ) {
 	if ( get_option( 'latoc_installation_id' ) !== $cfg['installation_id'] || ! defined( 'JLIFE_PHOTO_DIR' ) || JLIFE_PHOTO_DIR !== $cfg['photos'] || ! DISABLE_WP_CRON || jlife_challenges_reminders_mode() !== 'off' ) { WP_CLI::error( 'Installation safety/ownership mismatch.' ); }
 	echo wp_json_encode( array( 'core' => get_bloginfo( 'version' ), 'php' => PHP_VERSION, 'schema' => get_option( 'jlife_challenges_db_version' ), 'sites' => 1, 'reminders' => 'off' ) );
+} elseif ( 'schema' === $task ) {
+	// Explicit upgrade step (#337). Loading WordPress already ran each plugin's
+	// plugins_loaded upgrade; call them again (idempotent) and verify the
+	// recorded versions instead of waiting for a first web request.
+	if ( get_option( 'latoc_installation_id' ) !== $cfg['installation_id'] ) { WP_CLI::error( 'Installation ownership mismatch.' ); }
+	if ( function_exists( 'jlife_challenges_maybe_upgrade' ) ) { jlife_challenges_maybe_upgrade(); }
+	if ( function_exists( 'jlife_scripture_maybe_upgrade' ) ) { jlife_scripture_maybe_upgrade(); }
+	$versions = array(
+		'jlife-challenges' => array( (string) get_option( 'jlife_challenges_db_version' ), defined( 'JLIFE_CHALLENGES_DB_VERSION' ) ? JLIFE_CHALLENGES_DB_VERSION : null ),
+		'jlife-scripture'  => array( (string) get_site_option( 'jlife_scripture_db_version' ), defined( 'JLIFE_SCRIPTURE_DB_VERSION' ) ? JLIFE_SCRIPTURE_DB_VERSION : null ),
+	);
+	foreach ( $versions as $plugin => $pair ) {
+		if ( null === $pair[1] || $pair[0] !== $pair[1] ) { WP_CLI::error( 'Schema upgrade incomplete: ' . $plugin ); }
+	}
+	if ( jlife_challenges_reminders_mode() !== 'off' || ! DISABLE_WP_CRON ) { WP_CLI::error( 'Reminders/cron safety changed.' ); }
+	echo wp_json_encode( array_map( static fn( $pair ) => $pair[0], $versions ) );
 } else { WP_CLI::error( 'Unknown installer task.' ); }
