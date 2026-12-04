@@ -76,6 +76,12 @@ try {
     atomic_json($dir.'/mail.json',$policy);check($guard(null,$message)===true&&Synthetic_Mailer::$smtp===1&&Synthetic_Mailer::$mail===0,'approved recipient uses isolated SMTP only');
     check($phpmailer===$previous,'previous global mailer restored');
     $outside['to']=['other@example.test'];check($guard(null,$outside)===false,'SMTP blocks non-roster recipient');
+    $open=$policy;$open['recipient_policy']='any';atomic_json($dir.'/mail.json',$open);
+    $before=Synthetic_Mailer::$smtp;check($guard(null,$outside)===true&&Synthetic_Mailer::$smtp===$before+1&&Synthetic_Mailer::$mail===0,'open recipients send any address over isolated SMTP');
+    $cc['to']=['other@example.test'];check($guard(null,$cc)===false,'open recipients still refuse hidden Bcc');
+    $open['recipient_policy']='everyone';atomic_json($dir.'/mail.json',$open);check($guard(null,$outside)===false,'unknown recipient policy fails closed');
+    $open['recipient_policy']='any';$open['mode']='capture';atomic_json($dir.'/mail.json',$open);$real=$message;$real['to']=['tester@example.org'];check($guard(null,$real)===false,'open recipients never widen local capture');
+    atomic_json($dir.'/mail.json',$policy);
     check($guard(false,$message)===false,'mail guard preserves earlier refusal');
     $policy['encryption']='';atomic_json($dir.'/mail.json',$policy);check($guard(null,$message)===false,'unencrypted SMTP refused');
     file_put_contents($dir.'/mail.json','{broken');check($guard(null,$message)===false,'broken mail policy fails closed');

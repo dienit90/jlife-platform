@@ -1,6 +1,7 @@
 {
   "site_url": "https://latoc.example.test",
   "mode": "blocked",
+  "recipient_policy": "allowlist",
   "approved_recipients": ["tester@example.test"],
   "host": "smtp.example.test",
   "port": 465,

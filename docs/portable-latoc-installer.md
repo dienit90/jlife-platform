@@ -78,7 +78,13 @@ PHP/Phar executables and SMTP policy. Config is immutable after bootstrap;
 changed target/build/config requires a new generation. Mail policy is a separate
 operator-owned mutable file, bound to the canonical URL, for deliberate roster
 and delivery changes. Keep its mode0600 and update it atomically. SMTP mode
-requires TLS465/587, sender credentials and an explicit exact-address roster.
+requires TLS465/587 and sender credentials. Recipients follow
+`recipient_policy`: `allowlist` (the default when absent) sends only to the
+exact addresses in `approved_recipients`; `any` sends to any address, so
+testers can invite more testers without an operator. Preflight accepts `any`
+only in SMTP mode on a hosted (not `local_http`) installation that has
+`http_basic` private HTTP access configured; the runtime fails closed on any
+other value and still refuses Cc/Bcc. `any` never widens capture mode.
 Blocked mode is the hosted default; capture accepts only `.test` addresses and
 is local-only. Do not copy live SMTP secrets. No mail bodies/codes enter receipts.
 
@@ -87,7 +93,9 @@ WordPress SMTP, disables the existing deployment-specific Brevo override,
 forces reminders off and disables automatic WP-Cron/updates/file modification.
 Both WordPress and product code mail use the same controlled route. Restrict
 the whole staging vhost with Basic Auth (including REST/admin/uploads); email
-allowlisting is not a substitute for site access control. Browser auth sessions
+allowlisting is not a substitute for site access control, and `any` relies on
+it entirely: whoever holds a site login can request codes for any address,
+within the product's per-email and per-IP code limits. Browser auth sessions
 work behind Basic Auth. Use explicit WP-CLI dry-run work rather than a web cron
 exception. Product invitations remain user-shared links/codes.
 
@@ -186,3 +194,28 @@ the handler and explicit CLI executable to the receipt's original version,
 restore only the recorded operator-owned handler preamble if necessary, then
 run normal installer verification. A sustained different-runtime generation
 needs its own configuration/receipts and owner-approved fresh-target recovery.
+
+## Open tester access on a hosted staging site
+
+Owner decision, 2026-12-04 (#324, #323): the restricted staging site may let
+testers bring in other testers without an operator. The operator then runs it
+this way:
+
+- **One shared tester login** for the site's private HTTP access, alongside the
+  operator login (and any named tester logins). Testers pass the shared password
+  on with their invite. Treat it as semi-public: rotate it if it spreads beyond
+  testers, after a test round, or when the owner asks, and tell current testers
+  the new one.
+- **`recipient_policy: "any"`** in the private mail policy, so sign-in codes
+  reach whoever was invited. Product code limits still apply (see the #323
+  notes on shared Wi-Fi).
+- **Real people's names and emails now live on staging.** Keep the site
+  `noindex`/`no-store`, never copy anything from it to GitHub or other systems,
+  and wipe the tester accounts and their entries at the end of each test round
+  (or before the staging site is retired). Invites and emails should say it is
+  a test site and that progress does not carry over to the live Marathon.
+- To return to the closed setup: set `recipient_policy` back to `allowlist` (or
+  remove it) and remove the shared login. Both take effect on the next request.
+- A running installation picks up a changed `runtime.php` only through a
+  reviewed operator step (the journal pins the installer code hash); record
+  that step in the host's private checkpoint and on the tracking issue.
