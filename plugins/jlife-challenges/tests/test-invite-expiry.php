@@ -421,6 +421,7 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 
 		// Start.
 		$u2 = $this->adult();
+		wp_set_current_user( $u2 );
 
 		$_POST    = array(
 			'jl_group_action' => 'start',
@@ -429,7 +430,6 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 			'_jlife_group'    => wp_create_nonce( 'jlife_group_manage' ),
 		);
 		$_REQUEST = $_POST;
-		wp_set_current_user( $u2 );
 		$this->break_invite_writes( 'error' );
 		$wpdb->suppress_errors( true );
 		$s = jlife_challenges_handle_manage_post( $u2 );
