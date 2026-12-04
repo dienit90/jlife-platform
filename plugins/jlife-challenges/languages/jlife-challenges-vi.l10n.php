@@ -796,6 +796,7 @@ return array(
 		// Invite share button (#330). DRAFT for native-speaker review.
 		'Join my group "%1$s" in the Bible Marathon. Invite code: %2$s' => 'Mời bạn tham gia nhóm "%1$s" trong Bible Marathon. Mã mời: %2$s',
 		'Invite someone' => 'Mời thêm người',
-		'The code works while this Marathon is open.' => 'Mã này dùng được khi Marathon này còn mở.',
+		'The code works while this Marathon is open, through %s.' => 'Mã này dùng được trong suốt Marathon này, đến hết ngày %s.',
+		'The code works through %s.' => 'Mã này dùng được đến hết ngày %s.',
 	),
 );
