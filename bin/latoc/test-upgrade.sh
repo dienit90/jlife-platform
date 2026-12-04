@@ -40,7 +40,7 @@ installer() { "$PHP" "$TOOLS/installer.php" "$@"; }
 state() { "$PHP" "$TOOLS/test-upgrade-state.php" "$W/private/installation.json"; }
 journal() { jq -r "$1" "$W/state/installation.json"; }
 http_code() { curl -s -o /dev/null -w '%{http_code}' -H "Host: $HOST" "http://127.0.0.1:$PORT$1"; }
-wp_cli() { "$PHP" "$W/wp-cli.phar" --path="$W/root" --url="$URL" "$@"; }
+wp_cli() { "$PHP" "$W/cli/wp-cli.phar" --path="$W/root" --url="$URL" "$@"; }
 
 # refuse LABEL EXPECTED_MESSAGE_FRAGMENT COMMAND...: must exit non-zero with "Refused:".
 refuse() {
@@ -53,19 +53,27 @@ refuse() {
 unchanged() { [ "$1" = "$(state)" ] || { echo "before: $1"; echo "after:  $(state)"; fail "$2: installation changed"; }; pass "nothing changed: $2"; }
 
 echo "Work directory: $W"
-mkdir -p "$W"/{root,state,photos,backups,private,releases,core,production-root,src-base,src-next,src-next2,src-next3}
+# Host-like CLI settings for every PHP process (installer, WP-CLI, web server):
+# enough memory for WP-CLI, and diagnostics on stderr so JSON output stays clean.
+mkdir -p "$W/php-ini"
+printf 'memory_limit=512M\ndisplay_errors=stderr\nerror_reporting=E_ALL & ~E_DEPRECATED\n' > "$W/php-ini/latoc-ci.ini"
+export PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR:-}:$W/php-ini"
+mkdir -p "$W"/{cli,root,state,photos,backups,private,releases,core,production-root,src-base,src-next,src-next2,src-next3}
 chmod 755 "$W/root" "$W/core" "$W/releases"
 echo "synthetic live site" > "$W/production-root/index.html"
 PRODUCTION_BEFORE="$(find "$W/production-root" -type f -exec sha256sum {} + | sort)"
 
 # --- Tools and pinned inputs -------------------------------------------------
 base_url="https://github.com/wp-cli/wp-cli/releases/download/v${WP_CLI_VERSION}/wp-cli-${WP_CLI_VERSION}.phar"
-curl -fsSL -o "$W/wp-cli.phar" "$base_url"
-[ "$(curl -fsSL "$base_url.sha512" | awk '{print $1}')" = "$(sha512sum "$W/wp-cli.phar" | awk '{print $1}')" ] || fail "WP-CLI checksum"
-"$PHP" "$W/wp-cli.phar" core download --version="$CORE_VERSION" --path="$W/core" --quiet
+curl -fsSL -o "$W/cli/wp-cli.phar" "$base_url"
+[ "$(curl -fsSL "$base_url.sha512" | awk '{print $1}')" = "$(sha512sum "$W/cli/wp-cli.phar" | awk '{print $1}')" ] || fail "WP-CLI checksum"
+"$PHP" "$W/cli/wp-cli.phar" core download --version="$CORE_VERSION" --path="$W/core" --quiet
 curl -fsSL -o "$W/polylang.3.9.2.zip" https://downloads.wordpress.org/plugin/polylang.3.9.2.zip
 
-mysql -uroot -proot -h127.0.0.1 -e "CREATE DATABASE $DB; CREATE DATABASE latoc_production; CREATE USER '$DB_USER'@'%' IDENTIFIED WITH mysql_native_password BY '$DB_PASS'; GRANT ALL ON $DB.* TO '$DB_USER'@'%';" 2>/dev/null
+mysql -uroot -proot -h127.0.0.1 -e "CREATE DATABASE $DB; CREATE DATABASE latoc_production;" 2>/dev/null
+mysql -uroot -proot -h127.0.0.1 -e "CREATE USER '$DB_USER'@'%' IDENTIFIED WITH mysql_native_password BY '$DB_PASS'" 2>/dev/null \
+  || mysql -uroot -proot -h127.0.0.1 -e "CREATE USER '$DB_USER'@'%' IDENTIFIED BY '$DB_PASS'" 2>/dev/null
+mysql -uroot -proot -h127.0.0.1 -e "GRANT ALL ON $DB.* TO '$DB_USER'@'%'" 2>/dev/null
 
 # Plugin sources: BASE has a file the next build retires; each later build adds a canary.
 for d in src-base src-next src-next2 src-next3; do
@@ -107,7 +115,7 @@ INSTALLATION_ID="ci-upgrade-$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n'
 cat > "$W/private/installation.json" <<EOF
 {"format":1,"installation_id":"$INSTALLATION_ID","url":"$URL","local_http":true,"probe_origin":"http://127.0.0.1:$PORT",
  "root":"$W/root","state":"$W/state","photos":"$W/photos","backups":"$W/backups","core_source":"$W/core",
- "bundle":"$W/releases/$BASE","manifest_sha256":"$MANIFEST_SHA","php_branch":"8.4","php_bin":"$PHP","wp_cli":"$W/wp-cli.phar",
+ "bundle":"$W/releases/$BASE","manifest_sha256":"$MANIFEST_SHA","php_branch":"8.4","php_bin":"$PHP","wp_cli":"$W/cli/wp-cli.phar",
  "database":{"host":"127.0.0.1","port":3306,"name":"$DB","user":"$DB_USER","password":"$DB_PASS","prefix":"latoc_"},
  "administrator":{"login":"ci-owner","email":"owner@example.test","password":"$DB_PASS-administrator"},
  "mail_file":"$W/private/mail.json","protected_roots":["$W/production-root"],"protected_databases":["latoc_production"]}
