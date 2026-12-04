@@ -85,6 +85,8 @@ function jlife_challenges_share( $user_id, $entry_id, $group_id ) {
 	// What the group sees: the text and which photo. An unchanged re-post is not an edit (#298).
 	$photo = $has_photo ? jlife_challenges_entry_photo( (int) $entry_id ) : null;
 	$hash  = sha1( (string) $entry['body'] . "\0" . ( $photo ? (string) $photo['file'] : '' ) );
+	// Starter guidance (#333): recorded from the authoritative membership role at the time of this share, for THIS group only. Like `advance` it stays set while the post lives, so a later role loss never retracts a released post, and a post made as an ordinary member is never promoted by a role change alone (only the author's own later share, made while they are the starter, counts).
+	$starter = jlife_challenges_is_group_starter( $user_id, $group_id ) ? 1 : 0;
 
 	global $wpdb;
 	$now = current_time( 'mysql', true );
@@ -92,9 +94,9 @@ function jlife_challenges_share( $user_id, $entry_id, $group_id ) {
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name from $wpdb->prefix; UNIQUE (entry_id, group_id) makes this an upsert.
 	$wpdb->query(
 		$wpdb->prepare(
-			"INSERT INTO {$t} (entry_id, user_id, group_id, campaign_id, day_key, body, status, advance, hidden_reason, content_hash, created, updated)
-			VALUES (%d, %d, %d, %d, %s, %s, %s, %d, '', %s, %s, %s)
-			ON DUPLICATE KEY UPDATE edited = IF(status = 'removed', NULL, IF(status = 'shared' AND IF(content_hash = '', NOT (body <=> VALUES(body)), content_hash <> VALUES(content_hash)), VALUES(updated), edited)), content_hash = IF(status = 'hidden', content_hash, VALUES(content_hash)), incarnation = IF(status = 'removed', incarnation + 1, incarnation), body = IF(status = 'hidden', body, VALUES(body)), advance = IF(status = 'hidden', advance, IF(VALUES(advance) = 1, 1, IF(status IN ('scheduled', 'shared'), advance, 0))), status = IF(status = 'hidden', 'hidden', VALUES(status)), updated = VALUES(updated)",
+			"INSERT INTO {$t} (entry_id, user_id, group_id, campaign_id, day_key, body, status, advance, starter, hidden_reason, content_hash, created, updated)
+			VALUES (%d, %d, %d, %d, %s, %s, %s, %d, %d, '', %s, %s, %s)
+			ON DUPLICATE KEY UPDATE edited = IF(status = 'removed', NULL, IF(status = 'shared' AND IF(content_hash = '', NOT (body <=> VALUES(body)), content_hash <> VALUES(content_hash)), VALUES(updated), edited)), content_hash = IF(status = 'hidden', content_hash, VALUES(content_hash)), incarnation = IF(status = 'removed', incarnation + 1, incarnation), body = IF(status = 'hidden', body, VALUES(body)), advance = IF(status = 'hidden', advance, IF(VALUES(advance) = 1, 1, IF(status IN ('scheduled', 'shared'), advance, 0))), starter = IF(status = 'hidden', starter, IF(VALUES(starter) = 1, 1, IF(status IN ('scheduled', 'shared'), starter, 0))), status = IF(status = 'hidden', 'hidden', VALUES(status)), updated = VALUES(updated)",
 			(int) $entry_id,
 			(int) $user_id,
 			$group_id,
@@ -103,6 +105,7 @@ function jlife_challenges_share( $user_id, $entry_id, $group_id ) {
 			(string) $entry['body'],
 			$ahead ? 'scheduled' : 'shared',
 			$ahead ? 1 : 0,
+			$starter,
 			$hash,
 			$now,
 			$now

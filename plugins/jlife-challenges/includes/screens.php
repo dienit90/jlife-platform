@@ -1155,7 +1155,8 @@ function jlife_challenges_render_soap_panel( $view, $state = array() ) {
 
 /**
  * The SOAP panel in its two halves (#314): the reading material (the reader, the
- * devotional and the leader's thoughts) and the writing (the one SOAP form, or
+ * devotional) and the writing (the starters' thoughts, #333, then the one SOAP
+ * form followed by Ask the Pastors; or
  * the read-only entry on a closed campaign). The screens put them in two
  * columns on wide screens; the form is still rendered once.
  *
@@ -1189,9 +1190,9 @@ function jlife_challenges_render_soap_panel_parts( $view, $state = array() ) {
 	$photos    = jlife_challenges_campaign_accepts_photos( $view['campaign'] ); // #244: the photo option shows only when the campaign accepts it, so the pilot stays text-only.
 	$photo     = $photos ? jlife_challenges_day_photo( get_current_user_id(), (int) $view['campaign']['id'], (string) $view['day_key'] ) : null;
 	$reading   = jlife_challenges_render_reader( $view )
-		. jlife_challenges_render_devotional( $view )
-		. jlife_challenges_render_leader_thoughts( $view );
-	$out       = jlife_questions_entry_html( $view ) // Ask the Pastors (#249): a link to its own screen, before the reflection editor.
+		. jlife_challenges_render_devotional( $view );
+	// The starters' thoughts open the writing column, immediately before the form's heading (#333), so on wide screens they sit with the writing area rather than at the foot of the reading column; on a phone the order is the same.
+	$out = jlife_challenges_render_leader_thoughts( $view )
 		. '<form method="post" class="jl-soap"' . ( $photos ? ' enctype="multipart/form-data"' : '' ) . ' data-status="' . esc_attr( $submitted ? 'submitted' : 'draft' ) . '"'
 		. ( $photos ? ' data-photo-rest="' . esc_url( rest_url( 'jlife/v1/soap/photo' ) ) . '" data-photo-remove="' . esc_url( rest_url( 'jlife/v1/soap/photo/remove' ) ) . '"' : '' )
 		. ' data-rest="' . esc_url( rest_url( 'jlife/v1/soap/draft' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '"'
@@ -1262,7 +1263,9 @@ function jlife_challenges_render_soap_panel_parts( $view, $state = array() ) {
 		. jlife_challenges_render_share_boxes( $groups, (array) $state['share_groups'], ! empty( $view['ahead'] ) ? (string) $view['release_label'] : '' );
 	$out .= '<button type="submit" name="jl_action" value="submit" class="jl-button jl-primary">' . esc_html( $submitted ? __( 'Save changes', 'jlife-challenges' ) : ( $guided || $free ? __( 'Submit', 'jlife-challenges' ) : __( 'Submit SOAP', 'jlife-challenges' ) ) ) . '</button>'
 		. ( $submitted ? '' : '<button type="submit" name="jl_action" value="draft" class="jl-button" formnovalidate>' . esc_html__( 'Save draft', 'jlife-challenges' ) . '</button>' )
-		. '</form>';
+		. '</form>'
+		// Ask the Pastors (#249, moved by #333): a plain link to its own screen, after the form's buttons and outside the form, so it never submits or changes the reflection.
+		. jlife_questions_entry_html( $view );
 	return array(
 		'reading' => $reading,
 		'writing' => $out,
