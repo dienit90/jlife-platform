@@ -158,7 +158,9 @@ function configuration_php(array $c): string {
     'define("DB_NAME",$c["database"]["name"]);define("DB_USER",$c["database"]["user"]);define("DB_PASSWORD",$c["database"]["password"]);define("DB_HOST",$c["database"]["host"].":".$c["database"]["port"]);define("DB_CHARSET","utf8mb4");define("DB_COLLATE","");$table_prefix=$c["database"]["prefix"];' . "\n" .
     'define("WP_ALLOW_MULTISITE",true);define("MULTISITE",true);define("SUBDOMAIN_INSTALL",false);define("DOMAIN_CURRENT_SITE",parse_url($c["url"],PHP_URL_HOST).(parse_url($c["url"],PHP_URL_PORT)?":".parse_url($c["url"],PHP_URL_PORT):""));define("PATH_CURRENT_SITE","/");define("SITE_ID_CURRENT_SITE",1);define("BLOG_ID_CURRENT_SITE",1);' . "\n" .
     'define("DISABLE_WP_CRON",true);define("AUTOMATIC_UPDATER_DISABLED",true);define("DISALLOW_FILE_MODS",true);define("WP_DEBUG",false);define("WP_ENVIRONMENT_TYPE",$c["local_http"]?"local":"staging");define("JLIFE_PHOTO_DIR",$c["photos"]);define("JLIFE_MAIL_ENABLED",false);define("JLIFE_INSTALL_STATE",$c["state"]);define("JLIFE_INSTALL_MAIL",$c["mail_file"]);' . "\n" .
-    'if(!defined("ABSPATH")){define("ABSPATH",__DIR__."/");}require_once ABSPATH."wp-settings.php";' . "\n";
+    'if(!defined("ABSPATH")){define("ABSPATH",__DIR__."/");}' . "\n" .
+    // WP-CLI only accepts a config whose wp-settings.php require starts its own line.
+    'require_once ABSPATH."wp-settings.php";' . "\n";
 }
 function rewrite_rules(): string {
     return "RewriteEngine On\nRewriteBase /\nRewriteRule ^index\\.php$ - [L]\nRewriteRule ^([_0-9a-zA-Z-]+/)?wp-admin$ \$1wp-admin/ [R=301,L]\nRewriteCond %{REQUEST_FILENAME} -f [OR]\nRewriteCond %{REQUEST_FILENAME} -d\nRewriteRule ^ - [L]\nRewriteRule ^([_0-9a-zA-Z-]+/)?(wp-(content|admin|includes).*) \$2 [L]\nRewriteRule ^([_0-9a-zA-Z-]+/)?(.*\\.php)$ \$2 [L]\nRewriteRule . index.php [L]\n";
