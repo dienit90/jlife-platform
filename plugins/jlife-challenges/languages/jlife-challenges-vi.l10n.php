@@ -793,5 +793,9 @@ return array(
 		// Long shared reflections on My Group (#308). DRAFT for native-speaker review.
 		'See more' => 'Xem thêm',
 		'See less' => 'Thu gọn',
+		// Invite share button (#330). DRAFT for native-speaker review.
+		'Join my group "%1$s" in the Bible Marathon. Invite code: %2$s' => 'Mời bạn tham gia nhóm "%1$s" trong Bible Marathon. Mã mời: %2$s',
+		'Invite someone' => 'Mời thêm người',
+		'The code works while this Marathon is open.' => 'Mã này dùng được khi Marathon này còn mở.',
 	),
 );

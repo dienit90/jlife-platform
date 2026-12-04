@@ -280,6 +280,8 @@ function jlife_challenges_invite_reveal_html( $group_name, $code ) {
 		$link = add_query_arg( 'lang', 'vi', $link );
 	}
 	$base = plugins_url( 'assets/', dirname( __DIR__ ) . '/jlife-challenges.php' );
+	/* translators: 1: group name, 2: invite code. The invite link is sent separately as the share URL. */
+	$share_text = sprintf( __( 'Join my group "%1$s" in the Bible Marathon. Invite code: %2$s', 'jlife-challenges' ), $group_name, $code );
 	return '<section class="jl-invite"><h2>' . esc_html( $group_name ) . '</h2>'
 		. '<p>' . esc_html__( 'Invite code', 'jlife-challenges' ) . '</p>'
 		. '<p class="jl-code" style="font-size:1.6rem;font-weight:700;letter-spacing:.15em;margin:.25rem 0">' . esc_html( $code ) . '</p>'
@@ -287,9 +289,11 @@ function jlife_challenges_invite_reveal_html( $group_name, $code ) {
 		. '<p>' . esc_html__( 'Invite link', 'jlife-challenges' ) . '</p>'
 		. '<p class="jl-link" style="word-break:break-all">' . esc_html( $link ) . '</p>'
 		. '<button type="button" class="jl-button" data-copy="' . esc_attr( $link ) . '" data-done="' . esc_attr__( 'Copied.', 'jlife-challenges' ) . '" hidden>' . esc_html__( 'Copy the link', 'jlife-challenges' ) . '</button>'
+		. '<button type="button" class="jl-button" data-share-text="' . esc_attr( $share_text ) . '" data-share-url="' . esc_attr( $link ) . '" hidden>' . esc_html__( 'Invite someone', 'jlife-challenges' ) . '</button>'
 		. '<p class="jl-saved" id="jl-copied" aria-live="polite"></p>'
+		. '<p>' . esc_html__( 'The code works while this Marathon is open.', 'jlife-challenges' ) . '</p>'
 		. '<p>' . esc_html__( 'This is the only time we show the code. Send it only to people you want in your group. If you lose it, you can reset it from My Group: the old code then stops working.', 'jlife-challenges' ) . '</p></section>'
-		. '<script src="' . esc_url( $base . 'invite.js?v=1' ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
+		. '<script src="' . esc_url( $base . 'invite.js?v=2' ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
 }
 
 /**
