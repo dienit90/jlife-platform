@@ -345,7 +345,7 @@ class Test_Group_See_More extends Jlife_Challenges_TestCase {
 			),
 		);
 		$this->assertSame(
-			'<details class="jl-leader-thoughts"><summary>Group One leader’s thoughts</summary><div class="jl-leader-body"><p class="jl-post-meta">Aname</p><p class="jl-excerpt">Line one' . "\n" . 'Line two</p></div></details>',
+			'<details class="jl-leader-thoughts"><summary>Group One’s Starter’s thoughts</summary><div class="jl-leader-body"><p class="jl-post-meta">Aname</p><p class="jl-excerpt">Line one' . "\n" . 'Line two</p></div></details>',
 			jlife_challenges_render_leader_thoughts( $view )
 		);
 	}

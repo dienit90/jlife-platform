@@ -252,17 +252,22 @@ function jlife_challenges_group_view( $user_id, $group_id = 0 ) {
 }
 
 /**
- * The released thoughts of a group's starter for one day, for Today (#209): the
- * very same shared posts My Group lists first, one entry per group the viewer is
- * an active member of. Nothing that is still scheduled can appear: the query
- * reads only released (`shared`) posts of an advance share, after the release
- * check, and only for a day that has opened in that campaign. The author's own
- * post is not repeated for them. A group the viewer is not in contributes nothing.
+ * The released thoughts of a group's starter for one day, for Today and /soap
+ * (#209, broadened by #333): the very same shared posts My Group shows, for each
+ * group the viewer is an active member of. A post qualifies when its author was
+ * the starter of THAT group when they shared it, whether it was scheduled ahead
+ * (`advance = 1`, which only a starter can make) or shared on or after the
+ * reading day (`starter = 1`, recorded at share time). A member's ordinary post
+ * never qualifies, and a starter's post in a group they only belong to never
+ * does either. Nothing that is still scheduled can appear: the query reads only
+ * released (`shared`) posts, after the release check, and only for a day that
+ * has opened in that campaign. The author's own post is not repeated for them.
+ * A group the viewer is not in contributes nothing.
  *
  * @param int    $viewer_user_id Viewer.
  * @param array  $campaign       Campaign row.
  * @param string $day_key        Day key.
- * @return array[] Rows of { group_id, group_name, author, body }, in the order of the viewer's groups.
+ * @return array[] Rows of { group_id, group_name, author, body, photo_id, share_id }, in the order of the viewer's groups.
  */
 function jlife_challenges_leader_thoughts( $viewer_user_id, $campaign, $day_key ) {
 	$index = jlife_challenges_day_index( $campaign, (string) $day_key );
@@ -277,7 +282,7 @@ function jlife_challenges_leader_thoughts( $viewer_user_id, $campaign, $day_key 
 		}
 		jlife_challenges_release_due_shares( (int) $m['group_id'] );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- custom table; name from $wpdb->prefix.
-		$rows   = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, user_id, body FROM ' . jlife_challenges_table( 'group_shares' ) . " WHERE group_id = %d AND campaign_id = %d AND day_key = %s AND status = 'shared' AND advance = 1 AND user_id <> %d ORDER BY updated DESC", (int) $m['group_id'], (int) $campaign['id'], (string) $day_key, (int) $viewer_user_id ), ARRAY_A );
+		$rows   = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, user_id, body FROM ' . jlife_challenges_table( 'group_shares' ) . " WHERE group_id = %d AND campaign_id = %d AND day_key = %s AND status = 'shared' AND ( advance = 1 OR starter = 1 ) AND user_id <> %d ORDER BY advance DESC, updated DESC", (int) $m['group_id'], (int) $campaign['id'], (string) $day_key, (int) $viewer_user_id ), ARRAY_A );
 		$photos = jlife_challenges_share_photo_ids( array_column( $rows, 'id' ) );
 		foreach ( $rows as $r ) {
 			$out[] = array(

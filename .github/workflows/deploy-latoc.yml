@@ -1,4 +1,4 @@
-name: Deploy latoc staging
+name: Deploy LATOC Production
 
 # Manual only. The latoc-staging environment is restricted to `main`, so
 # only merged code can reach its secrets. Runbook: docs/staging-latoc.md.
