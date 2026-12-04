@@ -1347,9 +1347,9 @@ function jlife_challenges_render_photo_closed( $view ) {
  * starts, under the legend "Share with this group on the reading day": a
  * separate, explicit choice that is never ticked for them.
  *
- * @param array[]   $groups  Rows of { id, name, status } (see jlife_challenges_share_groups()).
- * @param int[]     $ticked  Group IDs to show ticked.
- * @param string    $release When the day opens ('' for a day that has opened).
+ * @param array[] $groups  Rows of { id, name, status } (see jlife_challenges_share_groups()).
+ * @param int[]   $ticked  Group IDs to show ticked.
+ * @param string  $release When the day opens ('' for a day that has opened).
  * @return string
  */
 function jlife_challenges_render_share_boxes( $groups, $ticked, $release = '' ) {
