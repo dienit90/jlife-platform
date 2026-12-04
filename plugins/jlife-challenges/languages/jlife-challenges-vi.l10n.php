@@ -54,6 +54,11 @@ return array(
 		'Copied.' => 'Đã sao chép.',
 		'Copy the code' => 'Sao chép mã',
 		'Copy the link' => 'Sao chép liên kết',
+		// Invite share button (#330). DRAFT for native-speaker review.
+		'Join my group "%1$s" in the Bible Marathon. Invite code: %2$s' => 'Mời bạn tham gia nhóm "%1$s" trong Bible Marathon. Mã mời: %2$s',
+		'Invite someone' => 'Mời thêm người',
+		'The code works while this Marathon is open, through %s.' => 'Mã này dùng được trong suốt Marathon này, đến hết ngày %s.',
+		'The code works through %s.' => 'Mã này dùng được đến hết ngày %s.',
 		'Go to My Group' => 'Vào Nhóm của tôi',
 		'Group invite code' => 'Mã mời vào nhóm',
 		'Group name' => 'Tên nhóm',
@@ -793,10 +798,5 @@ return array(
 		// Long shared reflections on My Group (#308). DRAFT for native-speaker review.
 		'See more' => 'Xem thêm',
 		'See less' => 'Thu gọn',
-		// Invite share button (#330). DRAFT for native-speaker review.
-		'Join my group "%1$s" in the Bible Marathon. Invite code: %2$s' => 'Mời bạn tham gia nhóm "%1$s" trong Bible Marathon. Mã mời: %2$s',
-		'Invite someone' => 'Mời thêm người',
-		'The code works while this Marathon is open, through %s.' => 'Mã này dùng được trong suốt Marathon này, đến hết ngày %s.',
-		'The code works through %s.' => 'Mã này dùng được đến hết ngày %s.',
 	),
 );
