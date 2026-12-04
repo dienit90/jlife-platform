@@ -44,8 +44,16 @@ function latoc_operator_mail_guard( $pre, $atts ) {
 		umask( $old );
 		return false !== $ok;
 	}
-	$allowed = array_map( 'strtolower', (array) ( $p['approved_recipients'] ?? array() ) );
-	foreach ( $addresses as $address ) { if ( ! in_array( $address, $allowed, true ) ) { return false; } }
+	// Recipients: an exact-address roster (default), or "any" for a staging vhost whose
+	// whole site is behind private HTTP access, so testers can invite testers without an
+	// operator. Anything else fails closed. Cc/Bcc stay refused either way.
+	$recipients = $p['recipient_policy'] ?? 'allowlist';
+	if ( 'allowlist' === $recipients ) {
+		$allowed = array_map( 'strtolower', (array) ( $p['approved_recipients'] ?? array() ) );
+		foreach ( $addresses as $address ) { if ( ! in_array( $address, $allowed, true ) ) { return false; } }
+	} elseif ( 'any' !== $recipients ) {
+		return false;
+	}
 	foreach ( array( 'host', 'username', 'password', 'from_email', 'from_name' ) as $key ) {
 		if ( ! is_string( $p[$key] ?? null ) || '' === $p[$key] || preg_match( '/[\r\n]/', $p[$key] ) ) { return false; }
 	}

@@ -101,6 +101,7 @@ function load_configuration(string $file): array {
     require_ok(!in_array($d['name'], $c['protected_databases'] ?? [], true), 'Protected database refused.');
     $policy=read_json($c['mail_file']); require_ok(($policy['site_url'] ?? '') === $c['url'] && in_array($policy['mode'] ?? '', ['blocked','capture','smtp'],true), 'Mail policy must bind this exact URL and mode.');
     require_ok(($policy['mode'] ?? '') !== 'capture' || ($c['local_http'] ?? false), 'Captured mail is local-only.');
+    require_ok(in_array($policy['recipient_policy'] ?? 'allowlist',['allowlist','any'],true) && (($policy['recipient_policy'] ?? 'allowlist')==='allowlist' || (($policy['mode'] ?? '')==='smtp' && isset($c['http_basic']) && !($c['local_http'] ?? false))), 'Open recipients need SMTP mode on a hosted site behind private HTTP access.');
     $manifest=read_json($c['bundle'].'/manifest.json');
     require_ok(hash_equals($c['manifest_sha256'] ?? '', hash_file('sha256',$c['bundle'].'/manifest.json')), 'Pinned manifest hash mismatch.');
     require_ok(($manifest['format'] ?? null) === 1 && ($manifest['installer_version'] ?? '') === LATOC_INSTALLER_VERSION, 'Unsupported package format/installer version.');
