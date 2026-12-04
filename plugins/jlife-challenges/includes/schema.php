@@ -405,7 +405,7 @@ function jlife_challenges_upgrade_invite_expiry() {
 			continue;
 		}
 		// Only the row as it was read: a code replaced or revoked meanwhile is left alone.
-		$done = $wpdb->update(
+		$done = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom table; the guarded write is the migration.
 			$groups,
 			array( 'invite_expires' => $end ),
 			array(

@@ -350,6 +350,7 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 		$old    = $this->group( $this->g['g1'] );
 		$groups = jlife_challenges_table( 'groups' );
 		$rows   = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$groups}" ); // phpcs:ignore WordPress.DB
+		$resets = count( $this->audits( 'invite_reset' ) );
 		$this->break_invite_writes( 'error' );
 		$wpdb->suppress_errors( true );
 		$r = jlife_challenges_reset_invite( $this->u['organizer'], $this->g['g1'] );
@@ -360,7 +361,7 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 		$this->assertWPError( $c, 'create_group does not report a code that was not stored' );
 		$this->assertSame( $rows, (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$groups}" ), 'and leaves no group without a code' ); // phpcs:ignore WordPress.DB
 		$this->assertSame( $old['invite_hash'], $this->group( $this->g['g1'] )['invite_hash'] );
-		$this->assertCount( 0, $this->audits( 'invite_reset' ) );
+		$this->assertCount( $resets, $this->audits( 'invite_reset' ), 'no invite_reset audit row' );
 	}
 
 	/**
@@ -371,6 +372,7 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 		$u      = $this->adult();
 		$groups = jlife_challenges_table( 'groups' );
 		$before = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$groups}" ); // phpcs:ignore WordPress.DB
+		$resets = count( $this->audits( 'invite_reset' ) );
 		$this->break_invite_writes( 'error' );
 		$wpdb->suppress_errors( true );
 		$r = jlife_challenges_start_group( $u, 'Half made' );
@@ -381,7 +383,8 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 		$this->assertSame( $before, (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$groups}" ), 'the group row is gone' ); // phpcs:ignore WordPress.DB
 		$this->assertSame( array(), jlife_challenges_active_memberships( $this->campaign, $u ), 'no membership left' );
 		$this->assertSame( 0, jlife_challenges_started_count( $u, $this->campaign ), 'no start slot used' );
-		$this->assertCount( 0, $this->audits( 'invite_reset' ) );
+		$this->assertCount( $resets, $this->audits( 'invite_reset' ), 'no invite_reset audit row' );
+		$this->assertCount( 1, $this->audits( 'group_discarded' ), 'the take-back is audited' );
 		// Trying again works.
 		$again = jlife_challenges_start_group( $u, 'Half made' );
 		$this->assertIsArray( $again );
@@ -393,8 +396,9 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 	 */
 	public function test_group_handlers_show_the_error_and_no_code_on_a_failed_write() {
 		global $wpdb;
-		$u = $this->adult();
-		$g = jlife_challenges_start_group( $u, 'Existing' );
+		$u      = $this->adult();
+		$g      = jlife_challenges_start_group( $u, 'Existing' );
+		$resets = count( $this->audits( 'invite_reset' ) );
 		wp_set_current_user( $u );
 
 		// New code.
@@ -413,7 +417,7 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 		$this->assertNotSame( '', $r['error'] );
 		$this->assertStringNotContainsString( 'jl-code', $r['body'] );
 		$this->assertNotNull( jlife_challenges_group_for_invite( $g['invite_code'] ), 'the old code still works' );
-		$this->assertCount( 0, $this->audits( 'invite_reset' ) );
+		$this->assertCount( $resets, $this->audits( 'invite_reset' ), 'no invite_reset audit row' );
 
 		// Start.
 		$u2 = $this->adult();
