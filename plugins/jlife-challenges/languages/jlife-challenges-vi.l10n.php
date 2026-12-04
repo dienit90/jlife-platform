@@ -547,7 +547,7 @@ return array(
 		'Answer %s in your own words, or add a photo of your handwritten page.' => 'Hãy trả lời %s bằng lời của chính bạn, hoặc thêm ảnh trang viết tay của bạn.', // #302. DRAFT.
 		'Write about today\'s reading in your own words, or add a photo of your handwritten page.' => 'Hãy viết về bài đọc hôm nay bằng lời của chính bạn, hoặc thêm ảnh trang viết tay của bạn.',
 		'You can also add a photo of your handwritten page.' => 'Bạn cũng có thể thêm ảnh trang viết tay của mình.',
-		'Your group will see this photo. Make sure it doesn\'t show anything private about other people.' => 'Nhóm của bạn sẽ thấy ảnh này. Hãy chắc rằng ảnh không có thông tin riêng tư của người khác.',
+		'If you share this entry with a group, its members will also see your photo. Make sure it doesn\'t show anything private about other people.' => 'Nếu bạn chia sẻ bài suy ngẫm này với một nhóm, các thành viên trong nhóm cũng sẽ thấy ảnh của bạn. Hãy đảm bảo ảnh không chứa thông tin riêng tư của người khác.',
 		'Add a photo of my handwritten reflection' => 'Thêm ảnh bài suy ngẫm viết tay của tôi',
 		'Your handwritten reflection' => 'Bài suy ngẫm viết tay của bạn',
 		'Replace' => 'Thay ảnh',
