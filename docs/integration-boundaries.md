@@ -88,6 +88,6 @@ The same person may participate in more than one church. A tenant-local `dt_cont
 
 ## 7. Admin Visibility Honesty
 
-"Private" means not visible to other participants, huddle leaders, coaches, HUB users, ChMeetings, or normal exports. WordPress super admins, database operators, backup operators, and incident responders may still technically access stored data unless a later phase adds application-layer encryption. The product copy and privacy policy must say this plainly.
+"Private" means not visible to other participants, huddle leaders, coaches, HUB users, ChMeetings, or normal exports. WordPress super admins, database operators, backup operators, and incident responders may still technically access stored data unless a later phase adds application-layer encryption. The product copy and privacy policy must say this plainly. (Amended deliberately for #330 PR 2: the encrypted copy of a group's invite code, keyed by `JLIFE_INVITE_KEY`, is a narrow application-layer encryption of an invitation credential, not of participant data; it is not that later phase and changes nothing above.)
 
 Technical platform administration and ministry-record access are separate responsibilities. An operator's ability to patch, back up, or restore a tenant does not by itself authorize ordinary reading of that tenant's pastoral or disciplemaking records.

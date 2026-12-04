@@ -200,6 +200,7 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 		wp_set_current_user( $u );
 		$_POST    = array(
 			'jl_group_action' => 'reset',
+			'jl_reset_token'  => 'tokreset',
 			'jl_group_id'     => $g['id'],
 			'_jlife_group'    => wp_create_nonce( 'jlife_group_manage' ),
 		);
@@ -299,7 +300,7 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 		jlife_challenges_maybe_upgrade();
 		$this->assertSame( jlife_challenges_invite_expiry_for_campaign( $this->campaign_row() ), $this->group( $valid['id'] )['invite_expires'] );
 		$this->assertSame( JLIFE_CHALLENGES_DB_VERSION, get_option( 'jlife_challenges_db_version' ) );
-		$this->assertSame( '15', JLIFE_CHALLENGES_DB_VERSION );
+		$this->assertSame( '16', JLIFE_CHALLENGES_DB_VERSION );
 		$wpdb->update( $t, array( 'invite_expires' => '2027-02-05 00:00:00' ), array( 'id' => $valid['id'] ) );
 		jlife_challenges_maybe_upgrade();
 		$this->assertSame( '2027-02-05 00:00:00', $this->group( $valid['id'] )['invite_expires'], 'a site already at the version is not migrated again' );
@@ -409,6 +410,7 @@ class Test_Invite_Expiry extends Jlife_Challenges_TestCase {
 		// New code.
 		$_POST    = array(
 			'jl_group_action' => 'reset',
+			'jl_reset_token'  => 'tokreset',
 			'jl_group_id'     => $g['id'],
 			'_jlife_group'    => wp_create_nonce( 'jlife_group_manage' ),
 		);

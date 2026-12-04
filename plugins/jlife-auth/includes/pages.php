@@ -431,7 +431,7 @@ function jlife_auth_join_result_html( $result, $next ) {
 	} elseif ( ! empty( $result['started'] ) ) {
 		$out .= '<h1>' . esc_html__( 'Your group is ready', 'jlife-auth' ) . '</h1>'
 			. '<p>' . esc_html__( 'Share the code or the link with the people you want to invite.', 'jlife-auth' ) . '</p>'
-			. jlife_challenges_invite_reveal_html( (string) $result['started']['name'], (string) $result['started']['invite_code'] );
+			. jlife_challenges_invite_reveal_html( (string) $result['started']['name'], (string) $result['started']['invite_code'], (int) ( $result['started']['id'] ?? 0 ) );
 	} else {
 		$out .= '<h1>' . esc_html__( 'You are signed in', 'jlife-auth' ) . '</h1>';
 	}

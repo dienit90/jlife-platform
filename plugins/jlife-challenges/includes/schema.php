@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const JLIFE_CHALLENGES_DB_VERSION = '15';
+const JLIFE_CHALLENGES_DB_VERSION = '16';
 
 /**
  * Table name helper.
@@ -60,6 +60,7 @@ function jlife_challenges_install_tables() {
 			name VARCHAR(100) NOT NULL,
 			invite_hash CHAR(64) NOT NULL DEFAULT '',
 			invite_expires DATETIME NULL,
+			invite_secret VARCHAR(200) NULL DEFAULT NULL,
 			status VARCHAR(20) NOT NULL DEFAULT 'active',
 			started_by BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
 			created DATETIME NOT NULL,
@@ -485,6 +486,7 @@ function jlife_challenges_maybe_upgrade() {
 	jlife_challenges_install_tables();
 	// A deploy may add a route (v5: /unsubscribe/); regenerate the rewrite rules on the next request.
 	delete_option( 'rewrite_rules' );
+	// v16 (#330 PR 2): groups.invite_secret, added by dbDelta above: a nullable encrypted copy of the current invite code (invite-secret.php). Existing rows stay NULL: their codes keep working through the unchanged hash, nothing rotates, and their starters get the one-time replacement prompt. Rollover groups can be backfilled from the codes file (`wp jlife group backfill-invites`). Runs for sites at v14 and v15 alike; a rerun changes nothing.
 	// v15 (#330): invite codes last until the campaign end. The step above extends still-valid codes of active groups to 23:59:59 of the campaign's end_date (its own timezone) only when that is later: never shortened, never rotated, and expired, revoked, disabled and no-expiry groups are not touched. No table or column changes. One audit row with counts only. Runs for sites at v13 and at v14 (#333 already deployed).
 	// v11 (#298 Slice 2): group_shares.content_hash and .edited (empty/NULL on existing rows, so nothing shows as edited until its content really changes; on such a row only a text change counts the first time, since its photo was never recorded) and the share_replies table are added by dbDelta above. Reply stays off until an organizer switches it on.
 	// v14 (#333): group_shares.starter, added by dbDelta above: 1 when the author was the active starter of that group when they shared. Existing rows default to 0 and are NOT backfilled (owner review): a historical same-day share by a starter stays an ordinary post, while released advance shares (advance = 1) keep showing as starter thoughts exactly as before.

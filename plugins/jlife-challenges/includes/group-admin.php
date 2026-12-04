@@ -142,8 +142,9 @@ function jlife_challenges_set_group_status( $actor, $group_id, $status ) {
 }
 
 /**
- * What state a group's invite code is in. The code itself is stored hashed and
- * cannot be shown again; this is all an organizer can learn about it.
+ * What state a group's invite code is in. This is all an organizer can learn
+ * about it: the code is looked up by its hash, and its encrypted copy
+ * (#330 PR 2) is readable only by the group's active starter.
  *
  * @param array $group Group row.
  * @return array { state: none|active|expired, expires: UTC 'Y-m-d H:i:s' or '' }
@@ -184,9 +185,10 @@ function jlife_challenges_revoke_invite( $actor, $group_id ) {
 		array(
 			'invite_hash'    => '',
 			'invite_expires' => null,
+			'invite_secret'  => null, // #330 PR 2: the encrypted copy goes with the code.
 		),
 		array( 'id' => (int) $group_id ),
-		array( '%s', '%s' ),
+		array( '%s', '%s', '%s' ),
 		array( '%d' )
 	);
 	jlife_challenges_audit( $actor, 'invite_revoked', 'group', (int) $group_id, (int) $group['campaign_id'] );
