@@ -41,7 +41,7 @@ function jlife_questions_view_day( $view ) {
 
 /**
  * The entry point on a day: one link-button to the separate question screen,
- * shown after the reading and before the reflection editor.
+ * shown after the reflection form's buttons (#333), outside the form.
  *
  * @param array $view Day view.
  * @return string Escaped HTML; empty when the feature is off, the campaign is closed or the day is read ahead.
