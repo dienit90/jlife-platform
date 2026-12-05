@@ -28,7 +28,7 @@ class Test_Group_Jump_Links extends Jlife_Challenges_TestCase {
 			$this->assertSame( $expected ? 1 : 0, substr_count( $html, $link ), $link );
 			$this->assertSame( $expected ? 1 : 0, substr_count( $html, $target ), $target );
 		}
-		$this->assertSame( $start || $join, false !== strpos( $html, 'jl-group-jumps' ) );
+		$this->assertSame( ( $start || $join ) ? 1 : 0, substr_count( $html, 'jl-group-jumps' ) );
 	}
 
 	/**
