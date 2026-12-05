@@ -18,7 +18,7 @@ The join form also has an **unticked** "Email me each morning's reading" box (#6
 
 - Codes: 6 digits, single use, 10 minutes, stored only as a keyed hash; 5 wrong guesses void the code.
 - No account enumeration: `/signin/` answers the same whether or not an address has an account.
-- Rate limits: 3 codes per email per 15 minutes; 10 per IP per hour.
+- Rate limits: 3 codes per email per 15 minutes; 30 per IP per hour (`REMOTE_ADDR` only). For an event day, `define( 'JLIFE_AUTH_IP_LIMIT_OVERRIDE', 60 );` in `wp-config.php` (whole number, capped at 200; invalid values are ignored), then remove it. See [Email budget](../../docs/staging-latoc.md#email-budget).
 - Participants (no editing rights) never see wp-admin or the admin bar; staff keep WordPress's normal sessions.
 - Emailed codes are for participant accounts only. An account with any role beyond the participant roles (`subscriber` by default, filter `jlife_auth_participant_roles`) on any site of the network, or a super admin, gets a short "use the staff sign-in" email instead of a code, and the screen answers as for any other address. The rule is checked when the code is requested and again when it is entered, and gaining a staff role ends the person's sessions. Staff who also take part use a second address for their participant account (e.g. `name+latoc@…`).
 - In-app browsers (Messenger, Zalo, …) get a tip to open the page in Safari or Chrome so the session sticks.

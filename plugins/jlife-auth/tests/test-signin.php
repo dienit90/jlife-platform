@@ -178,10 +178,84 @@ class Test_Signin extends WP_UnitTestCase {
 			$this->assertTrue( jlife_auth_request_code( 'nobody@example.test', 'signin' ) );
 		}
 		$this->assertSame( 'jlife_auth_slow_down', jlife_auth_request_code( 'nobody@example.test', 'signin' )->get_error_code() );
-		for ( $i = 0; $i < 10; $i++ ) {
-			jlife_auth_request_code( "p{$i}@example.test", 'signin', array(), '203.0.113.9' );
+	}
+
+	/**
+	 * Assert one IP gets exactly this many codes, each for a different address.
+	 *
+	 * @param string $ip    Requester IP.
+	 * @param int    $count How many requests should be accepted.
+	 */
+	private function assert_ip_allows( $ip, $count ) {
+		for ( $i = 1; $i <= $count; $i++ ) {
+			$this->assertTrue( jlife_auth_request_code( "p{$i}.{$count}@example.test", 'signin', array(), $ip ), "request {$i} accepted" );
 		}
-		$this->assertSame( 'jlife_auth_slow_down', jlife_auth_request_code( 'p99@example.test', 'signin', array(), '203.0.113.9' )->get_error_code(), 'per-IP limit' );
+		$refused = jlife_auth_request_code( "over.{$count}@example.test", 'signin', array(), $ip );
+		$this->assertWPError( $refused, 'the next one is refused' );
+		$this->assertSame( 'jlife_auth_slow_down', $refused->get_error_code() );
+	}
+
+	/**
+	 * One IP gets 30 codes an hour; the 31st is refused with the message (#323 D2).
+	 */
+	public function test_ip_limit_is_30_per_hour() {
+		$this->assertSame( 30, jlife_auth_ip_limit() );
+		$this->assert_ip_allows( '203.0.113.9', 30 );
+		$this->assertSame(
+			'Too many code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.',
+			jlife_auth_request_code( 'again@example.test', 'signin', array(), '203.0.113.9' )->get_error_message()
+		);
+		$this->assertTrue( jlife_auth_request_code( 'elsewhere@example.test', 'signin', array(), '203.0.113.10' ), 'another network is unaffected' );
+	}
+
+	/**
+	 * The event-day override raises or lowers the per-IP limit, not the per-email one.
+	 */
+	public function test_ip_limit_override() {
+		add_filter( 'jlife_auth_ip_limit_override', static fn() => 40 );
+		$this->assert_ip_allows( '203.0.113.20', 40 );
+		for ( $i = 0; $i < 3; $i++ ) {
+			$this->assertTrue( jlife_auth_request_code( 'same@example.test', 'signin', array(), '203.0.113.21' ) );
+		}
+		$this->assertWPError( jlife_auth_request_code( 'same@example.test', 'signin', array(), '203.0.113.21' ), 'per-email limit unchanged' );
+		remove_all_filters( 'jlife_auth_ip_limit_override' );
+		add_filter( 'jlife_auth_ip_limit_override', static fn() => '2' );
+		$this->assert_ip_allows( '203.0.113.22', 2 );
+	}
+
+	/**
+	 * Invalid overrides are ignored and large ones are capped.
+	 */
+	public function test_ip_limit_override_is_checked() {
+		$cases = array(
+			array( null, 30 ),
+			array( 0, 30 ),
+			array( -5, 30 ),
+			array( '', 30 ),
+			array( 'lots', 30 ),
+			array( '60.5', 30 ),
+			array( 60.5, 30 ),
+			array( true, 30 ),
+			array( array( 60 ), 30 ),
+			array( 1, 1 ),
+			array( '60', 60 ),
+			array( 200, 200 ),
+			array( 5000, 200 ),
+		);
+		foreach ( $cases as $n => list( $value, $expected ) ) {
+			remove_all_filters( 'jlife_auth_ip_limit_override' );
+			add_filter( 'jlife_auth_ip_limit_override', static fn() => $value );
+			$this->assertSame( $expected, jlife_auth_ip_limit(), "case {$n}" );
+		}
+	}
+
+	/**
+	 * The Vietnamese file has the rate-limit message, in the #350 wording.
+	 */
+	public function test_rate_limit_message_has_vietnamese() {
+		$vi = require dirname( __DIR__ ) . '/languages/jlife-auth-vi.l10n.php';
+		$this->assertArrayHasKey( 'Too many code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.', $vi['messages'] );
+		$this->assertStringContainsString( 'mã số xác nhận', $vi['messages']['Too many code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.'] );
 	}
 
 	/**

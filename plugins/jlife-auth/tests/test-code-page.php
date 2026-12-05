@@ -184,7 +184,7 @@ class Test_Code_Page extends WP_UnitTestCase {
 		$this->assertCount( 0, $this->sent() );
 		$this->visit( 'vi' );
 		$page = $this->resend( 'jlife_auth_page_signin', array( 'email' => 'member@example.test' ) );
-		$this->assertStringContainsString( 'Bạn đã xin mã quá nhiều lần.', $page );
+		$this->assertStringContainsString( 'đã xin mã số xác nhận quá nhiều lần.', $page );
 		$this->visit( 'en' );
 	}
 

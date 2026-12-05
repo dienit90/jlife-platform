@@ -19,7 +19,8 @@ const JLIFE_AUTH_CODE_TTL        = 600; // 10 minutes.
 const JLIFE_AUTH_MAX_ATTEMPTS    = 5;
 const JLIFE_AUTH_EMAIL_LIMIT     = 3; // Codes per email per window.
 const JLIFE_AUTH_EMAIL_WINDOW    = 900; // 15 minutes.
-const JLIFE_AUTH_IP_LIMIT        = 10; // Codes per IP per window.
+const JLIFE_AUTH_IP_LIMIT        = 30; // Codes per IP per window (see jlife_auth_ip_limit()).
+const JLIFE_AUTH_IP_LIMIT_MAX    = 200; // Highest override honored.
 const JLIFE_AUTH_IP_WINDOW       = 3600; // 1 hour.
 const JLIFE_AUTH_PURPOSES        = array( 'signin', 'join' );
 const JLIFE_AUTH_CODE_KEY_PREFIX = 'jlife_auth_code_';
@@ -79,6 +80,28 @@ function jlife_auth_rate_ok( $bucket, $limit, $window ) {
 }
 
 /**
+ * Codes one IP address may request per window (#323 D2).
+ *
+ * An event day can change it with JLIFE_AUTH_IP_LIMIT_OVERRIDE in wp-config.php;
+ * remove the line afterwards. A whole number from 1 up is used, capped at
+ * JLIFE_AUTH_IP_LIMIT_MAX; anything else is ignored. All sent mail shares the
+ * provider's daily quota (docs/staging-latoc.md, "Email budget").
+ *
+ * @return int
+ */
+function jlife_auth_ip_limit() {
+	$override = defined( 'JLIFE_AUTH_IP_LIMIT_OVERRIDE' ) ? constant( 'JLIFE_AUTH_IP_LIMIT_OVERRIDE' ) : null;
+	$override = apply_filters( 'jlife_auth_ip_limit_override', $override );
+	if ( is_string( $override ) && ctype_digit( $override ) ) {
+		$override = (int) $override;
+	}
+	if ( ! is_int( $override ) || $override < 1 ) {
+		return JLIFE_AUTH_IP_LIMIT;
+	}
+	return min( $override, JLIFE_AUTH_IP_LIMIT_MAX );
+}
+
+/**
  * Request a sign-in or join code.
  *
  * For 'signin', a code is emailed only if the address has an account; the
@@ -100,9 +123,9 @@ function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(
 		return new WP_Error( 'jlife_auth_purpose', 'Unknown purpose.' );
 	}
 	$email_ok = jlife_auth_rate_ok( 'email|' . $email, JLIFE_AUTH_EMAIL_LIMIT, JLIFE_AUTH_EMAIL_WINDOW );
-	$ip_ok    = '' === $ip || jlife_auth_rate_ok( 'ip|' . $ip, JLIFE_AUTH_IP_LIMIT, JLIFE_AUTH_IP_WINDOW );
+	$ip_ok    = '' === $ip || jlife_auth_rate_ok( 'ip|' . $ip, jlife_auth_ip_limit(), JLIFE_AUTH_IP_WINDOW );
 	if ( ! $email_ok || ! $ip_ok ) {
-		return new WP_Error( 'jlife_auth_slow_down', __( 'Too many code requests. Please wait a few minutes and try again.', 'jlife-auth' ) );
+		return new WP_Error( 'jlife_auth_slow_down', __( 'Too many code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.', 'jlife-auth' ) );
 	}
 	$existing = get_user_by( 'email', $email );
 	if ( 'signin' === $purpose && ! $existing ) {

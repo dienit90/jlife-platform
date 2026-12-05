@@ -282,6 +282,52 @@ revoke the dedicated key in Brevo if it is no longer needed. No credentials are
 stored in WordPress options, so a normal database export does not contain them.
 The host's full-account backups may include the protected file.
 
+## Email budget
+
+The Brevo Free plan's published limit is **300 emails a day**. Sign-in and join
+codes, the staff-account notice, the test-campaign invitation and daily reminders
+all draw on it, as does any other site sending through the same Brevo account.
+
+**Typical use** (estimates from the code, not measured):
+
+- **Reminders:** at most **one email per day** for each person who opted in, is
+  actively enrolled and has accepted consent, per campaign open that day. So 100
+  opted-in people use about 100 a day. A send that fails is tried up to 4 times.
+  Dry run sends nothing; Test sends only to the listed inboxes. They start at
+  06:00 Pacific, so they can draw on the quota before daytime sign-ups.
+- **Codes:** one email per request, including each **Send a new code**. A request
+  to sign in with an address that has no account sends nothing. Participants stay
+  signed in on a device (180 days), so most codes should come from new people and
+  new devices.
+- **Rule of thumb:** 300 minus the opted-in count is roughly what is left for
+  codes. At 200 opted in, that is about 100. Allow more than one code per sign-up.
+
+**Per-IP code limit (#323 D2):** 30 per hour; 3 per email per 15 minutes. Raise
+it **only on an event day** (many people signing up on one Wi-Fi), after checking
+the day's remaining quota in Brevo, with this line in `wp-config.php`, and remove
+it the same day:
+
+```php
+define( 'JLIFE_AUTH_IP_LIMIT_OVERRIDE', 60 );
+```
+
+A whole number from 1 up is used, capped at 200; anything else is ignored. There
+is **no site-wide hourly circuit breaker** (owner decision, #323).
+
+**When a send is refused** (`wp_mail` returns false):
+
+- **Code:** the person still sees the usual "check your email" screen and gets
+  nothing. It is not retried, and the request still counts against both limits.
+  The server log gets a fixed line with no personal data, and with Brevo on,
+  staff see the failed-send admin notice (`send_failed`) until a later send is
+  accepted.
+- **Reminder:** logged `send_failed` and retried after 10, 30 and 60 minutes (4
+  attempts in all), never at or after 12:00 campaign time; then `failed`. It is
+  not sent later.
+- **Not verified:** how Brevo answers over SMTP once the quota is used up. If it
+  accepts the message and then holds or drops it, WordPress records `accepted`
+  and shows nothing. Check the Brevo dashboard.
+
 ## Daily reading reminders (#63 Phase B)
 
 One email a day at **06:00 Pacific** (the campaign's timezone, DST-correct) to
