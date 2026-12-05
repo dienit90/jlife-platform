@@ -79,8 +79,12 @@ jobs:
           [ "${runs:-0}" -ge 1 ] || die "No successful CI run for $SHA. Wait for CI (it runs on pushes to main and latoc-ux) or fix it."
           echo "CI succeeded for this commit: $runs run(s)"
 
-          # The commit must carry the guarded upgrade tooling.
-          gh api "repos/$REPO/contents/bin/latoc/installer.php?ref=$SHA" --jq .content | base64 -d | grep -q 'function upgrade(' \
+          # The commit must carry the guarded upgrade tooling. Read the file first:
+          # under pipefail, `... | grep -q` fails when grep stops reading early
+          # (SIGPIPE upstream), which refused a valid commit on the first QA run.
+          installer_src="$(gh api "repos/$REPO/contents/bin/latoc/installer.php?ref=$SHA" --jq .content | base64 -d)" \
+            || die "Cannot read bin/latoc/installer.php at $SHA."
+          grep -q 'function upgrade(' <<<"$installer_src" \
             || die "$SHA predates the guarded QA upgrade tooling; update $REF from main first."
           {
             echo "### Deploy LATOC QA: request accepted"
