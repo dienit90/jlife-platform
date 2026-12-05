@@ -321,7 +321,7 @@ class Test_Persistent_Invites extends Jlife_Challenges_TestCase {
 		$this->assertNull( jlife_challenges_get_invite_for_starter( $u, $r['id'] ) );
 		$this->assertSame( 'unavailable', jlife_challenges_starter_invite( $u, $r['id'] )['state'] );
 		$reveal = jlife_challenges_invite_reveal_html( 'No key', $r['invite_code'], $r['id'] );
-		$this->assertStringContainsString( 'This is the only time we show the code', $reveal );
+		$this->assertStringContainsString( 'This is the only time we show the invitation code', $reveal );
 		$page = jlife_challenges_group_body( jlife_challenges_group_view( $u, $r['id'] ) );
 		$this->assertStringNotContainsString( $r['invite_code'], $page );
 		$this->assertStringContainsString( 'confirm=reset', $page, 'the starter can still make a new code' );
