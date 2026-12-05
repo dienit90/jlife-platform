@@ -93,6 +93,9 @@ return array(
 		'That choice is no longer offered. You can join the Marathon now instead.' => 'Lựa chọn này không còn nữa. Bạn có thể tham gia Marathon ngay bây giờ.',
 		// Consent: what carries over from the pilot (#186). DRAFT: for the Vietnamese reviewers.
 		"Your account and group carry into the 104-day journey on Dec 20, where everyone starts again at Day 1 with zero points. Practice-period reflections are kept privately but might not be shown in the journey; we don't promise to keep them more than 60 days after LATOC ends on April 2, 2027." => 'Tài khoản và nhóm của bạn được chuyển sang hành trình 104 ngày vào ngày 20 tháng 12, khi mọi người bắt đầu lại từ Ngày 1 với không điểm. Các bài suy ngẫm trong giai đoạn thực hành được giữ riêng tư nhưng có thể không hiển thị trong hành trình; chúng tôi không cam kết giữ chúng quá 60 ngày sau khi LATOC kết thúc vào ngày 2 tháng 4 năm 2027.',
+		// /join/ opened from an invite link (#323 item 2). Wording approved by the owner.
+		"You've been invited to a group" => 'Bạn được mời tham gia nhóm',
+		"Enter your information below. We'll email you a verification code to join the group." => 'Điền thông tin bên dưới. Chúng tôi sẽ gửi mã số xác nhận qua email để bạn tham gia nhóm.',
 		// The signed-in shortcut on /join/ (#323 D1). DRAFT: for owner copy review. Terminology per #350:
 		// the emailed sign-in code is "mã số xác nhận"; a group invitation code is "mã tự mời nhóm".
 		'You’re signed in as %s.' => 'Bạn đang đăng nhập bằng tài khoản %s.',
@@ -106,6 +109,7 @@ return array(
 		'Start the group' => 'Lập nhóm này',
 		'Please enter the group invitation code.' => 'Vui lòng nhập mã tự mời nhóm.',
 		'That group was already started. Open My Group to see it.' => 'Nhóm này đã được lập rồi. Hãy mở Nhóm của tôi để xem.',
+		'Nothing was changed. Please try again.' => 'Chưa có gì thay đổi. Vui lòng thử lại.',
 		'You’re already signed in' => 'Bạn đã đăng nhập rồi',
 		'Today' => 'Hôm nay',
 		'My Group' => 'Nhóm của tôi',

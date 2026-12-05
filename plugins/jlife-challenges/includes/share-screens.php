@@ -74,7 +74,7 @@ function jlife_challenges_handle_share_post( $user_id, $view ) {
  * @return string
  */
 function jlife_challenges_join_prompt( $error = '' ) {
-	return '<section class="jl-join"><h2>' . esc_html__( 'Have a code? Join a group', 'jlife-challenges' ) . '</h2>'
+	return '<section id="jl-join-group" class="jl-join"><h2>' . esc_html__( 'Have a code? Join a group', 'jlife-challenges' ) . '</h2>'
 		. '<p>' . esc_html__( 'Groups are optional. Entries you wrote before joining stay private unless you choose to share them.', 'jlife-challenges' ) . '</p>'
 		. ( '' !== $error ? '<p class="jl-err" role="alert">' . esc_html( $error ) . '</p>' : '' )
 		. '<form method="post" action="' . esc_url( home_url( '/group/' ) ) . '">' . wp_nonce_field( 'jlife_join_group', '_jlife_join', true, false )
@@ -351,7 +351,7 @@ function jlife_challenges_invite_reveal_html( $group_name, $code, $group_id = 0 
  * @return string
  */
 function jlife_challenges_start_form( $error = '', $name = '' ) {
-	return '<section class="jl-join jl-start"><h2>' . esc_html__( 'Start a group', 'jlife-challenges' ) . '</h2>'
+	return '<section id="jl-start-group" class="jl-join jl-start"><h2>' . esc_html__( 'Start a group', 'jlife-challenges' ) . '</h2>'
 		. '<p>' . esc_html__( 'Name a group, then share its invite code with friends or the people you mentor. Only its members and the organizers can see the name. Starting a group gives you no extra view of anyone\'s SOAP or progress.', 'jlife-challenges' ) . '</p>'
 		. ( '' !== $error ? '<p class="jl-err" role="alert">' . esc_html( $error ) . '</p>' : '' )
 		. '<form method="post" action="' . esc_url( home_url( '/group/' ) ) . '">' . wp_nonce_field( 'jlife_group_manage', '_jlife_group', true, false )
@@ -599,7 +599,20 @@ function jlife_challenges_group_body( $view, $error = '', $joined = '', $more = 
 	if ( '' === $start && '' !== (string) ( $view['start_note'] ?? '' ) ) {
 		$start = '<p class="jl-start-note" role="status">' . esc_html( (string) $view['start_note'] ) . '</p>';
 	}
-	$body = '<h1>' . esc_html__( 'My Group', 'jlife-challenges' ) . '</h1>';
+	$groups = (array) ( $view['groups'] ?? array() );
+	$body   = '<h1>' . esc_html__( 'My Group', 'jlife-challenges' ) . '</h1>';
+	// Jump links to the forms further down, only for the forms this page will render (#323 item 2).
+	$can_join = 'solo' === $view['state'] || ( 'ok' === $view['state'] && count( $groups ) < jlife_challenges_max_groups() );
+	$jumps    = array();
+	if ( $can_join && ! empty( $view['can_start'] ) ) {
+		$jumps[] = '<a href="#jl-start-group">' . esc_html__( 'Start a group', 'jlife-challenges' ) . '</a>';
+	}
+	if ( $can_join ) {
+		$jumps[] = '<a href="#jl-join-group">' . esc_html__( 'Join with a code', 'jlife-challenges' ) . '</a>';
+	}
+	if ( $jumps ) {
+		$body .= '<p class="jl-group-jumps">' . implode( ' · ', $jumps ) . '</p>';
+	}
 	if ( '' !== $joined ) {
 		/* translators: %s: group name. */
 		$body .= '<p class="jl-ok" role="status">' . esc_html( sprintf( __( 'You joined %s. Entries you saved before joining stay private unless you share them.', 'jlife-challenges' ), $joined ) ) . '</p>';
@@ -619,7 +632,6 @@ function jlife_challenges_group_body( $view, $error = '', $joined = '', $more = 
 			. jlife_challenges_join_prompt( $error ) . $start;
 	}
 
-	$groups = (array) ( $view['groups'] ?? array() );
 	$picker = '';
 	if ( count( $groups ) > 1 ) {
 		$picker = '<nav class="jl-chips" aria-label="' . esc_attr__( 'Your groups', 'jlife-challenges' ) . '">';

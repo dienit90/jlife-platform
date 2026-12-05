@@ -312,6 +312,51 @@ class Test_Join_Signed_In extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Start a session for the user: a session token and the logged-in cookie that carries it,
+	 * so nonces are bound to this session (as for a real sign-in).
+	 *
+	 * @param int $user_id User.
+	 * @return string The session token.
+	 */
+	private function start_session( $user_id ) {
+		$expires                     = time() + HOUR_IN_SECONDS;
+		$token                       = WP_Session_Tokens::get_instance( $user_id )->create( $expires );
+		$_COOKIE[ LOGGED_IN_COOKIE ] = wp_generate_auth_cookie( $user_id, $expires, 'logged_in', $token );
+		wp_set_current_user( $user_id );
+		return $token;
+	}
+
+	/**
+	 * A nonce from an earlier session fails after signing out and in again.
+	 */
+	public function test_a_nonce_from_a_previous_session_fails() {
+		$me    = $this->sign_in();
+		$old   = $this->start_session( $me );
+		$nonce = wp_create_nonce( 'jlife_auth_join_signed_in' );
+		$this->assertSame( 1, wp_verify_nonce( $nonce, 'jlife_auth_join_signed_in' ), 'valid in its own session' );
+
+		// Sign out (the session ends), then sign in again: a new session.
+		WP_Session_Tokens::get_instance( $me )->destroy( $old );
+		$this->start_session( $me );
+		try {
+			$this->join_page(
+				array(),
+				array(
+					'step'        => 'signed_in',
+					'_jlife_auth' => $nonce,
+					'mode'        => 'invite',
+					'invite_code' => $this->group['invite_code'],
+				)
+			);
+			$this->fail( 'the old session's nonce should be refused' );
+		} catch ( WPDieException $e ) {
+			$this->assertSame( array(), $this->groups_of( $me ) );
+		} finally {
+			unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+		}
+	}
+
+	/**
 	 * A valid code joins in one tap, with no email; then consent as usual.
 	 */
 	public function test_a_valid_code_joins_without_an_email() {
@@ -428,9 +473,12 @@ class Test_Join_Signed_In extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'That group was already started.', $again );
 		$this->assertSame( 1, jlife_challenges_started_count( $me, $this->pilot ) );
 
-		// No token at all is refused the same way.
+		// No token at all: a neutral message, the form again, and no group.
 		unset( $fields['jl_start_token'] );
-		$this->assertStringContainsString( 'That group was already started.', $this->confirm( $fields )['page'] );
+		$page = $this->confirm( $fields )['page'];
+		$this->assertStringContainsString( 'Nothing was changed. Please try again.', $page );
+		$this->assertStringNotContainsString( 'already started', $page );
+		$this->assertStringContainsString( 'name="step" value="signed_in"', $page );
 		$this->assertSame( 1, jlife_challenges_started_count( $me, $this->pilot ) );
 	}
 

@@ -508,7 +508,7 @@ function jlife_auth_signin_body( $error = '', $email = '' ) {
  *   of a code. The code and link come after the emailed code is checked.
  *
  * @param string $mode  invite|solo|start.
- * @param array  $input Values to keep in the fields.
+ * @param array  $input Values to keep in the fields; `invited` true when opened from an invite link.
  * @param string $error Error message.
  * @return string Escaped HTML.
  */
@@ -540,6 +540,9 @@ function jlife_auth_join_form( $mode, $input, $error = '' ) {
 	} elseif ( 'start' === $mode ) {
 		$head = '<h1>' . esc_html__( 'Start a group', 'jlife-auth' ) . '</h1>'
 			. '<p>' . esc_html__( 'For adults (18 or older). Name your group, and you will get an invite code and link to share with friends or the people you mentor. As the starter you can make a new code later; you do not see anyone else\'s SOAP.', 'jlife-auth' ) . '</p>';
+	} elseif ( ! empty( $in['invited'] ) ) {
+		$head = '<h1>' . esc_html__( "You've been invited to a group", 'jlife-auth' ) . '</h1>'
+			. '<p>' . esc_html__( "Enter your information below. We'll email you a verification code to join the group.", 'jlife-auth' ) . '</p>';
 	} else {
 		$head = '<h1>' . esc_html__( 'Join the Bible Marathon', 'jlife-auth' ) . '</h1>';
 	}
@@ -846,7 +849,11 @@ function jlife_auth_handle_join_signed_in() {
 		jlife_auth_send_page( $title, jlife_auth_signed_in_join_form( $mode, $user_id, $in, $payload->get_error_message() ) );
 	}
 	$payload = (array) $payload;
-	if ( 'start' === $mode && ( '' === $token || ! jlife_auth_claim_start_token( $user_id, $token ) ) ) {
+	if ( 'start' === $mode && '' === $token ) {
+		// A form without its token (not one this page made): nothing is done.
+		jlife_auth_send_page( $title, jlife_auth_signed_in_join_form( $mode, $user_id, $in, __( 'Nothing was changed. Please try again.', 'jlife-auth' ) ) );
+	}
+	if ( 'start' === $mode && ! jlife_auth_claim_start_token( $user_id, $token ) ) {
 		// A reload or a second tap of a form that was already sent: never a second group.
 		jlife_auth_send_page(
 			$title,
@@ -951,6 +958,9 @@ function jlife_auth_page_join() {
 	$staff  = is_user_logged_in() && 0 === $me
 		? jlife_auth_box( __( 'You are signed in with a staff account. To take part as a participant, sign out and join with your participant email.', 'jlife-auth' ), 'jl-hint' )
 		: '';
+	// An invite link carries ?code=; the form posts back to the same address, so an error keeps the invited heading (#323 item 2).
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chooses a heading only.
+	$in['invited'] = ! empty( $_GET['code'] );
 	jlife_auth_send_page( $titles[ $mode ], $staff . jlife_auth_join_form( $mode, $in, $error ) );
 }
 
