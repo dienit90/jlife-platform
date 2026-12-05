@@ -541,6 +541,8 @@ with `pilot-`, never `test-`, so the test-campaign removal cannot delete it.
 - **Check it** with **pilot_campaign = status** (`wp jlife pilot status`):
   key, dates, phase, scoring engine, number of enrollments, and how many people chose
   "I'll start Dec 20" and never joined the pilot. Counts only, safe in the public log.
+- **Leaving a group is not leaving the campaign.** The enrollment stays active;
+  see "Who counts as having left" under the rollover below.
 - **Do this after the test campaign is removed** and before the Nov 29
   announcement. Sign-ups from creation (Nov 28 evening) join the pilot by default (the join rule,
   design §3b); from Dec 14 00:00 Pacific new sign-ups go to the Marathon.
@@ -630,6 +632,43 @@ refuses when no pilot campaign exists, unless `--force` is given.
 7. **Rehearse first** on a restored copy or with a throwaway pilot and official
    campaign, and record the preview, execute and verify counts on #180 by
    Dec 18.
+
+**Who counts as having left** (`skipped_left_source`):
+
+- **Leaving a group is not leaving the Marathon.** A participant's "Leave this
+  group", and **Remove** from a group on the Groups admin page, end that group
+  membership only. The pilot enrollment stays active, so the person is still
+  carried into the Marathon at rollover, even if they are in no group.
+- `skipped_left_source` counts pilot enrollments that are no longer active.
+  Only removing the participant from the **campaign** (an organizer action)
+  does that. There is currently no participant button, admin screen or WP-CLI
+  command for it: the function is `jlife_challenges_remove_member()`.
+- Such a removal overrides an earlier "I'll start Dec 20" (owner decision D3 on
+  #323): the person is not enrolled by the rollover.
+- If a removed person joins the pilot again while it is still open, the
+  enrollment is active again and they are carried.
+- **Disabling a group** (`wp jlife group disable`) is not leaving either. Its
+  memberships stop counting while it is disabled, and it is left out of the
+  group plan (part 2), but the members' campaign enrollments stay active and
+  they are carried.
+- **Removing a user from the site with WP-CLI**
+  (`wp user delete pilot@example.test --url=https://site.example.test`, no
+  `--network`) keeps the network account but **purges this site's J-Life data**:
+  the campaign enrollments and group membership rows are deleted, with their
+  entries, shares, points and reminder choices. The person is not carried over,
+  and is not counted in `skipped_left_source`. `--reassign=<user id>` moves
+  their WordPress posts and links to that user; without it their posts are
+  deleted. J-Life data is never reassigned.
+- **Deleting the account network-wide**
+  (`wp user delete pilot@example.test --network --url=https://site.example.test`,
+  or Network Admin → Users) removes the account and their posts on every site
+  (`--reassign` cannot be used). It purges the same J-Life enrollments and group
+  membership rows, so again they are neither carried nor counted. The purge runs
+  only on the site the command runs on (`--url`; Network Admin runs on the main
+  site), so name the J-Life site.
+- **Remove on the site's own Users screen** is different from both: it removes
+  the user from the site but purges **no** J-Life data. Enrollments and group
+  membership rows stay, so a pilot participant is **still carried**.
 
 What it does not do: groups (#182), reminder consent (#181: nobody gets an
 official reminder until they choose it), guardian consent (recorded again by an
