@@ -445,7 +445,7 @@ class Test_Groups_Admin extends Jlife_Challenges_TestCase {
 		$this->assertSame( 0, (int) $group['started_by'], 'an organizer-made group' );
 		$this->assertMatchesRegularExpression( '/^[A-Z2-9]{8}$/', $r['reveal']['code'] );
 		$this->assertSame( 'Alpha Team', $r['reveal']['name'] );
-		$this->assertEqualsWithDelta( time() + 30 * DAY_IN_SECONDS, strtotime( $group['invite_expires'] . ' UTC' ), 60 );
+		$this->assertEqualsWithDelta( $this->now->getTimestamp() + 30 * DAY_IN_SECONDS, strtotime( $group['invite_expires'] . ' UTC' ), 60, 'an explicit 30 days, on the plugin clock' );
 		$this->assertSame( (int) $group['id'], (int) jlife_challenges_group_for_invite( $r['reveal']['code'] )['id'] );
 		$this->assertSame( $made_before + 1, $this->audit_count( 'group_created' ) );
 
@@ -488,7 +488,7 @@ class Test_Groups_Admin extends Jlife_Challenges_TestCase {
 		$this->assertSame( $g1, (int) jlife_challenges_group_for_invite( $new )['id'] );
 		$state = jlife_challenges_invite_state( jlife_challenges_get_group( $g1 ) );
 		$this->assertSame( 'active', $state['state'] );
-		$this->assertEqualsWithDelta( time() + 14 * DAY_IN_SECONDS, strtotime( $state['expires'] . ' UTC' ), 60 );
+		$this->assertEqualsWithDelta( $this->now->getTimestamp() + 14 * DAY_IN_SECONDS, strtotime( $state['expires'] . ' UTC' ), 60, 'an explicit 14 days, on the plugin clock' );
 		$this->assertSame( array( $g1 ), $this->groups_of( 'a' ), 'members untouched' );
 		$audit = $this->audits( 'invite_reset' );
 		$this->assertSame( 'organizer', json_decode( end( $audit )['detail'], true )['by'] );
@@ -506,7 +506,7 @@ class Test_Groups_Admin extends Jlife_Challenges_TestCase {
 		global $wpdb;
 		$g1   = (int) $this->g['g1'];
 		$code = jlife_challenges_reset_invite( $this->u['organizer'], $g1 );
-		$wpdb->update( jlife_challenges_table( 'groups' ), array( 'invite_expires' => gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS ) ), array( 'id' => $g1 ) );
+		$wpdb->update( jlife_challenges_table( 'groups' ), array( 'invite_expires' => '2026-01-01 00:00:00' ), array( 'id' => $g1 ) );
 		$this->assertSame( 'expired', jlife_challenges_invite_state( jlife_challenges_get_group( $g1 ) )['state'] );
 		$this->assertNull( jlife_challenges_group_for_invite( $code ) );
 		$this->assertStringContainsString( 'Expired', $this->page_html( $this->campaign, $g1 ) );

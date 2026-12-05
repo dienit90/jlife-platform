@@ -63,13 +63,39 @@ function jlife_auth_redirect_target() {
  * @param string $body  Escaped HTML body.
  */
 function jlife_auth_send_page( $title, $body ) {
+	$headers = jlife_auth_page_headers();
 	// A seam for tests, which cannot survive the exit below: a callback may throw to stop here.
 	do_action( 'jlife_auth_page_will_send', $title, $body );
 	nocache_headers();
-	header( 'Content-Type: text/html; charset=utf-8' );
-	header( 'X-Robots-Tag: noindex, nofollow' );
+	foreach ( $headers as $name => $value ) {
+		header( $name . ': ' . $value );
+	}
 	echo jlife_auth_page_html( $title, $body ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- body is built from escaped parts.
 	exit;
+}
+
+/**
+ * The headers every sign-in, join and consent page sends (besides the no-cache
+ * ones). `Referrer-Policy: no-referrer` because /join?code= carries an invite
+ * code in its address: a link or asset on the page must never pass that address
+ * on (#330). The same pattern as the unsubscribe page's token link.
+ *
+ * @return array<string, string> Header name => value.
+ */
+function jlife_auth_page_headers() {
+	/**
+	 * Filters the headers of a sign-in page (a seam for tests; do not weaken the referrer policy).
+	 *
+	 * @param array<string, string> $headers Header name => value.
+	 */
+	return (array) apply_filters(
+		'jlife_auth_page_headers',
+		array(
+			'Content-Type'    => 'text/html; charset=utf-8',
+			'X-Robots-Tag'    => 'noindex, nofollow',
+			'Referrer-Policy' => 'no-referrer',
+		)
+	);
 }
 
 /**
@@ -91,7 +117,7 @@ function jlife_auth_page_html( $title, $body ) {
 	// that way could get a second code sent.
 	$history = jlife_auth_is_relang() ? '<script>if(window.history&&history.replaceState){history.replaceState(null,"",location.href);}</script>' : '';
 	return '<!doctype html><html lang="' . esc_attr( str_replace( '_', '-', determine_locale() ) ) . '"><head><meta charset="utf-8">'
-		. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
+		. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">'
 		. jlife_auth_launcher_head_tags()
 		. '<title>' . esc_html( $title ) . '</title>'
 		. '<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:30rem;margin:0 auto;padding:1.25rem;line-height:1.5;color:#1d1d1f;background:#fff;display:flex;flex-direction:column}'
