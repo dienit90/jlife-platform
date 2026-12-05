@@ -441,4 +441,81 @@ class Test_Rollover extends JLife_Challenges_TestCase {
 		$this->set_now( '2026-12-20 18:00:00' );
 		$this->assertSame( 1, jlife_challenges_day_view( $this->p['wait'] )['index'], 'Dec 20: Day 1' );
 	}
+
+	/**
+	 * #323 item 4: someone who chose "I'll start Dec 20", then joined the pilot
+	 * and started a group there, is in both lists but is carried once, as their
+	 * pilot enrollment records them, with one place in the group plan.
+	 */
+	public function test_wait_flag_and_pilot_group_starter_is_carried_once() {
+		global $wpdb;
+		$org = $this->u['organizer'];
+		$wpdb->update( jlife_challenges_table( 'campaigns' ), array( 'status' => 'active' ), array( 'id' => $this->pilot ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- reopen the pilot to replay a day before Dec 14.
+		$this->set_now( '2026-12-01 18:00:00' );
+
+		// The wait record differs from the pilot record in band and consent, so the assertions show which one is carried.
+		$who = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		jlife_challenges_set_waiting_for_official( $who, 'minor' );
+		update_user_meta( $who, 'jlife_consent_version', 'consent-test-wait' );
+		update_user_meta( $who, 'jlife_consent_at', '2026-11-29 20:05:00' );
+		$this->assertIsInt( jlife_challenges_enroll_solo( $who, $this->pilot, 'adult' ) );
+		$this->assertTrue( jlife_challenges_record_consent( $who, $this->pilot, 'consent-test-pilot' ) );
+		$started = jlife_challenges_start_group( $who, 'Starter Group' );
+		$this->assertIsArray( $started );
+		$pilot_row = jlife_challenges_get_enrollment( $this->pilot, $who );
+
+		$this->set_now( '2026-12-14 18:00:00' );
+		$this->assertIsArray( jlife_challenges_close_campaign( $org, $this->pilot ) );
+		$this->set_now( '2026-12-15 18:00:00' );
+		$this->assertTrue( jlife_challenges_is_waiting_for_official( $who ), 'the flag is still set' );
+
+		// Preview: one more source enrollment and one more flag than the fixture, but only one more person.
+		$plan = jlife_challenges_rollover_preview( $org, $this->pilot, $this->official );
+		$this->assertSame( 3, $plan['source_enrollments'] );
+		$this->assertSame( 4, $plan['waiting_flags'] );
+		$this->assertSame( 5, $plan['to_enroll'] );
+
+		$this->assertSame( 5, jlife_challenges_rollover_execute( $org, $this->pilot, $this->official )['enrolled_now'] );
+		$this->assertSame( 0, jlife_challenges_rollover_execute( $org, $this->pilot, $this->official )['enrolled_now'], 'rerun' );
+		$mine = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . jlife_challenges_table( 'enrollments' ) . ' WHERE campaign_id = %d AND user_id = %d', $this->official, $who ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		$this->assertCount( 1, $mine );
+		$this->assertSame( 'adult', $mine[0]['age_band'] );
+		$this->assertSame( 'consent-test-pilot', $mine[0]['consent_version'] );
+		$this->assertSame( $pilot_row['consented'], $mine[0]['consented'] );
+
+		$v = jlife_challenges_rollover_verify( $org, $this->pilot, $this->official );
+		$this->assertTrue( $v['ok'] );
+		$this->assertSame( 0, $v['duplicate_enrollments'] );
+		$this->assertSame( 5, $v['destination_enrollments'] );
+
+		// Group rollover: one row in the plan, one membership, and nothing new on a rerun.
+		$file = trailingslashit( get_temp_dir() ) . 'jlife-plan-' . wp_generate_password( 8, false ) . '.csv';
+		try {
+			$this->assertIsArray( jlife_challenges_rollover_groups_write_plan( $org, $this->pilot, $this->official, $file ) );
+			$rows = array_values( wp_list_filter( jlife_challenges_rollover_groups_read_plan( $file )['rows'], array( 'user_id' => (string) $who ) ) );
+			$this->assertCount( 1, $rows );
+			$this->assertSame( 'starter', $rows[0]['role'] );
+			$this->assertSame( 'Starter Group', $rows[0]['group_name'] );
+
+			$first = jlife_challenges_rollover_groups_execute( $org, $this->pilot, $this->official, $file );
+			$this->assertSame( 2, $first['groups_created'], 'the fixture group and theirs' );
+			$this->assertSame( 2, $first['memberships_added'] );
+			$this->assertSame( 0, $first['membership_errors'] );
+			$again = jlife_challenges_rollover_groups_execute( $org, $this->pilot, $this->official, $file );
+			$this->assertSame( 0, $again['groups_created'] );
+			$this->assertSame( 0, $again['memberships_added'] );
+			$this->assertSame( 2, $this->rows( 'groups', $this->official ) );
+			$this->assertSame( 2, $this->rows( 'group_members', $this->official ) );
+
+			$memberships = jlife_challenges_active_memberships( $this->official, $who );
+			$this->assertSame( array( 'Starter Group' ), array_column( $memberships, 'name' ) );
+			$this->assertTrue( jlife_challenges_rollover_groups_verify( $org, $this->pilot, $this->official, $file )['ok'] );
+		} finally {
+			foreach ( array( $file, $file . '.codes.csv' ) as $f ) {
+				if ( file_exists( $f ) ) {
+					unlink( $f ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- test temp file.
+				}
+			}
+		}
+	}
 }
