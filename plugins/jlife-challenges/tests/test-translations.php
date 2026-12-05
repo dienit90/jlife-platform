@@ -59,6 +59,7 @@ class Test_Translations extends Jlife_Challenges_TestCase {
 			'Leave this group',
 			'Make a new invite code',
 			'Have a code? Join a group',
+			'Join with a code',
 			'Only adults (18 or older) can start a group. You can join a group with an invite code, or read on your own.',
 			'Please give your group a name of up to %d characters.',
 		) as $key ) {

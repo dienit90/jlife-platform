@@ -443,6 +443,28 @@ class Test_Rollover extends JLife_Challenges_TestCase {
 	}
 
 	/**
+	 * #323 D3: leaving the pilot overrides an earlier "I'll start Dec 20". The
+	 * person is counted as left, is not enrolled, and drops out of the status
+	 * line's count.
+	 */
+	public function test_leaving_the_pilot_overrides_the_wait_choice() {
+		$who = $this->p['adult'];
+		jlife_challenges_set_waiting_for_official( $who, 'adult' );
+		$this->assertNotContains( $who, jlife_challenges_waiting_outside_pilot_ids(), 'in the pilot' );
+		$this->assertTrue( jlife_challenges_remove_member( $this->u['organizer'], $this->pilot, $who ) );
+
+		$plan = jlife_challenges_rollover_preview( $this->u['organizer'], $this->pilot, $this->official );
+		$this->assertSame( 4, $plan['waiting_flags'] );
+		$this->assertSame( 2, $plan['skipped_left_source'], 'the fixture removal and this one' );
+		$this->assertSame( 3, $plan['to_enroll'], 'minor, wait, wait_minor' );
+
+		jlife_challenges_rollover_execute( $this->u['organizer'], $this->pilot, $this->official );
+		$this->assertNull( jlife_challenges_get_enrollment( $this->official, $who ) );
+		$this->assertNotContains( $who, jlife_challenges_waiting_outside_pilot_ids(), 'also after leaving' );
+		$this->assertEqualsCanonicalizing( array( $this->p['wait'], $this->p['wait_minor'], $this->p['wait_legacy'] ), jlife_challenges_waiting_outside_pilot_ids() );
+	}
+
+	/**
 	 * #323 item 4: someone who chose "I'll start Dec 20", then joined the pilot
 	 * and started a group there, is in both lists but is carried once, as their
 	 * pilot enrollment records them, with one place in the group plan.

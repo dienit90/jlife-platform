@@ -540,7 +540,7 @@ with `pilot-`, never `test-`, so the test-campaign removal cannot delete it.
   `wp jlife campaign set-engine <id> reflection-v1` before Day 1.
 - **Check it** with **pilot_campaign = status** (`wp jlife pilot status`):
   key, dates, phase, scoring engine, number of enrollments, and how many people chose
-  "I'll start Dec 20". Counts only, safe in the public log.
+  "I'll start Dec 20" and never joined the pilot. Counts only, safe in the public log.
 - **Do this after the test campaign is removed** and before the Nov 29
   announcement. Sign-ups from creation (Nov 28 evening) join the pilot by default (the join rule,
   design §3b); from Dec 14 00:00 Pacific new sign-ups go to the Marathon.
