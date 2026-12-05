@@ -179,7 +179,7 @@ class Test_Code_Page extends WP_UnitTestCase {
 		reset_phpmailer_instance();
 		$this->visit( 'en' );
 		$page = $this->resend( 'jlife_auth_page_signin', array( 'email' => 'member@example.test' ) );
-		$this->assertStringContainsString( 'Too many code requests.', $page );
+		$this->assertStringContainsString( 'Too many code requests from this network or for this email.', $page );
 		$this->assertStringNotContainsString( 'We sent a new code.', $page );
 		$this->assertCount( 0, $this->sent() );
 		$this->visit( 'vi' );
