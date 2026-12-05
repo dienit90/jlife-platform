@@ -542,7 +542,7 @@ function jlife_auth_join_form( $mode, $input, $error = '' ) {
 			. '<p>' . esc_html__( 'For adults (18 or older). Name your group, and you will get an invite code and link to share with friends or the people you mentor. As the starter you can make a new code later; you do not see anyone else\'s SOAP.', 'jlife-auth' ) . '</p>';
 	} elseif ( ! empty( $in['invited'] ) ) {
 		$head = '<h1>' . esc_html__( "You've been invited to a group", 'jlife-auth' ) . '</h1>'
-			. '<p>' . esc_html__( "Enter your name and email. We'll email you a code to finish joining.", 'jlife-auth' ) . '</p>';
+			. '<p>' . esc_html__( "Enter your information below. We'll email you a verification code to join the group.", 'jlife-auth' ) . '</p>';
 	} else {
 		$head = '<h1>' . esc_html__( 'Join the Bible Marathon', 'jlife-auth' ) . '</h1>';
 	}

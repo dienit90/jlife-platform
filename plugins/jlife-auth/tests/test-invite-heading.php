@@ -54,7 +54,7 @@ class Test_Invite_Heading extends WP_UnitTestCase {
 	 */
 	public function test_the_invited_heading_needs_a_code_in_the_address() {
 		$invited = 'been invited to a group</h1>';
-		$line    = 'to finish joining.';
+		$line    = 'to join the group.';
 		$page    = $this->join_page( array( 'code' => 'ABCD2345' ) ); // A made-up code.
 		$this->assertStringContainsString( $invited, $page );
 		$this->assertStringContainsString( $line, $page );
