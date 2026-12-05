@@ -1,0 +1,248 @@
+name: Deploy LATOC QA
+
+# Manual only (#337). Upgrades the existing restricted QA installation
+# (latoc-qa.vayhub.org) in place to one exact, reviewed commit of `latoc-ux`
+# (or `main`, for a production-baseline QA test). Never production: this
+# workflow uses only the `latoc-qa` environment and its LATOC_QA_* secrets,
+# and the host script refuses the production URL and state directory.
+# Runbook: docs/latoc-qa-deploy.md.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch the commit must be on (strict allowlist).
+        type: choice
+        options:
+          - latoc-ux
+          - main
+        default: latoc-ux
+      sha:
+        description: Exact 40-character commit SHA to deploy (must be on that branch and have passed CI).
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# One QA deployment at a time; a running upgrade is never cancelled.
+# Separate from the production group so the two never cancel each other.
+concurrency:
+  group: deploy-latoc-qa
+  cancel-in-progress: false
+
+# bash with -eo pipefail for every step: a failing command in a pipeline
+# (ssh ... | tee) must fail the step (#337 review B1).
+defaults:
+  run:
+    shell: bash
+
+env:
+  QA_URL: https://latoc-qa.vayhub.org
+  QA_PHP: '8.4'
+
+jobs:
+  gate:
+    # No environment, no secrets: decide whether this commit may be deployed.
+    name: Check ref, commit and CI
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tools_tree: ${{ steps.tools.outputs.tools_tree }}
+    steps:
+      - name: Verify the request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_REF: ${{ github.ref }}
+          REF: ${{ inputs.ref }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          die() { echo "::error::$*"; exit 1; }
+          echo "Requested: ref=$REF sha=$SHA (workflow definition from $RUN_REF)"
+          [ "$RUN_REF" = refs/heads/main ] || die "Run this workflow from main, where its trusted definition lives."
+          case "$REF" in latoc-ux|main) ;; *) die "Ref '$REF' is not allowed; only latoc-ux or main." ;; esac
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "Give the exact 40-character lowercase commit SHA."
+
+          # The commit must be in the branch's history (the tip or an ancestor of it).
+          read -r status base < <(gh api "repos/$REPO/compare/$SHA...$REF" --jq '[.status, .merge_base_commit.sha] | @tsv') \
+            || die "Cannot compare $SHA with $REF."
+          [ "$base" = "$SHA" ] && { [ "$status" = identical ] || [ "$status" = ahead ]; } \
+            || die "$SHA is not on $REF (compare status: $status)."
+          echo "On $REF: yes ($status)"
+
+          # CI must have succeeded for this exact commit.
+          runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=100" \
+            --jq "[.workflow_runs[] | select(.head_sha == \"$SHA\" and .conclusion == \"success\")] | length")"
+          [ "${runs:-0}" -ge 1 ] || die "No successful CI run for $SHA. Wait for CI (it runs on pushes to main and latoc-ux) or fix it."
+          echo "CI succeeded for this commit: $runs run(s)"
+
+          # The commit must carry the guarded upgrade tooling.
+          gh api "repos/$REPO/contents/bin/latoc/installer.php?ref=$SHA" --jq .content | base64 -d | grep -q 'function upgrade(' \
+            || die "$SHA predates the guarded QA upgrade tooling; update $REF from main first."
+          {
+            echo "### Deploy LATOC QA: request accepted"
+            echo "- Ref: \`$REF\`"
+            echo "- Commit: \`$SHA\`"
+            echo "- CI: passed"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Full history of this repository only; nothing from the checkout is executed.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require deploy tooling identical to main
+        id: tools
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          # The host-side guards (qa-deploy.sh, installer.php, wordpress.php,
+          # runtime.php) run from the deployed commit's bin/latoc. QA shares a
+          # hosting account with production (D9), so that tooling must be exactly
+          # the reviewed version on main this workflow runs from (#337 review B2).
+          set -euo pipefail
+          die() { echo "::error::$*"; exit 1; }
+          trusted="$(git rev-parse --verify --quiet "$GITHUB_SHA:bin/latoc")" || die "main ($GITHUB_SHA) has no bin/latoc."
+          requested="$(git rev-parse --verify --quiet "$SHA:bin/latoc")" || die "$SHA has no bin/latoc (or is not in this repository)."
+          if [ "$requested" != "$trusted" ]; then
+            git diff --stat "$GITHUB_SHA" "$SHA" -- bin/latoc || true
+            die "bin/latoc at $SHA differs from main ($GITHUB_SHA). Deploy tooling changes go through main first; then update latoc-ux from main."
+          fi
+          echo "tools_tree=$trusted" >> "$GITHUB_OUTPUT"
+          echo "Deploy tooling identical to main: tree $trusted"
+          echo "- Deploy tooling: identical to main (\`bin/latoc\` tree \`$trusted\`)" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Upgrade latoc-qa
+    needs: gate
+    runs-on: ubuntu-latest
+    # Owner approval and the main-only branch policy are set on this
+    # environment. It holds QA-only secrets; production's are never referenced.
+    environment:
+      name: latoc-qa
+      url: https://latoc-qa.vayhub.org/
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      - name: Confirm the checked-out commit
+        env:
+          SHA: ${{ inputs.sha }}
+          REF: ${{ inputs.ref }}
+          TOOLS_TREE: ${{ needs.gate.outputs.tools_tree }}
+        run: |
+          set -euo pipefail
+          [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "::error::Checked out commit differs from $SHA"; exit 1; }
+          [ -n "$TOOLS_TREE" ] && [ "$(git rev-parse HEAD:bin/latoc)" = "$TOOLS_TREE" ] \
+            || { echo "::error::bin/latoc in the checkout is not the tooling the gate matched to main."; exit 1; }
+          echo "Deploying ref=$REF sha=$SHA to $QA_URL"
+
+      - name: Build the upgrade payload
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/payload"; mkdir -p "$P/tools" "$P/inputs"
+          cp -R bin/latoc/. "$P/tools/"
+          for p in jlife-studies jlife-huddles jlife-challenges jlife-auth jlife-scripture; do
+            (cd plugins && zip -qrX "$P/inputs/$p.zip" "$p" -x "$p/vendor/*" "$p/tests/*" "$p/composer.*" "$p/phpunit.xml*" "$p/.phpunit.result.cache")
+          done
+          cp bin/deploy/latoc-landing.php bin/deploy/latoc-landing-content.php content/reading-plans/*.json LICENSE THIRD_PARTY_NOTICES.md "$P/inputs/"
+          tar -czf "$RUNNER_TEMP/latoc-qa-payload.tgz" -C "$P" tools inputs
+          echo "PAYLOAD_SHA256=$(sha256sum "$RUNNER_TEMP/latoc-qa-payload.tgz" | awk '{print $1}')" >> "$GITHUB_ENV"
+          (cd "$P" && find . -type f | sort)
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.LATOC_QA_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.LATOC_QA_SSH_KNOWN_HOSTS }}
+          SSH_HOST: ${{ secrets.LATOC_QA_SSH_HOST }}
+          SSH_USER: ${{ secrets.LATOC_QA_SSH_USER }}
+          SSH_PORT: ${{ secrets.LATOC_QA_SSH_PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/latoc-qa
+          chmod 600 ~/.ssh/latoc-qa
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host latoc-qa
+            HostName $SSH_HOST
+            User $SSH_USER
+            Port ${SSH_PORT:-22}
+            IdentityFile ~/.ssh/latoc-qa
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 30
+          EOF
+          ssh latoc-qa 'echo "SSH OK"; mkdir -p ~/.latoc-qa-deploy && chmod 700 ~/.latoc-qa-deploy'
+
+      - name: Upload payload, script and settings
+        env:
+          QA_CONFIG: ${{ secrets.LATOC_QA_CONFIG }}
+          QA_RELEASES: ${{ secrets.LATOC_QA_RELEASES }}
+          QA_PHP_BIN: ${{ secrets.LATOC_QA_PHP_BIN }}
+          QA_INSTALLATION_ID: ${{ secrets.LATOC_QA_INSTALLATION_ID }}
+          DEPLOY_REF: ${{ inputs.ref }}
+          DEPLOY_SHA: ${{ inputs.sha }}
+        run: |
+          scp -q "$RUNNER_TEMP/latoc-qa-payload.tgz" latoc-qa:.latoc-qa-deploy/payload.tgz
+          scp -q bin/latoc/qa-deploy.sh latoc-qa:.latoc-qa-deploy/qa-deploy.sh
+          # Settings travel over stdin into a 0600 file the script deletes.
+          {
+            printf 'QA_CONFIG=%q\n' "$QA_CONFIG"
+            printf 'QA_RELEASES=%q\n' "$QA_RELEASES"
+            printf 'QA_PHP_BIN=%q\n' "$QA_PHP_BIN"
+            printf 'QA_INSTALLATION_ID=%q\n' "$QA_INSTALLATION_ID"
+            printf 'EXPECTED_URL=%q\n' "$QA_URL"
+            printf 'EXPECTED_PHP=%q\n' "$QA_PHP"
+            printf 'DEPLOY_REF=%q\n' "$DEPLOY_REF"
+            printf 'DEPLOY_SHA=%q\n' "$DEPLOY_SHA"
+            printf 'PAYLOAD_SHA256=%q\n' "$PAYLOAD_SHA256"
+            printf 'RUN_ID=%q\n' "$GITHUB_RUN_ID"
+            printf 'RUN_ATTEMPT=%q\n' "$GITHUB_RUN_ATTEMPT"
+          } | ssh latoc-qa 'umask 077; cat > ~/.latoc-qa-deploy/deploy.env'
+
+      - name: Back up, upgrade and verify on the QA host
+        run: |
+          # pipefail: a refused or failed host run fails this step even through tee.
+          set -euo pipefail
+          ssh latoc-qa 'bash ~/.latoc-qa-deploy/qa-deploy.sh 2>&1' | tee "$RUNNER_TEMP/remote.txt"
+          # Only an explicit success line from the installer counts (#337 review B1).
+          result="$(grep '^Result: ' "$RUNNER_TEMP/remote.txt" | tail -n 1 || true)"
+          case "$result" in
+            'Result: {"result":"upgraded",'*|'Result: {"result":"already-deployed",'*) echo "Host reported success." ;;
+            *) echo "::error::The QA host did not report a completed upgrade. Treat QA as down until checked (runbook: failure handoff)."; exit 1 ;;
+          esac
+
+      - name: Check restricted access from outside
+        run: |
+          code="$(curl -sS -o /dev/null -w '%{http_code}' "$QA_URL/")"
+          echo "Anonymous HTTPS request: HTTP $code (expect 401)"
+          [ "$code" = 401 ] || { echo "::error::QA site is not behind its private HTTP access login."; exit 1; }
+
+      - name: Deployment summary
+        if: always()
+        env:
+          REF: ${{ inputs.ref }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          {
+            echo "### Deploy LATOC QA"
+            echo "- Ref: \`$REF\`"
+            echo "- Commit: \`$SHA\`"
+            echo "- Result and receipt (no secrets):"
+            echo '```'
+            grep -E '^(Result|Receipt|Refused|Upgrade|Resuming|Reusing|Backup complete)' "$RUNNER_TEMP/remote.txt" 2>/dev/null || echo "(no host output)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove SSH material
+        if: always()
+        run: rm -rf ~/.ssh

@@ -177,11 +177,51 @@ before switching any access route. A filesystem identity change may need narrow
 operator permission repair before verification can succeed.
 
 Reset means provisioning another fresh generation and retaining the previous
-one; no db-reset, deletion or volume pruning command is provided. General
-installer/application upgrades are deliberately refused in v1. A future upgrade
-must back up before loading migrating code, explicitly journal migrations and
-rehearse matched restoration. PHP-only runtime rollback freezes code/schema;
-it does not undo installer/schema/data upgrades.
+one; no db-reset, deletion or volume pruning command is provided. Implicit
+upgrades are refused: `install`/`verify` never replace a different build.
+Application upgrades go only through the explicit `stage`/`upgrade` commands
+below. PHP-only runtime rollback freezes code/schema; it does not undo
+installer/schema/data upgrades.
+
+## Explicit in-place application upgrade (#337)
+
+```sh
+/explicit/php NEW_TOOLS/installer.php stage --config=/private/installation.json \
+  --inputs=/private/releases/SHA/inputs --commit=SHA \
+  --output=/private/releases/SHA/bundle --candidate=/private/candidate-SHA.json
+/explicit/php NEW_TOOLS/installer.php upgrade --config=/private/installation.json \
+  --candidate=/private/candidate-SHA.json --expect-url=https://qa.example.test \
+  --expect-installation=ID --expect-php=8.4 --backup-name=NEW-NAME \
+  --deploy-ref=BRANCH --deploy-sha=SHA
+```
+
+`stage` assembles a new bundle from one commit's five plugin ZIPs, seeds,
+plans and notices, reusing the installed WordPress core, the approved content
+profile and the pinned Polylang ZIP, and writes a private candidate
+configuration that differs only in `bundle` and `manifest_sha256`. It writes
+nothing in the document root or private storage.
+
+`upgrade` checks, before any write: the expected URL, installation ID and PHP
+branch; that the candidate changes only the build (same core, plugin set,
+profile, URL, paths, database, administrator, access and mail settings); the
+receipt, document-root marker and database owner; that installed code still
+matches the verified receipt; and that no plugin schema would go backwards.
+Then it holds web requests, takes a verified matched backup (stopping and
+reopening on failure), records an `upgrading` journal, and runs the `config`,
+`code` and `schema` phases (plugin upgrade routines are called explicitly and
+their recorded versions checked). Verification, read-only smoke checks and an
+unchanged data fingerprint (counts and checksums of accounts, campaign, groups,
+reflections, shares, photos and pages) must pass before the receipt says
+`complete` and the site reopens. Content is never re-seeded.
+
+An interrupted or failed upgrade keeps the maintenance hold and the
+`upgrading` journal; every other command refuses until the same upgrade is
+rerun (it resumes from the journal without a second backup) or the operator
+restores. A rerun of the build already installed only re-verifies. Restoring
+a pre-upgrade backup into a scratch generation needs the previous release
+directory, which is retained. CI exercises all of this on a disposable
+synthetic install (`bin/latoc/test-upgrade.sh`). The hosted QA workflow and
+runbook are in [latoc-qa-deploy.md](latoc-qa-deploy.md).
 
 The immutable PHP/configuration guard is intentional: changing the web runtime
 to8.2 does not make an8.4 receipt an8.2 verified installation. Do not edit the
