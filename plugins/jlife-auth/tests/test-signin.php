@@ -209,43 +209,92 @@ class Test_Signin extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The event-day override raises or lowers the per-IP limit, not the per-email one.
+	 * Mail is intercepted: 30 code emails leave for one IP, and the 31st sends none.
+	 */
+	public function test_ip_limit_bounds_the_emails_sent() {
+		$to = array();
+		add_filter(
+			'pre_wp_mail',
+			static function ( $pre, $atts ) use ( &$to ) {
+				$to[] = $atts['to'];
+				return true;
+			},
+			20,
+			2
+		);
+		for ( $i = 1; $i <= 30; $i++ ) {
+			$this->assertTrue( jlife_auth_request_code( "join{$i}@example.test", 'join', array(), '203.0.113.30' ) );
+		}
+		$this->assertCount( 30, $to );
+		$this->assertCount( 30, array_unique( $to ) );
+		$this->assertWPError( jlife_auth_request_code( 'join31@example.test', 'join', array(), '203.0.113.30' ) );
+		$this->assertCount( 30, $to, 'the refused request sends nothing' );
+	}
+
+	/**
+	 * The event-day override raises or lowers the per-IP limit, not the per-email one,
+	 * and clearing it restores the default.
 	 */
 	public function test_ip_limit_override() {
-		add_filter( 'jlife_auth_ip_limit_override', static fn() => 40 );
+		$this->assertTrue( jlife_auth_set_ip_limit_override( 40 ) );
 		$this->assert_ip_allows( '203.0.113.20', 40 );
 		for ( $i = 0; $i < 3; $i++ ) {
 			$this->assertTrue( jlife_auth_request_code( 'same@example.test', 'signin', array(), '203.0.113.21' ) );
 		}
 		$this->assertWPError( jlife_auth_request_code( 'same@example.test', 'signin', array(), '203.0.113.21' ), 'per-email limit unchanged' );
-		remove_all_filters( 'jlife_auth_ip_limit_override' );
-		add_filter( 'jlife_auth_ip_limit_override', static fn() => '2' );
+		$this->assertTrue( jlife_auth_set_ip_limit_override( '2', '1' ) );
 		$this->assert_ip_allows( '203.0.113.22', 2 );
+		jlife_auth_clear_ip_limit_override();
+		$this->assertSame( 30, jlife_auth_ip_limit() );
+		$this->assertNull( jlife_auth_ip_limit_override() );
 	}
 
 	/**
-	 * Invalid overrides are ignored and large ones are capped.
+	 * Invalid values are refused, large ones capped, and the override lapses.
 	 */
 	public function test_ip_limit_override_is_checked() {
+		foreach ( array( null, 0, -5, '', 'lots', '60.5', 60.5, true, array( 60 ) ) as $n => $bad ) {
+			$this->assertFalse( jlife_auth_set_ip_limit_override( $bad ), "limit case {$n}" );
+		}
+		foreach ( array( 0, 73, 'day', 1.5 ) as $n => $bad ) {
+			$this->assertFalse( jlife_auth_set_ip_limit_override( 60, $bad ), "hours case {$n}" );
+		}
+		$this->assertSame( 30, jlife_auth_ip_limit() );
+
+		$this->assertTrue( jlife_auth_set_ip_limit_override( 5000, 72 ) );
+		$this->assertSame( 200, jlife_auth_ip_limit() );
+		$this->assertEqualsWithDelta( time() + 72 * HOUR_IN_SECONDS, jlife_auth_ip_limit_override()['expires'], 5 );
+
+		// Hand-written or damaged stored values.
+		$later = time() + HOUR_IN_SECONDS;
 		$cases = array(
-			array( null, 30 ),
-			array( 0, 30 ),
-			array( -5, 30 ),
-			array( '', 30 ),
-			array( 'lots', 30 ),
-			array( '60.5', 30 ),
-			array( 60.5, 30 ),
-			array( true, 30 ),
-			array( array( 60 ), 30 ),
-			array( 1, 1 ),
-			array( '60', 60 ),
-			array( 200, 200 ),
-			array( 5000, 200 ),
+			array( 60, 30 ),
+			array( array( 'limit' => 60 ), 30 ),
+			array(
+				array(
+					'limit'   => 'lots',
+					'expires' => $later,
+				),
+				30,
+			),
+			array(
+				array(
+					'limit'   => 60,
+					'expires' => time() - 1,
+				),
+				30,
+			),
+			array(
+				array(
+					'limit'   => 5000,
+					'expires' => $later,
+				),
+				200,
+			),
 		);
-		foreach ( $cases as $n => list( $value, $expected ) ) {
-			remove_all_filters( 'jlife_auth_ip_limit_override' );
-			add_filter( 'jlife_auth_ip_limit_override', static fn() => $value );
-			$this->assertSame( $expected, jlife_auth_ip_limit(), "case {$n}" );
+		foreach ( $cases as $n => list( $stored, $expected ) ) {
+			update_option( JLIFE_AUTH_IP_LIMIT_OPTION, $stored );
+			$this->assertSame( $expected, jlife_auth_ip_limit(), "stored case {$n}" );
 		}
 	}
 

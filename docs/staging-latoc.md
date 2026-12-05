@@ -304,17 +304,25 @@ all draw on it, as does any other site sending through the same Brevo account.
 
 **Per-IP code limit (#323 D2):** 30 per hour; 3 per email per 15 minutes. Raise
 it **only on an event day** (many people signing up on one Wi-Fi), after checking
-the day's remaining quota in Brevo, with this line in `wp-config.php`, and remove
-it the same day:
+the day's remaining quota in Brevo. Run on the server (`wp` means the WP-CLI call
+from the restore section, with `--url=<site>`; the setting is per site):
 
-```php
-define( 'JLIFE_AUTH_IP_LIMIT_OVERRIDE', 60 );
+```bash
+wp jlife auth ip-limit 60 --hours=12   # raise; lapses by itself (default 24, at most 72)
+wp jlife auth ip-limit                 # show the current limit and when it lapses
+wp jlife auth ip-limit clear           # back to 30
 ```
 
-A whole number from 1 up is used, capped at 200; anything else is ignored. There
-is **no site-wide hourly circuit breaker** (owner decision, #323).
+It is stored in the site's database, so no file is edited: the portable
+installer's integrity check is unaffected, and `wp-config.php` must not be
+changed for this. A limit above 200 is stored as 200; other invalid values are
+refused. Each bucket keeps its count, so a network that was already refused is
+let through as soon as the limit is higher than its count. There is **no
+site-wide hourly circuit breaker** (owner decision, #323).
 
-**When a send is refused** (`wp_mail` returns false):
+**When a send is refused** (`wp_mail` returns false). This is existing behavior;
+the misleading screen for codes is tracked in
+[#355](https://github.com/i12know/jlife-platform/issues/355):
 
 - **Code:** the person still sees the usual "check your email" screen and gets
   nothing. It is not retried, and the request still counts against both limits.

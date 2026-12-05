@@ -21,6 +21,7 @@ const JLIFE_AUTH_EMAIL_LIMIT     = 3; // Codes per email per window.
 const JLIFE_AUTH_EMAIL_WINDOW    = 900; // 15 minutes.
 const JLIFE_AUTH_IP_LIMIT        = 30; // Codes per IP per window (see jlife_auth_ip_limit()).
 const JLIFE_AUTH_IP_LIMIT_MAX    = 200; // Highest override honored.
+const JLIFE_AUTH_IP_LIMIT_OPTION = 'jlife_auth_ip_limit_override';
 const JLIFE_AUTH_IP_WINDOW       = 3600; // 1 hour.
 const JLIFE_AUTH_PURPOSES        = array( 'signin', 'join' );
 const JLIFE_AUTH_CODE_KEY_PREFIX = 'jlife_auth_code_';
@@ -80,25 +81,86 @@ function jlife_auth_rate_ok( $bucket, $limit, $window ) {
 }
 
 /**
- * Codes one IP address may request per window (#323 D2).
+ * A whole number from 1 up, as an integer or a string of digits; else 0.
  *
- * An event day can change it with JLIFE_AUTH_IP_LIMIT_OVERRIDE in wp-config.php;
- * remove the line afterwards. A whole number from 1 up is used, capped at
- * JLIFE_AUTH_IP_LIMIT_MAX; anything else is ignored. All sent mail shares the
- * provider's daily quota (docs/staging-latoc.md, "Email budget").
+ * @param mixed $value Value.
+ * @return int
+ */
+function jlife_auth_positive_int( $value ) {
+	if ( is_string( $value ) && ctype_digit( $value ) ) {
+		$value = (int) $value;
+	}
+	return is_int( $value ) && $value > 0 ? $value : 0;
+}
+
+/**
+ * This site's event-day override, while it is valid and has not lapsed.
+ *
+ * It is a stored option, not a wp-config.php constant: the portable installer
+ * generates and hash-checks wp-config.php, so that file cannot be edited.
+ *
+ * @return array|null { limit: int, expires: int (Unix time) }
+ */
+function jlife_auth_ip_limit_override() {
+	$stored  = get_option( JLIFE_AUTH_IP_LIMIT_OPTION );
+	$limit   = is_array( $stored ) ? jlife_auth_positive_int( $stored['limit'] ?? null ) : 0;
+	$expires = is_array( $stored ) ? jlife_auth_positive_int( $stored['expires'] ?? null ) : 0;
+	if ( ! $limit || $expires <= time() ) {
+		return null;
+	}
+	return array(
+		'limit'   => min( $limit, JLIFE_AUTH_IP_LIMIT_MAX ),
+		'expires' => $expires,
+	);
+}
+
+/**
+ * Set the event-day override (`wp jlife auth ip-limit`).
+ *
+ * @param mixed $limit Codes per IP per window; capped at JLIFE_AUTH_IP_LIMIT_MAX.
+ * @param mixed $hours Hours until it lapses, 1 to 72.
+ * @return bool False, with nothing changed, for an invalid value.
+ */
+function jlife_auth_set_ip_limit_override( $limit, $hours = 24 ) {
+	$limit = jlife_auth_positive_int( $limit );
+	$hours = jlife_auth_positive_int( $hours );
+	if ( ! $limit || ! $hours || $hours > 72 ) {
+		return false;
+	}
+	update_option(
+		JLIFE_AUTH_IP_LIMIT_OPTION,
+		array(
+			'limit'   => min( $limit, JLIFE_AUTH_IP_LIMIT_MAX ),
+			'expires' => time() + $hours * HOUR_IN_SECONDS,
+		),
+		false
+	);
+	return true;
+}
+
+/**
+ * Remove the event-day override.
+ *
+ * @return void
+ */
+function jlife_auth_clear_ip_limit_override() {
+	delete_option( JLIFE_AUTH_IP_LIMIT_OPTION );
+}
+
+/**
+ * Codes one IP address may request per window (#323 D2). All sent mail shares
+ * the provider's daily quota (docs/staging-latoc.md, "Email budget").
  *
  * @return int
  */
 function jlife_auth_ip_limit() {
-	$override = defined( 'JLIFE_AUTH_IP_LIMIT_OVERRIDE' ) ? constant( 'JLIFE_AUTH_IP_LIMIT_OVERRIDE' ) : null;
-	$override = apply_filters( 'jlife_auth_ip_limit_override', $override );
-	if ( is_string( $override ) && ctype_digit( $override ) ) {
-		$override = (int) $override;
-	}
-	if ( ! is_int( $override ) || $override < 1 ) {
-		return JLIFE_AUTH_IP_LIMIT;
-	}
-	return min( $override, JLIFE_AUTH_IP_LIMIT_MAX );
+	$override = jlife_auth_ip_limit_override();
+	return $override ? $override['limit'] : JLIFE_AUTH_IP_LIMIT;
+}
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once __DIR__ . '/class-jlife-auth-command.php';
+	WP_CLI::add_command( 'jlife auth', 'Jlife_Auth_Command' );
 }
 
 /**
