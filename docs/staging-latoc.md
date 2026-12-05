@@ -487,6 +487,8 @@ with `pilot-`, never `test-`, so the test-campaign removal cannot delete it.
 - **Check it** with **pilot_campaign = status** (`wp jlife pilot status`):
   key, dates, phase, scoring engine, number of enrollments, and how many people chose
   "I'll start Dec 20" and never joined the pilot. Counts only, safe in the public log.
+- **Leaving a group is not leaving the campaign.** The enrollment stays active;
+  see "Who counts as having left" under the rollover below.
 - **Do this after the test campaign is removed** and before the Nov 29
   announcement. Sign-ups from creation (Nov 28 evening) join the pilot by default (the join rule,
   design §3b); from Dec 14 00:00 Pacific new sign-ups go to the Marathon.
@@ -576,6 +578,21 @@ refuses when no pilot campaign exists, unless `--force` is given.
 7. **Rehearse first** on a restored copy or with a throwaway pilot and official
    campaign, and record the preview, execute and verify counts on #180 by
    Dec 18.
+
+**Who counts as having left** (`skipped_left_source`):
+
+- **Leaving a group is not leaving the Marathon.** A participant's "Leave this
+  group", and **Remove** from a group on the Groups admin page, end that group
+  membership only. The pilot enrollment stays active, so the person is still
+  carried into the Marathon at rollover, even if they are in no group.
+- `skipped_left_source` counts pilot enrollments that are no longer active.
+  Only removing the participant from the **campaign** (an organizer action)
+  does that. There is currently no participant button, admin screen or WP-CLI
+  command for it: the function is `jlife_challenges_remove_member()`.
+- Such a removal overrides an earlier "I'll start Dec 20" (owner decision D3 on
+  #323): the person is not enrolled by the rollover.
+- If a removed person joins the pilot again while it is still open, the
+  enrollment is active again and they are carried.
 
 What it does not do: groups (#182), reminder consent (#181: nobody gets an
 official reminder until they choose it), guardian consent (recorded again by an
