@@ -283,6 +283,8 @@ An adult can make a group and hold its invite code. Holding the code (seeing it 
 
 **Pages.** `/join/?mode=start` (new sign-up, adults only: the age is asked and a minor is refused before any email is sent, and again on the stored enrollment); **Start a group** on `/group` for an adult with a free slot (hidden for minors and at 3 groups); on the page after the emailed code (or after the form on `/group`) the code and link are shown once with copy buttons. A reload of that form never makes a second group (a one-use token). **/join notices:** after the code is checked, "already in this group", "3-group limit" and "minors cannot start a group" are shown on a page with **Continue**; the person is signed in either way.
 
+**Signed-in shortcut (#323 D1): stored age band.** On `/join/` a signed-in participant confirms their account instead of getting a second emailed code, and the form asks the age only when nothing is stored (`jlife_auth_stored_age_band()`). The stored band is, in order: the current campaign's active enrollment, then any other active enrollment, then the history (enrollments that were left or removed, and the band kept with "I'll start Dec 20"), where any 13–17 record wins over an adult one. A stored band always wins over the form, so a minor can never start a group or become an adult through this form.
+
 | Case | Result |
 |---|---|
 | Adult with an active enrollment and a free slot starts a group | One `groups` row (campaign = the open campaign, `started_by` = them) and a `starter` membership that counts toward their 3 groups; the code is shown once; audited (`group_started`, `group_joined`, `invite_reset`) |
