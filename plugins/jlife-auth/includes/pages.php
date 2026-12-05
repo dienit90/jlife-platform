@@ -948,7 +948,7 @@ function jlife_auth_page_join() {
 		'invite' => __( 'Join the Bible Marathon', 'jlife-auth' ),
 		'wait'   => __( "I'll start Dec 20", 'jlife-auth' ),
 	);
-	$staff = is_user_logged_in() && 0 === $me
+	$staff  = is_user_logged_in() && 0 === $me
 		? jlife_auth_box( __( 'You are signed in with a staff account. To take part as a participant, sign out and join with your participant email.', 'jlife-auth' ), 'jl-hint' )
 		: '';
 	jlife_auth_send_page( $titles[ $mode ], $staff . jlife_auth_join_form( $mode, $in, $error ) );

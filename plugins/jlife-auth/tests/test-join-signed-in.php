@@ -211,6 +211,7 @@ class Test_Join_Signed_In extends WP_UnitTestCase {
 	 */
 	private function rate_buckets() {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- test helper: counts the rate-limit transients directly, never cached.
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s", '%' . $wpdb->esc_like( 'jlife_auth_rl_' ) . '%' ) );
 	}
 
