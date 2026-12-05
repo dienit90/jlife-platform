@@ -50,7 +50,7 @@ class Test_Invite_Share extends Jlife_Challenges_TestCase {
 		$html = jlife_challenges_invite_reveal_html( 'Friends', 'ABCDEFGH' );
 		$this->assertMatchesRegularExpression( '#<button[^>]*data-share-text="[^"]*Friends[^"]*ABCDEFGH"[^>]*data-share-url="[^"]*/join/\?code=ABCDEFGH"[^>]*hidden>Invite someone</button>#', $html );
 		$this->assertStringContainsString( 'invite.js?v=2', $html );
-		$this->assertStringNotContainsString( 'The code works', $html, 'no promise without a stored expiry' );
+		$this->assertStringNotContainsString( 'The invitation code works', $html, 'no promise without a stored expiry' );
 		$this->assertStringContainsString( 'This is the only time we show the code.', $html );
 	}
 
@@ -74,7 +74,7 @@ class Test_Invite_Share extends Jlife_Challenges_TestCase {
 		$this->go_vietnamese();
 		$html = jlife_challenges_invite_reveal_html( 'Nhóm Bạn', 'ABCDEFGH' );
 		$this->assertStringContainsString( 'Mời bạn tham gia nhóm', $html );
-		$this->assertStringContainsString( 'Mã mời: ABCDEFGH', $html );
+		$this->assertStringContainsString( 'Mã tự mời nhóm (gồm chữ cái và chữ số): ABCDEFGH', $html );
 		$this->assertStringContainsString( 'Mời thêm người', $html );
 		$this->assertMatchesRegularExpression( '#data-share-url="[^"]*lang=vi#', $html );
 	}
@@ -103,18 +103,18 @@ class Test_Invite_Share extends Jlife_Challenges_TestCase {
 
 		$wpdb->update( $t, array( 'invite_expires' => $end ), array( 'id' => $g['id'] ) ); // phpcs:ignore WordPress.DB
 		$html = jlife_challenges_invite_reveal_html( 'Friends', $g['invite_code'], $g['id'] );
-		$this->assertStringContainsString( 'The code works while this Marathon is open, through ' . jlife_challenges_format_date( $campaign['end_date'] ) . '.', $html );
+		$this->assertStringContainsString( 'The invitation code works while this Marathon is open, through ' . jlife_challenges_format_date( $campaign['end_date'] ) . '.', $html );
 
 		// A shorter code (e.g. the old 60-day default, or an organizer's explicit days): its own last full day, no Marathon promise.
 		$short = ( new DateTimeImmutable( '2027-01-10 17:23:00', new DateTimeZone( $campaign['timezone'] ) ) )->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
 		$wpdb->update( $t, array( 'invite_expires' => $short ), array( 'id' => $g['id'] ) ); // phpcs:ignore WordPress.DB
 		$html = jlife_challenges_invite_reveal_html( 'Friends', $g['invite_code'], $g['id'] );
 		$this->assertStringNotContainsString( 'while this Marathon is open', $html );
-		$this->assertStringContainsString( 'The code works through ' . jlife_challenges_format_date( '2027-01-09' ) . '.', $html, 'a code ending mid-day works through the day before' );
+		$this->assertStringContainsString( 'The invitation code works through ' . jlife_challenges_format_date( '2027-01-09' ) . '.', $html, 'a code ending mid-day works through the day before' );
 
 		// No expiry stored: no line at all.
 		$wpdb->update( $t, array( 'invite_expires' => null ), array( 'id' => $g['id'] ) ); // phpcs:ignore WordPress.DB
-		$this->assertStringNotContainsString( 'The code works', jlife_challenges_invite_reveal_html( 'Friends', $g['invite_code'], $g['id'] ) );
+		$this->assertStringNotContainsString( 'The invitation code works', jlife_challenges_invite_reveal_html( 'Friends', $g['invite_code'], $g['id'] ) );
 	}
 
 	/**
@@ -127,6 +127,6 @@ class Test_Invite_Share extends Jlife_Challenges_TestCase {
 		$end      = ( new DateTimeImmutable( $campaign['end_date'] . ' 23:59:59', new DateTimeZone( $campaign['timezone'] ) ) )->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
 		$wpdb->update( jlife_challenges_table( 'groups' ), array( 'invite_expires' => $end ), array( 'id' => $g['id'] ) ); // phpcs:ignore WordPress.DB
 		$this->go_vietnamese();
-		$this->assertStringContainsString( 'Mã này dùng được trong suốt Marathon này, đến hết ngày', jlife_challenges_invite_reveal_html( 'Nhóm', $g['invite_code'], $g['id'] ) );
+		$this->assertStringContainsString( 'Mã tự mời này dùng được trong suốt Marathon này, đến hết ngày', jlife_challenges_invite_reveal_html( 'Nhóm', $g['invite_code'], $g['id'] ) );
 	}
 }

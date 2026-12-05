@@ -1156,7 +1156,7 @@ class Test_Groups_Admin extends Jlife_Challenges_TestCase {
 		$g1   = (int) $this->g['g1'];
 		$html = $this->page_html( $this->campaign, $g1 );
 		$this->assertStringContainsString( '<h3>Disable this group</h3>', $html );
-		$this->assertStringContainsString( 'Disabling stops the invite code and closes the group feed to its members. Nothing is deleted, and you can enable it again.', $html );
+		$this->assertStringContainsString( 'Disabling stops the invitation code and closes the group feed to its members. Nothing is deleted, and you can enable it again.', $html );
 		$this->assertStringContainsString( '<input type="checkbox" name="jl_confirm" value="1" required>', $html, 'confirmation without JavaScript' );
 		$this->assertStringContainsString( 'name="jl_op" value="disable"', $html );
 		$this->assertStringContainsString( '>Disable group</button>', $html );
@@ -1208,7 +1208,7 @@ class Test_Groups_Admin extends Jlife_Challenges_TestCase {
 		$this->assertFalse( jlife_challenges_can_read_feed( $this->u['a'], $g1 ), 'the feed is closed' );
 		$this->assertWPError( jlife_challenges_group_feed( $this->u['b'], $g1 ) );
 		$this->assertSame( $shares, (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . jlife_challenges_table( 'group_shares' ) . " WHERE group_id = %d AND status = 'shared'", $g1 ) ), 'no post deleted' );
-		$this->assertStringContainsString( 'notice-success"><p>Group disabled. Its invite code no longer works and its members cannot read its feed. Nothing was deleted.</p>', $this->page_html( $this->campaign, $g1, 'group_disabled' ) );
+		$this->assertStringContainsString( 'notice-success"><p>Group disabled. Its invitation code no longer works and its members cannot read its feed. Nothing was deleted.</p>', $this->page_html( $this->campaign, $g1, 'group_disabled' ) );
 		$this->assertStringContainsString( 'Disabled', $this->page_html( $this->campaign ), 'the Status column' );
 
 		$enabled = $this->audit_count( 'group_enabled' );

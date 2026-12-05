@@ -407,7 +407,7 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 		$back   = jlife_challenges_screen_url( 'soap', 'd009' );
 		$dialog = jlife_challenges_signout_prompt( $back, true );
 		$this->assertStringContainsString( 'Sign out of J-Life?</h2>', $dialog );
-		$this->assertStringContainsString( '<p>' . esc_html( $name . ', you will need a new email code to sign back in.' ) . '</p>', $dialog, 'the first name, escaped' );
+		$this->assertStringContainsString( '<p>' . esc_html( $name . ', you will need a new emailed verification code to sign back in.' ) . '</p>', $dialog, 'the first name, escaped' );
 		$this->assertStringNotContainsString( '"Q', $dialog );
 		$this->assertStringNotContainsString( 'Pat Example', $dialog );
 		$this->assertStringContainsString( '<form method="dialog">', $dialog, 'Cancel closes the dialog without leaving the page' );

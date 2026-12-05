@@ -200,7 +200,7 @@ function jlife_challenges_screen_url( $screen, $day = '' ) {
  */
 function jlife_challenges_signout_prompt( $back, $in_dialog ) {
 	/* translators: %s: the signed-in person's first name. */
-	$again  = sprintf( __( '%s, you will need a new email code to sign back in.', 'jlife-challenges' ), jlife_challenges_feed_name( get_current_user_id() ) );
+	$again  = sprintf( __( '%s, you will need a new emailed verification code to sign back in.', 'jlife-challenges' ), jlife_challenges_feed_name( get_current_user_id() ) );
 	$cancel = $in_dialog
 		? '<form method="dialog"><button class="jl-button" value="cancel" autofocus>' . esc_html__( 'Cancel', 'jlife-challenges' ) . '</button></form>'
 		: '<a class="jl-button" href="' . esc_url( $back ) . '">' . esc_html__( 'Cancel', 'jlife-challenges' ) . '</a>';
@@ -628,7 +628,7 @@ function jlife_challenges_render_no_day( $view ) {
 		case 'not_enrolled':
 			return '<h1>' . esc_html__( 'Welcome', 'jlife-challenges' ) . '</h1><p>'
 				. esc_html__( 'You have not joined the Marathon yet. Open the invite link your group shared with you, or read on your own.', 'jlife-challenges' ) . '</p>'
-				. '<p><a class="jl-button jl-primary" href="' . esc_url( home_url( '/join/' ) ) . '">' . esc_html__( 'I have an invite code', 'jlife-challenges' ) . '</a> '
+				. '<p><a class="jl-button jl-primary" href="' . esc_url( home_url( '/join/' ) ) . '">' . esc_html__( 'I have an invitation code', 'jlife-challenges' ) . '</a> '
 				. '<a class="jl-button" href="' . esc_url( add_query_arg( 'mode', 'solo', home_url( '/join/' ) ) ) . '">' . esc_html__( 'Read on my own', 'jlife-challenges' ) . '</a> '
 				. '<a class="jl-button" href="' . esc_url( add_query_arg( 'mode', 'start', home_url( '/join/' ) ) ) . '">' . esc_html__( 'Start a group', 'jlife-challenges' ) . '</a></p>'
 					. jlife_challenges_signin_recovery_html();

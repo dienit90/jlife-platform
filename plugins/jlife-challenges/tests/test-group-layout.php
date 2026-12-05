@@ -33,7 +33,7 @@ class Test_Group_Layout extends Jlife_Challenges_TestCase {
 				}
 				$picker .= '</nav>';
 			}
-			$jumps    = count( $view['groups'] ) < jlife_challenges_max_groups() ? '<p class="jl-group-jumps"><a href="#jl-start-group">Start a group</a> · <a href="#jl-join-group">Join with a code</a></p>' : '';
+			$jumps    = count( $view['groups'] ) < jlife_challenges_max_groups() ? '<p class="jl-group-jumps"><a href="#jl-start-group">Start a group</a> · <a href="#jl-join-group">Join with an invitation code</a></p>' : '';
 			$expected = '<h1>My Group</h1>' . $jumps . '<p class="jl-ok" role="status">You joined Synthetic joined group. Entries you saved before joining stay private unless you share them.</p><p class="jl-err" role="alert">Synthetic notice</p>'
 				. $picker . '<p class="jl-day">' . esc_html( $view['group_name'] ) . '</p>'
 				. '<p>What members chose to share from their daily reading. Only this group can see this. Points are personal and never shown here.</p>'

@@ -342,7 +342,7 @@ function jlife_auth_code_form( $email, $error = '', $join = array(), $notice = '
 	}
 	return '<h1>' . esc_html__( 'Check your email', 'jlife-auth' ) . '</h1>'
 		/* translators: %s: email address. */
-		. '<p>' . esc_html( sprintf( __( 'If %s can sign in, we just sent it a 6-digit code.', 'jlife-auth' ), $email ) ) . '</p>'
+		. '<p>' . esc_html( sprintf( __( 'If %s can sign in, we just sent it a 6-digit verification code.', 'jlife-auth' ), $email ) ) . '</p>'
 		. '<p class="jl-hint">' . esc_html(
 			sprintf(
 				/* translators: %d: minutes the code lasts. */
@@ -357,7 +357,7 @@ function jlife_auth_code_form( $email, $error = '', $join = array(), $notice = '
 		. '<input type="hidden" name="jl_lang" value="' . esc_attr( 0 === strpos( determine_locale(), 'vi' ) ? 'vi' : 'en' ) . '">'
 		. '<input type="hidden" name="redirect_to" value="' . esc_attr( jlife_auth_redirect_target() ) . '">'
 		. jlife_auth_join_hidden_inputs( $join )
-		. '<label for="jl-code">' . esc_html__( '6-digit code', 'jlife-auth' ) . '</label>'
+		. '<label for="jl-code">' . esc_html__( '6-digit verification code', 'jlife-auth' ) . '</label>'
 		. '<input id="jl-code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required autofocus>'
 		. '<button type="submit">' . esc_html__( 'Sign in', 'jlife-auth' ) . '</button></form>'
 		. jlife_auth_resend_form( $email, $join );
@@ -383,7 +383,7 @@ function jlife_auth_handle_resend() {
 	if ( is_wp_error( $sent ) ) {
 		jlife_auth_send_page( $title, jlife_auth_code_form( $email, $sent->get_error_message(), $join ) );
 	}
-	jlife_auth_send_page( $title, jlife_auth_code_form( $email, '', $join, __( 'We sent a new code.', 'jlife-auth' ) ) );
+	jlife_auth_send_page( $title, jlife_auth_code_form( $email, '', $join, __( 'We sent a new verification code.', 'jlife-auth' ) ) );
 }
 
 /**
@@ -427,10 +427,10 @@ function jlife_auth_join_result_html( $result, $next ) {
 	$out = '';
 	if ( ! empty( $result['waiting'] ) ) {
 		$out .= '<h1>' . esc_html__( 'You are on the list', 'jlife-auth' ) . '</h1>'
-			. '<p>' . esc_html__( 'Your account is ready. The Marathon starts Dec 20. We will sign you up for it, so there is nothing else to do. Sign in then with an emailed code.', 'jlife-auth' ) . '</p>';
+			. '<p>' . esc_html__( 'Your account is ready. The Marathon starts Dec 20. We will sign you up for it, so there is nothing else to do. Sign in then with an emailed verification code.', 'jlife-auth' ) . '</p>';
 	} elseif ( ! empty( $result['started'] ) ) {
 		$out .= '<h1>' . esc_html__( 'Your group is ready', 'jlife-auth' ) . '</h1>'
-			. '<p>' . esc_html__( 'Share the code or the link with the people you want to invite.', 'jlife-auth' ) . '</p>'
+			. '<p>' . esc_html__( 'Share the invitation code or the link with the people you want to invite.', 'jlife-auth' ) . '</p>'
 			. jlife_challenges_invite_reveal_html( (string) $result['started']['name'], (string) $result['started']['invite_code'], (int) ( $result['started']['id'] ?? 0 ) );
 	} else {
 		$out .= '<h1>' . esc_html__( 'You are signed in', 'jlife-auth' ) . '</h1>';
@@ -487,15 +487,15 @@ function jlife_auth_page_signin() {
  */
 function jlife_auth_signin_body( $error = '', $email = '' ) {
 	return '<h1>' . esc_html__( 'Sign in', 'jlife-auth' ) . '</h1>'
-		. '<p>' . esc_html__( 'Enter your email and we will send you a 6-digit code. No password needed.', 'jlife-auth' ) . '</p>'
+		. '<p>' . esc_html__( 'Enter your email and we will send you a 6-digit verification code. No password needed.', 'jlife-auth' ) . '</p>'
 		. jlife_auth_box( $error )
 		. '<form method="post" id="jl-form" novalidate>' . wp_nonce_field( 'jlife_auth_signin', '_jlife_auth', true, false )
 		. '<input type="hidden" name="step" value="request"><input type="hidden" name="redirect_to" value="' . esc_attr( jlife_auth_redirect_target() ) . '">'
 		. '<input type="hidden" name="jl_lang" value="' . esc_attr( 0 === strpos( determine_locale(), 'vi' ) ? 'vi' : 'en' ) . '">'
 		. '<label for="jl-email">' . esc_html__( 'Email', 'jlife-auth' ) . '</label>'
 		. '<input id="jl-email" type="email" name="email" value="' . esc_attr( $email ) . '" autocomplete="email" required autofocus>'
-		. '<button type="submit">' . esc_html__( 'Send my code', 'jlife-auth' ) . '</button></form>'
-		. '<p><a href="' . esc_url( jlife_auth_keep_lang( home_url( '/join/' ) ) ) . '">' . esc_html__( 'New here? Join with a group invite code, read on your own, or start a group.', 'jlife-auth' ) . '</a></p>';
+		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>'
+		. '<p><a href="' . esc_url( jlife_auth_keep_lang( home_url( '/join/' ) ) ) . '">' . esc_html__( 'New here? Join with a group invitation code, read on your own, or start a group.', 'jlife-auth' ) . '</a></p>';
 }
 
 /**
@@ -533,27 +533,27 @@ function jlife_auth_join_form( $mode, $input, $error = '' ) {
 	$join = jlife_auth_keep_lang( home_url( '/join/' ) );
 	if ( 'solo' === $mode ) {
 		$head = '<h1>' . esc_html__( 'Read the Bible Marathon on my own', 'jlife-auth' ) . '</h1>'
-			. '<p>' . esc_html__( 'No group needed. Your SOAP entries are private. You can join a group later with an invite code.', 'jlife-auth' ) . '</p>';
+			. '<p>' . esc_html__( 'No group needed. Your SOAP entries are private. You can join a group later with an invitation code.', 'jlife-auth' ) . '</p>';
 	} elseif ( 'wait' === $mode ) {
 		$head = '<h1>' . esc_html__( "I'll start Dec 20", 'jlife-auth' ) . '</h1>'
 			. '<p>' . esc_html__( 'Skip the practice period. We will create your account now and sign you up for the Marathon that starts Dec 20. Nothing is shared and you will not be emailed until you choose.', 'jlife-auth' ) . '</p>';
 	} elseif ( 'start' === $mode ) {
 		$head = '<h1>' . esc_html__( 'Start a group', 'jlife-auth' ) . '</h1>'
-			. '<p>' . esc_html__( 'For adults (18 or older). Name your group, and you will get an invite code and link to share with friends or the people you mentor. As the starter you can make a new code later; you do not see anyone else\'s SOAP.', 'jlife-auth' ) . '</p>';
+			. '<p>' . esc_html__( 'For adults (18 or older). Name your group, and you will get a group invitation code (letters and numbers) and a link to share with friends or the people you mentor. As the starter you can make a new code later; you do not see anyone else\'s SOAP.', 'jlife-auth' ) . '</p>';
 	} elseif ( ! empty( $in['invited'] ) ) {
 		$head = '<h1>' . esc_html__( "You've been invited to a group", 'jlife-auth' ) . '</h1>'
-			. '<p>' . esc_html__( "Enter your information below. We'll email you a verification code to join the group.", 'jlife-auth' ) . '</p>';
+			. '<p>' . esc_html__( "Enter your information below. We'll email you a 6-digit verification code to join the group.", 'jlife-auth' ) . '</p>';
 	} else {
 		$head = '<h1>' . esc_html__( 'Join the Bible Marathon', 'jlife-auth' ) . '</h1>';
 	}
-	$code  = 'invite' === $mode ? '<label for="jl-invite">' . esc_html__( 'Group invite code', 'jlife-auth' ) . '</label>'
+	$code  = 'invite' === $mode ? '<label for="jl-invite">' . esc_html__( 'Group invitation code (letters and numbers)', 'jlife-auth' ) . '</label>'
 		. '<input id="jl-invite" type="text" name="invite_code" value="' . esc_attr( $in['invite_code'] ) . '" autocapitalize="characters" required>' : '';
 	$code .= 'start' === $mode ? '<label for="jl-group">' . esc_html__( 'Group name', 'jlife-auth' ) . '</label>'
 		. '<input id="jl-group" type="text" name="group_name" value="' . esc_attr( $in['group_name'] ) . '" maxlength="' . (int) JLIFE_CHALLENGES_GROUP_NAME_MAX . '" autocomplete="off" required>' : '';
 
 	// The other two ways in.
 	$links = array(
-		'invite' => '<a href="' . esc_url( $join ) . '">' . esc_html__( 'I have an invite code', 'jlife-auth' ) . '</a>',
+		'invite' => '<a href="' . esc_url( $join ) . '">' . esc_html__( 'I have an invitation code', 'jlife-auth' ) . '</a>',
 		'solo'   => '<a href="' . esc_url( add_query_arg( 'mode', 'solo', $join ) ) . '">' . esc_html__( 'Read on my own', 'jlife-auth' ) . '</a>',
 		'start'  => '<a href="' . esc_url( add_query_arg( 'mode', 'start', $join ) ) . '">' . esc_html__( 'Start a group', 'jlife-auth' ) . '</a>',
 	);
@@ -581,7 +581,7 @@ function jlife_auth_join_form( $mode, $input, $error = '' ) {
 		. '<small id="jl-lang-note">' . esc_html__( 'This is the language of this app and of your emails.', 'jlife-auth' ) . '</small>'
 		. ( 'wait' === $mode || ! jlife_auth_reminder_optin_offered() ? '' : '<label><input type="checkbox" name="reminders" value="1"' . checked( '' !== (string) $in['reminders'], true, false ) . '> ' . esc_html__( 'Email me each morning\'s reading', 'jlife-auth' ) . '</label>'
 		. '<small>' . esc_html__( 'Optional. We write in the language you chose above. You can turn it off at any time.', 'jlife-auth' ) . '</small>' )
-		. '<button type="submit">' . esc_html__( 'Send my code', 'jlife-auth' ) . '</button></form>'
+		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>'
 		// With JavaScript, choosing a language in the field also switches this page at once (it presses the language button); without it, the page follows after the next step.
 		. '<script>(function(){var s=document.getElementById("jl-lang");if(s){s.addEventListener("change",function(){var b=document.querySelector(\'button[name=jl_relang][value="\'+(s.value==="vi"?"vi":"en")+\'"]\');if(b){b.click();}});}})();</script>'
 		. $swap
@@ -796,7 +796,7 @@ function jlife_auth_signed_in_join_payload( $user_id, $mode, $in ) {
 	$name = '';
 	if ( 'start' === $mode ) {
 		if ( 'adult' !== $band ) {
-			return new WP_Error( 'jlife_auth_minor_cannot_start', __( 'Only adults (18 or older) can start a group. You can join a group with an invite code, or read on your own.', 'jlife-auth' ) );
+			return new WP_Error( 'jlife_auth_minor_cannot_start', __( 'Only adults (18 or older) can start a group. You can join a group with an invitation code, or read on your own.', 'jlife-auth' ) );
 		}
 		if ( ! function_exists( 'jlife_challenges_open_campaign' ) || ! jlife_challenges_open_campaign() ) {
 			return new WP_Error( 'jlife_auth_no_campaign', __( 'There is no Marathon open to join right now. Please try again later.', 'jlife-auth' ) );

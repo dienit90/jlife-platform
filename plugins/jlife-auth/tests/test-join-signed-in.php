@@ -394,7 +394,7 @@ class Test_Join_Signed_In extends WP_UnitTestCase {
 				'invite_code' => 'WRONG99',
 			)
 		)['page'];
-		$this->assertStringContainsString( 'That invite code is not valid.', $page );
+		$this->assertStringContainsString( 'That group invitation code is not valid.', $page );
 		$this->assertStringContainsString( 'name="step" value="signed_in"', $page, 'the form again' );
 		$this->assertSame( 1, (int) get_transient( 'jlife_chal_join_tries_' . $me ) );
 		$this->assertSame( array(), $this->groups_of( $me ) );
@@ -417,7 +417,7 @@ class Test_Join_Signed_In extends WP_UnitTestCase {
 				'invite_code' => $group['invite_code'],
 			)
 		)['page'];
-		$this->assertStringContainsString( 'That invite code is not valid.', $page );
+		$this->assertStringContainsString( 'That group invitation code is not valid.', $page );
 		$this->assertSame( array(), jlife_challenges_active_memberships( $old, $me ) );
 		$this->assertNull( jlife_challenges_get_enrollment( $old, $me ) );
 	}

@@ -131,14 +131,14 @@ function jlife_auth_start_join( $input, $ip = '' ) {
 	} elseif ( 'start' === $mode ) {
 		// Adults only. This is checked again, on the stored age band, when the group is made.
 		if ( 'adult' !== $band ) {
-			return new WP_Error( 'jlife_auth_minor_cannot_start', __( 'Only adults (18 or older) can start a group. You can join a group with an invite code, or read on your own.', 'jlife-auth' ) );
+			return new WP_Error( 'jlife_auth_minor_cannot_start', __( 'Only adults (18 or older) can start a group. You can join a group with an invitation code, or read on your own.', 'jlife-auth' ) );
 		}
 		$group_name = jlife_challenges_clean_group_name( (string) ( $input['group_name'] ?? '' ) );
 		if ( is_wp_error( $group_name ) ) {
 			return $group_name;
 		}
 	} elseif ( 'solo' !== $mode && ( ! function_exists( 'jlife_challenges_joinable_group_for_invite' ) || ! jlife_challenges_joinable_group_for_invite( $code ) ) ) {
-		return new WP_Error( 'jlife_invite_invalid', __( 'That invite code is not valid. Please ask your group for a new one.', 'jlife-auth' ) );
+		return new WP_Error( 'jlife_invite_invalid', __( 'That group invitation code is not valid. Please ask your group for a new one.', 'jlife-auth' ) );
 	}
 	return jlife_auth_request_code(
 		(string) ( $input['email'] ?? '' ),
@@ -213,7 +213,7 @@ function jlife_auth_complete( $email, $code ) {
 	$user  = get_user_by( 'email', $email );
 	if ( $user && ! jlife_auth_email_code_allowed( $user->ID ) ) {
 		// Checked again here: an account that became staff after the code was sent cannot use it (the code is already spent).
-		return new WP_Error( 'jlife_auth_code', __( 'That code is not valid. Please check it or ask for a new one.', 'jlife-auth' ) );
+		return new WP_Error( 'jlife_auth_code', __( 'That verification code is not valid. Please check it or ask for a new one.', 'jlife-auth' ) );
 	}
 
 	if ( 'signin' === $checked['purpose'] ) {
@@ -222,7 +222,7 @@ function jlife_auth_complete( $email, $code ) {
 			'purpose'     => 'signin',
 			'notice'      => '',
 			'notice_code' => '',
-		) : new WP_Error( 'jlife_auth_code', __( 'That code is not valid. Please check it or ask for a new one.', 'jlife-auth' ) );
+		) : new WP_Error( 'jlife_auth_code', __( 'That verification code is not valid. Please check it or ask for a new one.', 'jlife-auth' ) );
 	}
 
 	$payload = (array) $checked['payload'];

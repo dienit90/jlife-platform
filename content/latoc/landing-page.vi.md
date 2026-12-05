@@ -103,8 +103,8 @@ Vài câu chân thật là đủ. Không cần phải viết cho "đúng".
 **Nút 2:** Lập một nhóm -> `/join/?mode=start&lang=vi`
 *Chữ nhỏ:* Dành cho người lớn. Nhận đường dẫn mời để cùng đọc với bạn bè, gia đình hoặc những người bạn đang dìu dắt.
 
-**Nút 3:** Tôi có mã mời -> `/join/?lang=vi`
-*Chữ nhỏ:* Có người mời bạn? Nhập mã của họ để vào nhóm.
+**Nút 3:** Tôi có mã tự mời nhóm -> `/join/?lang=vi`
+*Chữ nhỏ:* Có người mời bạn? Nhập mã tự mời nhóm của họ (gồm chữ cái và chữ số) để vào nhóm.
 
 **Ghi chú dưới các nút:** Bạn có thể tham gia tối đa ba nhóm, ví dụ một nhóm bạn hướng dẫn và một nhóm với bạn bè. Việc chia sẻ suy ngẫm với nhóm luôn do bạn chọn, từng nhóm một.
 

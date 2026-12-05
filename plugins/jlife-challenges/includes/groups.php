@@ -369,7 +369,7 @@ function jlife_challenges_invite_expiry_for_campaign( $campaign ) {
  * @return WP_Error
  */
 function jlife_challenges_invite_save_error() {
-	return new WP_Error( 'jlife_invite_save_failed', __( 'We could not save a new invite code, so nothing was changed. Any code you already have still works. Please try again in a moment.', 'jlife-challenges' ) );
+	return new WP_Error( 'jlife_invite_save_failed', __( 'We could not save a new invitation code, so nothing was changed. Any code you already have still works. Please try again in a moment.', 'jlife-challenges' ) );
 }
 
 /**
@@ -515,7 +515,7 @@ function jlife_challenges_start_blocker( $user_id ) {
 		return jlife_challenges_denied();
 	}
 	if ( 'adult' !== $e['age_band'] ) {
-		return new WP_Error( 'jlife_minor_cannot_start', __( 'Only adults (18 or older) can start a group. You can join a group with an invite code, or read on your own.', 'jlife-challenges' ) );
+		return new WP_Error( 'jlife_minor_cannot_start', __( 'Only adults (18 or older) can start a group. You can join a group with an invitation code, or read on your own.', 'jlife-challenges' ) );
 	}
 	if ( jlife_challenges_started_count( $user_id, (int) $campaign['id'] ) >= jlife_challenges_max_started_groups() ) {
 		return new WP_Error(
@@ -633,7 +633,7 @@ function jlife_challenges_start_group( $user_id, $name ) {
 			return jlife_challenges_group_cleanup_error();
 		}
 		if ( 'jlife_invite_save_failed' === $code->get_error_code() ) {
-			return new WP_Error( 'jlife_invite_save_failed', __( 'We could not start your group because its invite code could not be saved. Nothing was created. Please try again in a moment.', 'jlife-challenges' ) );
+			return new WP_Error( 'jlife_invite_save_failed', __( 'We could not start your group because its invitation code could not be saved. Nothing was created. Please try again in a moment.', 'jlife-challenges' ) );
 		}
 		return $code;
 	}
@@ -847,12 +847,12 @@ function jlife_challenges_join_with_code( $user_id, $code, $age_band ) {
 	$key   = 'jlife_chal_join_tries_' . (int) $user_id;
 	$tries = (int) get_transient( $key );
 	if ( $tries >= JLIFE_CHALLENGES_JOIN_TRIES ) {
-		return new WP_Error( 'jlife_join_rate', __( 'Too many codes were tried. Please wait an hour, or ask your group for a new one.', 'jlife-challenges' ) );
+		return new WP_Error( 'jlife_join_rate', __( 'Too many invitation codes were tried. Please wait an hour, or ask your group for a new one.', 'jlife-challenges' ) );
 	}
 	$group = jlife_challenges_joinable_group_for_invite( $code );
 	if ( ! $group ) {
 		set_transient( $key, $tries + 1, HOUR_IN_SECONDS );
-		return new WP_Error( 'jlife_invite_invalid', __( 'That invite code is not valid. Please ask your group for a new one.', 'jlife-challenges' ) );
+		return new WP_Error( 'jlife_invite_invalid', __( 'That group invitation code is not valid. Please ask your group for a new one.', 'jlife-challenges' ) );
 	}
 	$opened = jlife_challenges_open_enrollment( $user_id, (int) $group['campaign_id'], $age_band );
 	if ( is_wp_error( $opened ) ) {

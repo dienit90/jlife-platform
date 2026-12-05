@@ -289,7 +289,7 @@ function jlife_challenges_unsubscribe_body( $req, $query ) {
 			home_url( '/unsubscribe/' )
 		);
 		return '<section class="jl-confirm"><h1>' . esc_html__( 'Stop the daily reading emails?', 'jlife-challenges' ) . '</h1>'
-			. '<p>' . esc_html__( 'You will no longer get the morning reading by email. This does not affect your sign-in codes or your account.', 'jlife-challenges' ) . '</p>'
+			. '<p>' . esc_html__( 'You will no longer get the morning reading by email. This does not affect your verification codes or your account.', 'jlife-challenges' ) . '</p>'
 			. '<form method="post" action="' . esc_url( $action ) . '"><input type="hidden" name="jl_unsubscribe" value="1">'
 			. '<button type="submit" class="jl-button jl-primary">' . esc_html__( 'Stop the emails', 'jlife-challenges' ) . '</button></form></section>';
 	}

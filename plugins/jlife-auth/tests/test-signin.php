@@ -126,8 +126,23 @@ class Test_Signin extends WP_UnitTestCase {
 		$sent = $this->sent();
 		$body = end( $sent )['body'];
 		$this->assertStringNotContainsString( 'http', $body, 'no sign-in link in the email' );
+		$this->assertStringContainsString( 'Your 6-digit verification code is: ' . $code, $body, 'the email names the verification code' );
+		$this->assertStringEndsWith( ' verification code', end( $sent )['subject'] );
 		$stored = get_transient( jlife_auth_code_key( 'member@example.test' ) );
 		$this->assertStringNotContainsString( $code, wp_json_encode( $stored ), 'only a hash is stored' );
+	}
+
+	/**
+	 * #350: the two kinds of code are named apart, in both languages.
+	 */
+	public function test_code_terminology_catalog() {
+		$vi = require dirname( __DIR__ ) . '/languages/jlife-auth-vi.l10n.php';
+		$m  = $vi['messages'];
+		$this->assertSame( 'Mã số xác nhận %s của bạn', $m['Your %s verification code'] );
+		$this->assertSame( 'Gửi mã số xác nhận', $m['Send verification code'] );
+		$this->assertSame( 'Mã tự mời nhóm (gồm chữ cái và chữ số)', $m['Group invitation code (letters and numbers)'] );
+		$this->assertStringContainsString( '6-digit verification code', jlife_auth_join_form( 'invite', array( 'invited' => true ), '' ) );
+		$this->assertStringContainsString( 'Group invitation code (letters and numbers)', jlife_auth_join_form( 'invite', array(), '' ) );
 	}
 
 	/**
@@ -202,7 +217,7 @@ class Test_Signin extends WP_UnitTestCase {
 		$this->assertSame( 30, jlife_auth_ip_limit() );
 		$this->assert_ip_allows( '203.0.113.9', 30 );
 		$this->assertSame(
-			'Too many code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.',
+			'Too many verification code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.',
 			jlife_auth_request_code( 'again@example.test', 'signin', array(), '203.0.113.9' )->get_error_message()
 		);
 		$this->assertTrue( jlife_auth_request_code( 'elsewhere@example.test', 'signin', array(), '203.0.113.10' ), 'another network is unaffected' );
@@ -348,8 +363,8 @@ class Test_Signin extends WP_UnitTestCase {
 	 */
 	public function test_rate_limit_message_has_vietnamese() {
 		$vi = require dirname( __DIR__ ) . '/languages/jlife-auth-vi.l10n.php';
-		$this->assertArrayHasKey( 'Too many code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.', $vi['messages'] );
-		$this->assertStringContainsString( 'mã số xác nhận', $vi['messages']['Too many code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.'] );
+		$this->assertArrayHasKey( 'Too many verification code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.', $vi['messages'] );
+		$this->assertStringContainsString( 'mã số xác nhận', $vi['messages']['Too many verification code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.'] );
 	}
 
 	/**

@@ -53,7 +53,7 @@ On the first run after this change (and only then) it creates two **drafts**, bo
 
 - **Copy:** only the "Page copy" and "CTA block" sections of `landing-page.md` and `landing-page.vi.md`. Reviewer notes, PENDING/decision blockquotes, translator notes, the logo section and the unapproved acknowledgement line are **not** included (add the acknowledgement in wp-admin once its wording is approved).
 - **The Vietnamese is an unreviewed, machine-assisted draft.** The translator must review it before it is published.
-- **CTA routes:** the buttons use the real [#112](https://github.com/i12know/jlife-platform/issues/112) routes, in both the hero and the final call: "Read on my own" is `/join/?mode=solo`, "Start a group" is `/join/?mode=start`, "I have an invite code" is `/join/`, and "Sign in" is `/signin/`. The Vietnamese page adds `lang=vi` to each (the app screens show Vietnamese only when the URL says so; without it a Vietnamese visitor lands on an English form). The seed holds no hidden notes. Seeding is unchanged: these links only apply to a first seed; see "Owner step" below for pages that already exist.
+- **CTA routes:** the buttons use the real [#112](https://github.com/i12know/jlife-platform/issues/112) routes, in both the hero and the final call: "Read on my own" is `/join/?mode=solo`, "Start a group" is `/join/?mode=start`, "I have an invitation code" is `/join/`, and "Sign in" is `/signin/`. The Vietnamese page adds `lang=vi` to each (the app screens show Vietnamese only when the URL says so; without it a Vietnamese visitor lands on an English form). The seed holds no hidden notes. Seeding is unchanged: these links only apply to a first seed; see "Owner step" below for pages that already exist.
 - **No logo:** none is checked in. Add the approved logo in the editor (an Image block at the top, with the alt text from `design/latoc/brand-guidelines.md`).
 - The page title is the theme's single h1; the content starts at h2.
 
@@ -70,7 +70,7 @@ The seed is applied once and never overwrites an edit, so the seeded pages that 
 |---|---|---|
 | Read on my own / Đọc một mình | `/join/?mode=solo` | `/join/?mode=solo&lang=vi` |
 | Start a group / Lập một nhóm | `/join/?mode=start` | `/join/?mode=start&lang=vi` |
-| I have an invite code / Tôi có mã mời | `/join/` | `/join/?lang=vi` |
+| I have an invitation code / Tôi có mã tự mời nhóm | `/join/` | `/join/?lang=vi` |
 | Sign in / Đăng nhập (text link) | `/signin/` | `/signin/?lang=vi` |
 
 Check afterwards: from `/vi/` every sign-up button opens a Vietnamese form, and from `/` an English one. The old hidden `TODO(#112)` notes, if the page has them, can be deleted (they are invisible Custom HTML blocks).

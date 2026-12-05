@@ -412,7 +412,7 @@ class Test_Persistent_Invites extends Jlife_Challenges_TestCase {
 		$this->assertStringNotContainsString( 'confirm=reset', $page, 'no routine reset on My Group' );
 		$this->assertStringNotContainsString( 'This is the only time we show the code', $page );
 		$confirm = jlife_challenges_group_confirm( $view, 'reset' );
-		$this->assertStringContainsString( 'Make a new invite code for Mine?', $confirm );
+		$this->assertStringContainsString( 'Make a new invitation code for Mine?', $confirm );
 		$this->assertStringContainsString( 'name="jl_reset_token"', $confirm );
 		jlife_challenges_group_body( $view );
 		$this->assertSame( $before, $this->group( $r['id'] ), 'nothing rotated' );
@@ -642,7 +642,7 @@ class Test_Persistent_Invites extends Jlife_Challenges_TestCase {
 		$this->assertNull( jlife_challenges_get_invite_for_starter( $u, $r['id'] ) );
 		$before = $this->group( $r['id'] );
 		$page   = jlife_challenges_group_body( jlife_challenges_group_view( $u, $r['id'] ) );
-		$this->assertStringContainsString( 'invite code no longer works', $page );
+		$this->assertStringContainsString( 'invitation code no longer works', $page );
 		$this->assertStringNotContainsString( 'but it still works', $page );
 		$this->assertStringContainsString( 'confirm=reset', $page );
 		$this->assertStringNotContainsString( $r['invite_code'], $page, 'a code that does not work is never shown' );
@@ -655,7 +655,7 @@ class Test_Persistent_Invites extends Jlife_Challenges_TestCase {
 		unload_textdomain( 'jlife-challenges', true );
 		try {
 			$vi = jlife_challenges_group_body( jlife_challenges_group_view( $u, $r['id'] ) );
-			$this->assertStringContainsString( 'Mã mời của nhóm này không còn dùng được nữa', $vi );
+			$this->assertStringContainsString( 'Mã tự mời của nhóm này không còn dùng được nữa', $vi );
 			$this->key = self::test_key( "\x02" );
 			$this->set_group( $r['id'], array( 'invite_hash' => jlife_challenges_hash_invite( $r['invite_code'] ) ) );
 			$vi = jlife_challenges_group_body( jlife_challenges_group_view( $u, $r['id'] ) );
