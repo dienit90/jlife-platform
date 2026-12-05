@@ -12,7 +12,7 @@ $wpdb->insert( jlife_challenges_table( 'campaigns' ), array( 'campaign_key' => '
 $campaign = (int) $wpdb->insert_id;
 $wpdb->insert( jlife_challenges_table( 'groups' ), array( 'campaign_id' => $campaign, 'name' => 'CI group', 'created' => $now ) );
 // Invite-code cases the v15 (extend-only expiry) and v16 (invite_secret) migrations act on.
-// Hashes are fake fixed values, never real codes; the shell test reads them back via test-upgrade-groups.php.
+// Hashes are fake fixed values, never real codes; the shell test reads them back with direct SQL.
 $ts = static function ( int $offset ): string { return gmdate( 'Y-m-d H:i:s', time() + $offset ); };
 $cases = array(
 	'CI invite valid-earlier'  => array( 'active', 'a1', $ts( 10 * DAY_IN_SECONDS ) ),     // extended to the campaign end.
