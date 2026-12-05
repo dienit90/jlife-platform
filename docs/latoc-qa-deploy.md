@@ -33,10 +33,16 @@ Nothing moves to `main` or production automatically.
    - any branch other than `latoc-ux` or `main`;
    - a SHA that is not on that branch;
    - a SHA without a successful CI run;
-   - a SHA older than the upgrade tooling.
+   - a SHA older than the upgrade tooling;
+   - a SHA whose deploy tooling (`bin/latoc/`) is not byte-identical to
+     `main`. The guards that keep QA away from production run on the shared
+     host from that folder, so they must be the reviewed `main` version.
+     Tooling changes go to `main` first; then update `latoc-ux` from `main`.
 5. **Approve** the `latoc-qa` environment when GitHub asks (Review
    deployments → Approve).
-6. Wait for **Upgrade latoc-qa** to finish (usually a few minutes).
+6. Wait for **Upgrade latoc-qa** to finish (usually a few minutes). The run
+   is green only if the host reports `"result":"upgraded"` or
+   `"result":"already-deployed"`. Any refusal or failure turns it red.
 
 Only one QA deployment runs at a time; a second one waits. A running upgrade
 is never cancelled by a new request.
@@ -46,7 +52,8 @@ is never cancelled by a new request.
 On the QA host, with the QA-only credentials:
 
 1. **Checks the target before touching anything**: QA URL, installation ID,
-   PHP 8.4, its receipt and ownership marker, that the database belongs to
+   PHP 8.4, enough free disk space for the backup (three times its estimated
+   size), its receipt and ownership marker, that the database belongs to
    this installation, that installed code matches the last verified receipt,
    and that the new build changes only the application (not the URL, paths,
    database, PHP, administrator, access or mail policy, WordPress core or
@@ -79,6 +86,9 @@ stay off. The QA mail policy (testers may invite testers, #332) is left as is.
 
 ## If it fails
 
+- **"Not enough free space for the pre-upgrade backup"**: nothing changed.
+  QA shares disk space with production on this account. Free space (see
+  backup retention below) and run again.
 - **"Refused" before the backup**: nothing changed. Read the reason, fix the
   cause (wrong SHA, CI, receipt or configuration drift), run again.
 - **"Pre-upgrade backup failed"**: nothing changed; the site reopened. Check
@@ -112,11 +122,47 @@ failed phase, and the backup name from the log.
   acceptable for QA (synthetic data plus test rounds); it is not a
   production procedure.
 
+## Backup retention
+
+Every upgrade keeps a full backup (database, document root, photos, state)
+named `qa-<sha12>-<run>-<attempt>` in the QA backups folder, on disk space
+shared with production. Nothing prunes them automatically.
+
+- Keep at least the **latest verified** backup and the one taken before the
+  current deployment.
+- Delete older QA backups only with the **owner's approval**, privately, and
+  record what was deleted. Never touch production's backups.
+- Check free space before each QA round; the upgrade refuses below three
+  times the estimated backup size.
+
+## Before the first QA run (before the Dec 14 rehearsal)
+
+The owner's conditions for hosted QA upgrades before the #324 Phase 2 restore
+rehearsal:
+
+1. **Written owner OK** that QA may stay in maintenance until after the
+   rehearsal if an upgrade can't be resumed.
+2. **Private hosted preflight**: the bundle directory in the QA
+   configuration exists; its content profile names only files the payload
+   carries; the receipt's `code_sha256` matches the current document root
+   (run `installer.php verify`); and there is enough **free disk space**.
+3. **A copy of the current QA database stored off the host**, apart from the
+   installer's own backup.
+4. **First run with `ref=main`** at the tip after this tooling merges: a
+   tooling-only upgrade with no new schema. Check its receipt. Only then
+   deploy a `latoc-ux` commit that carries schema changes.
+5. Tell testers about the window; invite no external testers until that run
+   is verified.
+6. Provision the QA **invite key** only after that first run is verified, so
+   each problem traces to one change.
+
 ## Keep `latoc-ux` current with `main`
 
 - After anything merges to `main`, open a PR `main` → `latoc-ux` (or merge
   `main` into `latoc-ux` through a PR), resolve conflicts there, and let CI
   run. Do this at least before each QA round.
+- `bin/latoc/` must stay identical to `main`: the QA gate refuses a commit
+  whose deploy tooling differs. Change that folder only through `main`.
 - Watch **schema versions**: if both branches bump
   `JLIFE_CHALLENGES_DB_VERSION`, renumber in the PR so one version means one
   schema, and re-run CI.

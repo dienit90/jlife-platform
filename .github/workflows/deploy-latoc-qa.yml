@@ -30,6 +30,12 @@ concurrency:
   group: deploy-latoc-qa
   cancel-in-progress: false
 
+# bash with -eo pipefail for every step: a failing command in a pipeline
+# (ssh ... | tee) must fail the step (#337 review B1).
+defaults:
+  run:
+    shell: bash
+
 env:
   QA_URL: https://latoc-qa.vayhub.org
   QA_PHP: '8.4'
@@ -42,6 +48,8 @@ jobs:
     permissions:
       contents: read
       actions: read
+    outputs:
+      tools_tree: ${{ steps.tools.outputs.tools_tree }}
     steps:
       - name: Verify the request
         env:
@@ -81,6 +89,33 @@ jobs:
             echo "- CI: passed"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Full history of this repository only; nothing from the checkout is executed.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require deploy tooling identical to main
+        id: tools
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          # The host-side guards (qa-deploy.sh, installer.php, wordpress.php,
+          # runtime.php) run from the deployed commit's bin/latoc. QA shares a
+          # hosting account with production (D9), so that tooling must be exactly
+          # the reviewed version on main this workflow runs from (#337 review B2).
+          set -euo pipefail
+          die() { echo "::error::$*"; exit 1; }
+          trusted="$(git rev-parse --verify --quiet "$GITHUB_SHA:bin/latoc")" || die "main ($GITHUB_SHA) has no bin/latoc."
+          requested="$(git rev-parse --verify --quiet "$SHA:bin/latoc")" || die "$SHA has no bin/latoc (or is not in this repository)."
+          if [ "$requested" != "$trusted" ]; then
+            git diff --stat "$GITHUB_SHA" "$SHA" -- bin/latoc || true
+            die "bin/latoc at $SHA differs from main ($GITHUB_SHA). Deploy tooling changes go through main first; then update latoc-ux from main."
+          fi
+          echo "tools_tree=$trusted" >> "$GITHUB_OUTPUT"
+          echo "Deploy tooling identical to main: tree $trusted"
+          echo "- Deploy tooling: identical to main (\`bin/latoc\` tree \`$trusted\`)" >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
     name: Upgrade latoc-qa
     needs: gate
@@ -102,8 +137,12 @@ jobs:
         env:
           SHA: ${{ inputs.sha }}
           REF: ${{ inputs.ref }}
+          TOOLS_TREE: ${{ needs.gate.outputs.tools_tree }}
         run: |
+          set -euo pipefail
           [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "::error::Checked out commit differs from $SHA"; exit 1; }
+          [ -n "$TOOLS_TREE" ] && [ "$(git rev-parse HEAD:bin/latoc)" = "$TOOLS_TREE" ] \
+            || { echo "::error::bin/latoc in the checkout is not the tooling the gate matched to main."; exit 1; }
           echo "Deploying ref=$REF sha=$SHA to $QA_URL"
 
       - name: Build the upgrade payload
@@ -171,7 +210,16 @@ jobs:
           } | ssh latoc-qa 'umask 077; cat > ~/.latoc-qa-deploy/deploy.env'
 
       - name: Back up, upgrade and verify on the QA host
-        run: ssh latoc-qa 'bash ~/.latoc-qa-deploy/qa-deploy.sh 2>&1' | tee "$RUNNER_TEMP/remote.txt"
+        run: |
+          # pipefail: a refused or failed host run fails this step even through tee.
+          set -euo pipefail
+          ssh latoc-qa 'bash ~/.latoc-qa-deploy/qa-deploy.sh 2>&1' | tee "$RUNNER_TEMP/remote.txt"
+          # Only an explicit success line from the installer counts (#337 review B1).
+          result="$(grep '^Result: ' "$RUNNER_TEMP/remote.txt" | tail -n 1 || true)"
+          case "$result" in
+            'Result: {"result":"upgraded",'*|'Result: {"result":"already-deployed",'*) echo "Host reported success." ;;
+            *) echo "::error::The QA host did not report a completed upgrade. Treat QA as down until checked (runbook: failure handoff)."; exit 1 ;;
+          esac
 
       - name: Check restricted access from outside
         run: |

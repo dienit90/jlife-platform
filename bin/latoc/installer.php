@@ -420,6 +420,28 @@ function sync_plugin(array $c, string $plugin, string $archive): void {
     prune_empty_directories($base);
 }
 /** Test-only interruption, honoured only for a local .test rehearsal configuration. */
+function directory_bytes(string $dir): int {
+    $total=0; foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir,FilesystemIterator::SKIP_DOTS)) as $file) { if($file->isFile() && !$file->isLink()) { $total+=$file->getSize(); } } return $total;
+}
+function database_bytes(array $c): int {
+    $db=database($c); $like=str_replace('_','\\_',$c['database']['prefix']).'%';
+    try { $s=$db->prepare('SELECT COALESCE(SUM(data_length+index_length),0) FROM information_schema.tables WHERE table_schema=? AND table_name LIKE ?'); require_ok($s!==false,'Cannot measure the database; refused.'); $name=$c['database']['name']; $s->bind_param('ss',$name,$like); $s->execute(); return (int)$s->get_result()->fetch_row()[0]; }
+    finally { $db->close(); }
+}
+/**
+ * Free-space preflight for the pre-upgrade backup. The backups share a disk
+ * (and, on shared hosting, a quota) with other sites, so require three times
+ * the uncompressed estimate: two database exports, the document root, photos
+ * and private state. Refuses before maintenance or any write.
+ */
+function check_backup_space(array $c): void {
+    $estimate=2*database_bytes($c)+directory_bytes($c['root'])+directory_bytes($c['photos'])+directory_bytes($c['state']);
+    $free=disk_free_space($c['backups']);
+    if(($c['local_http'] ?? false)===true && getenv('LATOC_TEST_FREE_BYTES')!==false) { $free=(float)getenv('LATOC_TEST_FREE_BYTES'); }
+    require_ok($free!==false,'Cannot read free space for the backup location; nothing changed.');
+    $mb=static fn(float $b): string => (string)(int)ceil($b/1048576);
+    require_ok($free>=3*$estimate,'Not enough free space for the pre-upgrade backup: need '.$mb(3*$estimate).' MB (3x the '.$mb($estimate).' MB estimate), '.$mb($free).' MB free. Free space (owner-approved pruning of old QA backups) first; nothing changed.');
+}
 function test_interrupt(array $c, string $point): void {
     if(($c['local_http'] ?? false)===true && getenv('LATOC_TEST_INTERRUPT')===$point) { throw new RuntimeException('Synthetic test interruption at '.$point.'.'); }
 }
@@ -515,6 +537,7 @@ function upgrade(array $c, array $o): void {
         echo json_encode(['result'=>'already-deployed','application_commit'=>$j['application_commit'],'ref'=>$o['deploy-ref'],'php'=>$j['web']['php'],'schema'=>installed_schema($c),'smoke_checks'=>count($passed)])."\n"; return;
     }
     // 4. Verified matched backup while web requests are held. Stop on any failure.
+    check_backup_space($c);
     $u=['status'=>'in-progress','completed'=>[],'started_at'=>gmdate('c'),'deploy'=>['ref'=>$o['deploy-ref'],'sha'=>$o['deploy-sha']],
         'from'=>['config_sha256'=>$c['_config_hash'],'manifest_sha256'=>$c['manifest_sha256'],'application_commit'=>$j['application_commit'] ?? null,'code_sha256'=>$j['code_sha256'],'installer_code_sha256'=>$j['installer_code_sha256'] ?? null],
         'to'=>['config_sha256'=>$n['_config_hash'],'manifest_sha256'=>$n['manifest_sha256'],'application_commit'=>$n['_manifest']['application_commit'],'installer_code_sha256'=>installer_hash()],

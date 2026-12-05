@@ -175,6 +175,8 @@ chmod 700 "$W/backups"
 unchanged "$S0" "backup location failure"
 LATOC_TEST_INTERRUPT=backup refuse "backup interrupted" "Pre-upgrade backup failed" upgrade "$NEXT" t10
 unchanged "$S0" "backup interruption"
+LATOC_TEST_FREE_BYTES=1048576 refuse "not enough free space for the backup" "Not enough free space" upgrade "$NEXT" t11
+unchanged "$S0" "free-space preflight"
 
 # --- 3. Data-preserving upgrade with a pending schema migration ---------------
 mysql -uroot -proot -h127.0.0.1 "$DB" -e "UPDATE latoc_options SET option_value='13' WHERE option_name='jlife_challenges_db_version'" 2>/dev/null
