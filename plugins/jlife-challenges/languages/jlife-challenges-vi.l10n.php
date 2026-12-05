@@ -54,6 +54,11 @@ return array(
 		'Copied.' => 'Đã sao chép.',
 		'Copy the code' => 'Sao chép mã',
 		'Copy the link' => 'Sao chép liên kết',
+		// Invite share button (#330). DRAFT for native-speaker review.
+		'Join my group "%1$s" in the Bible Marathon. Invite code: %2$s' => 'Mời bạn tham gia nhóm "%1$s" trong Bible Marathon. Mã mời: %2$s',
+		'Invite someone' => 'Mời thêm người',
+		'The code works while this Marathon is open, through %s.' => 'Mã này dùng được trong suốt Marathon này, đến hết ngày %s.',
+		'The code works through %s.' => 'Mã này dùng được đến hết ngày %s.',
 		'Go to My Group' => 'Vào Nhóm của tôi',
 		'Group invite code' => 'Mã mời vào nhóm',
 		'Group name' => 'Tên nhóm',
@@ -799,7 +804,7 @@ return array(
 		'Something went wrong while starting this group, and we could not fully undo it. Please ask an organizer for help before you try again.' => 'Đã có lỗi khi lập nhóm này và chúng tôi chưa hoàn tác được hết. Vui lòng nhờ ban tổ chức giúp trước khi thử lại.',
 		// Persistent group invitations (#330 PR 2). DRAFT for native-speaker review.
 		'Invite people to %s' => 'Mời người vào nhóm %s',
-		'Send this link or code only to people you want in this group. It works while this Marathon is open and stays the same until you make a new one. You can find it again on My Group.' => 'Chỉ gửi liên kết hoặc mã này cho những người bạn muốn mời vào nhóm. Mã dùng được trong thời gian Marathon này và không đổi cho đến khi bạn tạo mã mới. Bạn có thể xem lại mã trong Nhóm của tôi.',
+		'Send this link or code only to people you want in this group. It stays the same until you make a new one. You can find it again on My Group.' => 'Chỉ gửi liên kết hoặc mã này cho những người bạn muốn mời vào nhóm. Mã không đổi cho đến khi bạn tạo mã mới. Bạn có thể xem lại mã trong Nhóm của tôi.',
 		'We can\'t show this group\'s current code again, but it still works. To get a link you can share any time, make a new one; the old code then stops working.' => 'Chúng tôi không thể hiển thị lại mã hiện tại của nhóm, nhưng mã đó vẫn dùng được. Để có liên kết chia sẻ được bất cứ lúc nào, hãy tạo mã mới; khi đó mã cũ sẽ không dùng được nữa.',
 		'This group has no working invite code right now. Make a new one to invite people.' => 'Hiện nhóm này không có mã mời nào dùng được. Hãy tạo mã mới để mời thêm người.',
 		'Make a new invite code for %s' => 'Tạo mã mời mới cho nhóm %s',

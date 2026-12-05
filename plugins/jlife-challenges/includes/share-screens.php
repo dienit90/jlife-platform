@@ -264,15 +264,55 @@ function jlife_challenges_screen_share() {
 }
 
 /**
- * The invite code and link with copy buttons. Used after "Start a group" (on
- * /group and on /join), after a new code, and by the group's starter on later
- * visits to My Group (#330 PR 2). When the code is stored retrievably (an
- * encrypted copy that opens to this very code) the text says it stays the
- * same during the campaign; otherwise this is the only time it can be shown.
+ * How long a group's invite code works, from what is actually stored (#330):
+ * "while this Marathon is open" only when the code really lasts to the end of
+ * the campaign's last day (campaign timezone), otherwise the exact last day.
+ * Nothing when the group, its expiry or its campaign is unknown, so the page
+ * never promises more than the stored expiry.
+ *
+ * @param int $group_id Group.
+ * @return string Escaped HTML paragraph, or ''.
+ */
+function jlife_challenges_invite_validity_html( $group_id ) {
+	$group    = $group_id > 0 ? jlife_challenges_get_group( $group_id ) : null;
+	$campaign = $group ? jlife_challenges_get_campaign( (int) $group['campaign_id'] ) : null;
+	if ( ! $group || ! $campaign || empty( $group['invite_expires'] ) ) {
+		return '';
+	}
+	try {
+		$tz    = new DateTimeZone( (string) ( $campaign['timezone'] ?? 'UTC' ) );
+		$until = ( new DateTimeImmutable( (string) $group['invite_expires'], new DateTimeZone( 'UTC' ) ) )->setTimezone( $tz );
+	} catch ( Exception $e ) {
+		return '';
+	}
+	$last = $until->format( 'Y-m-d' );
+	// A code that ends at the last second of a day works through that day; one that ends earlier, only through the day before.
+	if ( '23:59:59' !== $until->format( 'H:i:s' ) ) {
+		$last = $until->modify( '-1 day' )->format( 'Y-m-d' );
+	}
+	$date = jlife_challenges_format_date( $last );
+	if ( (string) ( $campaign['end_date'] ?? '' ) === $last ) {
+		/* translators: %s: the campaign's last day. */
+		return '<p>' . esc_html( sprintf( __( 'The code works while this Marathon is open, through %s.', 'jlife-challenges' ), $date ) ) . '</p>';
+	}
+	/* translators: %s: the last day the code works. */
+	return '<p>' . esc_html( sprintf( __( 'The code works through %s.', 'jlife-challenges' ), $date ) ) . '</p>';
+}
+
+/**
+ * The invite code and link with the share button (#330 PR 1a: Web Share where
+ * the browser has it, otherwise Copy buttons; plain text without JavaScript).
+ * Used after "Start a group" (on /group and on /join), after a new code, and
+ * by the group's starter on later visits to My Group (#330 PR 2). How long the
+ * code works comes only from its stored expiry
+ * (jlife_challenges_invite_validity_html()). When the code is stored
+ * retrievably (an encrypted copy that opens to this very code) the text says
+ * it stays the same until a new one is made; otherwise this is the only time
+ * it can be shown.
  *
  * @param string $group_name Group name (the person's own group).
  * @param string $code       The plain code.
- * @param int    $group_id   The group (0: unknown, treated as shown once).
+ * @param int    $group_id   The group (its stored expiry and copy). 0: no expiry line, treated as shown once.
  * @return string Escaped HTML, including the copy script.
  */
 function jlife_challenges_invite_reveal_html( $group_name, $code, $group_id = 0 ) {
@@ -283,6 +323,8 @@ function jlife_challenges_invite_reveal_html( $group_name, $code, $group_id = 0 
 	}
 	$base = plugins_url( 'assets/', dirname( __DIR__ ) . '/jlife-challenges.php' );
 	$kept = jlife_challenges_invite_is_retrievable( (int) $group_id, $code );
+	/* translators: 1: group name, 2: invite code. The invite link is sent separately as the share URL. */
+	$share_text = sprintf( __( 'Join my group "%1$s" in the Bible Marathon. Invite code: %2$s', 'jlife-challenges' ), $group_name, $code );
 	/* translators: %s: group name. */
 	return '<section class="jl-invite"><h2>' . esc_html( sprintf( __( 'Invite people to %s', 'jlife-challenges' ), $group_name ) ) . '</h2>'
 		. '<p>' . esc_html__( 'Invite code', 'jlife-challenges' ) . '</p>'
@@ -291,11 +333,13 @@ function jlife_challenges_invite_reveal_html( $group_name, $code, $group_id = 0 
 		. '<p>' . esc_html__( 'Invite link', 'jlife-challenges' ) . '</p>'
 		. '<p class="jl-link" style="word-break:break-all">' . esc_html( $link ) . '</p>'
 		. '<button type="button" class="jl-button" data-copy="' . esc_attr( $link ) . '" data-done="' . esc_attr__( 'Copied.', 'jlife-challenges' ) . '" hidden>' . esc_html__( 'Copy the link', 'jlife-challenges' ) . '</button>'
+		. '<button type="button" class="jl-button" data-share-text="' . esc_attr( $share_text ) . '" data-share-url="' . esc_attr( $link ) . '" hidden>' . esc_html__( 'Invite someone', 'jlife-challenges' ) . '</button>'
 		. '<p class="jl-saved" id="jl-copied" aria-live="polite"></p>'
+		. jlife_challenges_invite_validity_html( (int) $group_id )
 		. '<p>' . ( $kept
-			? esc_html__( 'Send this link or code only to people you want in this group. It works while this Marathon is open and stays the same until you make a new one. You can find it again on My Group.', 'jlife-challenges' )
+			? esc_html__( 'Send this link or code only to people you want in this group. It stays the same until you make a new one. You can find it again on My Group.', 'jlife-challenges' )
 			: esc_html__( 'This is the only time we show the code. Send it only to people you want in your group. If you lose it, you can reset it from My Group: the old code then stops working.', 'jlife-challenges' ) ) . '</p></section>'
-		. '<script src="' . esc_url( $base . 'invite.js?v=1' ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
+		. '<script src="' . esc_url( $base . 'invite.js?v=2' ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
 }
 
 /**
