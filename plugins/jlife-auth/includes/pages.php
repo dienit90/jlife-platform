@@ -508,7 +508,7 @@ function jlife_auth_signin_body( $error = '', $email = '' ) {
  *   of a code. The code and link come after the emailed code is checked.
  *
  * @param string $mode  invite|solo|start.
- * @param array  $input Values to keep in the fields.
+ * @param array  $input Values to keep in the fields; `invited` true when opened from an invite link.
  * @param string $error Error message.
  * @return string Escaped HTML.
  */
@@ -540,6 +540,9 @@ function jlife_auth_join_form( $mode, $input, $error = '' ) {
 	} elseif ( 'start' === $mode ) {
 		$head = '<h1>' . esc_html__( 'Start a group', 'jlife-auth' ) . '</h1>'
 			. '<p>' . esc_html__( 'For adults (18 or older). Name your group, and you will get an invite code and link to share with friends or the people you mentor. As the starter you can make a new code later; you do not see anyone else\'s SOAP.', 'jlife-auth' ) . '</p>';
+	} elseif ( ! empty( $in['invited'] ) ) {
+		$head = '<h1>' . esc_html__( "You've been invited to a group", 'jlife-auth' ) . '</h1>'
+			. '<p>' . esc_html__( "Enter your name and email. We'll email you a code to finish joining.", 'jlife-auth' ) . '</p>';
 	} else {
 		$head = '<h1>' . esc_html__( 'Join the Bible Marathon', 'jlife-auth' ) . '</h1>';
 	}
@@ -635,6 +638,9 @@ function jlife_auth_page_join() {
 		'invite' => __( 'Join the Bible Marathon', 'jlife-auth' ),
 		'wait'   => __( "I'll start Dec 20", 'jlife-auth' ),
 	);
+	// An invite link carries ?code=; the form posts back to the same address, so an error keeps the invited heading (#323 item 2).
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chooses a heading only.
+	$in['invited'] = ! empty( $_GET['code'] );
 	jlife_auth_send_page( $titles[ $mode ], jlife_auth_join_form( $mode, $in, $error ) );
 }
 

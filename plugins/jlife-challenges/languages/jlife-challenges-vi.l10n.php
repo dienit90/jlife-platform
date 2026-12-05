@@ -823,5 +823,7 @@ return array(
 		'This server cannot use the libsodium XChaCha20-Poly1305 cipher.' => 'Máy chủ này không dùng được thuật toán mã hóa libsodium XChaCha20-Poly1305.',
 		'J-Life: group invitations are in one-time mode.' => 'J-Life: lời mời vào nhóm đang ở chế độ chỉ hiển thị một lần.',
 		'Starters see a new invite code only once and cannot share it again later. Set the key as described in the invitation-key runbook, then check with: wp jlife invite-key status' => 'Người lập nhóm chỉ thấy mã mời mới một lần và không thể chia sẻ lại sau đó. Hãy đặt khóa theo hướng dẫn vận hành khóa lời mời, rồi kiểm tra bằng: wp jlife invite-key status',
+		// My Group jump links (#323 item 2). DRAFT: for the Vietnamese reviewers.
+		'Join with a code' => 'Tham gia bằng mã',
 	),
 );
