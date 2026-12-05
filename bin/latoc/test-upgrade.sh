@@ -185,9 +185,23 @@ TARGET="$(sed -n "s/^const JLIFE_CHALLENGES_DB_VERSION = '\([0-9]*\)';/\1/p" "$R
 if [ "$TARGET" -ge 15 ]; then START=14; else START=13; fi
 mysql -uroot -proot -h127.0.0.1 "$DB" -e "UPDATE latoc_options SET option_value='$START' WHERE option_name='jlife_challenges_db_version'" 2>/dev/null
 echo "Schema: stored $START, build target $TARGET"
-groups_probe() { wp_cli eval-file "$TOOLS/test-upgrade-groups.php"; }
+# Direct SQL on purpose: WP-CLI would load the plugins, and plugins_loaded runs the pending schema migration
+# before the installer does (which would also make the installer's schema phase a no-op).
+sql() { mysql -uroot -proot -h127.0.0.1 -N -B "$DB" -e "$1" 2>/dev/null; }
+groups_probe() {
+  local col secret=0
+  col="$(sql "SHOW COLUMNS FROM latoc_jlife_groups LIKE 'invite_secret'")"
+  [ -n "$col" ] && secret="invite_secret IS NOT NULL"
+  jq -cn --argjson column "$([ -n "$col" ] && echo true || echo false)" \
+    --arg end "$(sql "SELECT end_date FROM latoc_jlife_campaigns WHERE campaign_key='ci-upgrade'")" \
+    --argjson rows "$(sql "SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('name',name,'status',status,'invite_hash',invite_hash,'invite_expires',DATE_FORMAT(invite_expires,'%Y-%m-%d %H:%i:%s'),'has_secret',($secret))),JSON_ARRAY()) FROM latoc_jlife_groups WHERE name LIKE 'CI invite %'")" \
+    '{column:$column,campaign_end:$end,rows:($rows|sort_by(.name))}'
+}
+stored_version() { sql "SELECT option_value FROM latoc_options WHERE option_name='jlife_challenges_db_version'"; }
 GROUPS_BEFORE="$(groups_probe)"
 [ "$(jq '.rows | length' <<<"$GROUPS_BEFORE")" = 5 ] || fail "fixture invite-code groups missing"
+[ "$(stored_version)" = "$START" ] || fail "schema moved to $(stored_version) before the installer upgrade (something loaded the plugins)"
+pass "schema still at $START immediately before the installer upgrade: the installer does the migration"
 BEFORE="$(state)"
 upgrade "$NEXT" qa-next | tee "$W/out.txt"
 grep -q '"result":"upgraded"' "$W/out.txt" || fail "upgrade result"
@@ -197,7 +211,7 @@ for key in data uploads photos mail; do
 done
 pass "accounts, campaign, group, reflection, pages (owner edit), uploads, photos and mail policy preserved"
 [ "$(jq -r '.schema["jlife-challenges"]' <<<"$AFTER")" = "$(sed -n "s/^const JLIFE_CHALLENGES_DB_VERSION = '\([0-9]*\)';/\1/p" "$REPO/plugins/jlife-challenges/includes/schema.php")" ] || fail "schema not upgraded"
-pass "pending schema migration applied and verified"
+pass "pending schema migration ($START -> $TARGET) applied and verified"
 
 # v15 (invite codes extended to the campaign end) and v16 (invite_secret column): only when the build has them.
 GROUPS_AFTER="$(groups_probe)"
@@ -223,7 +237,7 @@ else
 fi
 if [ "$TARGET" -ge 16 ]; then
   [ "$(jq -r .column <<<"$GROUPS_AFTER")" = true ] || fail "v16: groups.invite_secret column missing"
-  [ "$(jq '[.rows[] | select(.has_secret != "0")] | length' <<<"$GROUPS_AFTER")" = 0 ] || fail "v16: invite_secret is not NULL on an existing row"
+  [ "$(jq '[.rows[] | select(.has_secret != 0)] | length' <<<"$GROUPS_AFTER")" = 0 ] || fail "v16: invite_secret is not NULL on an existing row"
   pass "v16: groups.invite_secret exists, NULL on every existing row, nothing rotated"
 else
   echo "skipped: schema < 16 (build target $TARGET): v16 invite_secret assertions"
