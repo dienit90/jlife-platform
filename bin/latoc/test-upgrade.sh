@@ -191,7 +191,7 @@ sql() { mysql -uroot -proot -h127.0.0.1 -N -B "$DB" -e "$1" 2>/dev/null; }
 groups_probe() {
   local col secret=0
   col="$(sql "SHOW COLUMNS FROM latoc_jlife_groups LIKE 'invite_secret'")"
-  [ -n "$col" ] && secret="invite_secret IS NOT NULL"
+  [ -n "$col" ] && secret="IF(invite_secret IS NULL,0,1)"
   jq -cn --argjson column "$([ -n "$col" ] && echo true || echo false)" \
     --arg end "$(sql "SELECT end_date FROM latoc_jlife_campaigns WHERE campaign_key='ci-upgrade'")" \
     --argjson rows "$(sql "SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('name',name,'status',status,'invite_hash',invite_hash,'invite_expires',DATE_FORMAT(invite_expires,'%Y-%m-%d %H:%i:%s'),'has_secret',($secret))),JSON_ARRAY()) FROM latoc_jlife_groups WHERE name LIKE 'CI invite %'")" \
