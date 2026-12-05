@@ -562,17 +562,291 @@ class Test_Join_Signed_In extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Solo and wait links, signed in: nothing to fill in.
+	 * The code in the most recent email.
+	 *
+	 * @return string
 	 */
-	public function test_solo_and_wait_say_already_signed_in() {
-		$this->sign_in();
+	private function last_code() {
+		$sent = $this->sent();
+		$this->assertNotEmpty( $sent, 'an email was sent' );
+		preg_match( '/\b(\d{6})\b/', end( $sent )['body'], $m );
+		return $m[1] ?? '';
+	}
+
+	/**
+	 * Set the status of a user's enrollment in a campaign (left/removed history).
+	 *
+	 * @param int    $campaign_id Campaign.
+	 * @param int    $user_id     User.
+	 * @param string $status      New status.
+	 */
+	private function set_enrollment_status( $campaign_id, $user_id, $status ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- test fixture on the engine's own table.
+		$wpdb->update(
+			jlife_challenges_table( 'enrollments' ),
+			array( 'status' => $status ),
+			array(
+				'campaign_id' => (int) $campaign_id,
+				'user_id'     => (int) $user_id,
+			)
+		);
+	}
+
+	/**
+	 * Is a start token claim row stored?
+	 *
+	 * @param int    $user_id User.
+	 * @param string $token   Token.
+	 * @return bool
+	 */
+	private function token_claimed( $user_id, $token ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- test helper: reads the claim row directly, as it is written.
+		return null !== $wpdb->get_var( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name = %s", 'jlife_auth_start_tok_' . (int) $user_id . '_' . md5( $token ) ) );
+	}
+
+	/**
+	 * B2: solo and wait are not intercepted. A signed-in participant with no
+	 * enrollment still gets the usual "Read on my own" form and can join that way.
+	 */
+	public function test_a_signed_in_unenrolled_participant_can_still_read_on_their_own() {
+		$me   = $this->sign_in( '' );
+		$page = $this->join_page( array( 'mode' => 'solo' ) )['page'];
+		$this->assertStringContainsString( 'name="mode" value="solo"', $page );
+		$this->assertStringContainsString( 'name="email"', $page );
+		$this->assertStringNotContainsString( 'value="signed_in"', $page );
+
+		// The form's journey, unchanged: an emailed code, then the enrollment with no group.
+		$this->assertTrue(
+			jlife_auth_start_join(
+				array(
+					'mode'       => 'solo',
+					'email'      => 'linh@example.test',
+					'first_name' => 'Linh',
+					'age_band'   => 'adult',
+					'locale'     => 'en_US',
+				)
+			)
+		);
+		$r = jlife_auth_complete( 'linh@example.test', $this->last_code() );
+		$this->assertSame( $me, $r['user_id'] );
+		$this->assertSame( 'active', jlife_challenges_get_enrollment( $this->pilot, $me )['status'] );
+		$this->assertSame( array(), $this->groups_of( $me ) );
+	}
+
+	/**
+	 * B2: a crafted shortcut POST in solo or wait mode does nothing; the usual form is shown.
+	 */
+	public function test_the_shortcut_post_ignores_solo_and_wait() {
+		$me = $this->sign_in( '' );
 		foreach ( array( 'solo', 'wait' ) as $mode ) {
-			$page = $this->join_page( array( 'mode' => $mode ) )['page'];
-			$this->assertStringContainsString( 'You’re already signed in', $page );
-			$this->assertStringContainsString( home_url( '/today/' ), $page );
-			$this->assertStringContainsString( home_url( '/group/' ), $page );
-			$this->assertStringNotContainsString( '<form', $page );
+			$page = $this->join_page(
+				array( 'mode' => $mode ),
+				array(
+					'step'        => 'signed_in',
+					'_jlife_auth' => wp_create_nonce( 'jlife_auth_join_signed_in' ),
+					'mode'        => $mode,
+					'age_band'    => 'adult',
+				)
+			)['page'];
+			$this->assertStringContainsString( 'name="email"', $page );
+			$this->assertNull( jlife_challenges_get_enrollment( $this->pilot, $me ) );
+			$this->assertFalse( jlife_challenges_is_waiting_for_official( $me ) );
 		}
+	}
+
+	/**
+	 * B2: a wait account keeps every way on: the usual wait and solo forms, solo in
+	 * the pilot through the emailed code, and a group by invite through the shortcut.
+	 */
+	public function test_wait_account_transitions() {
+		$me = $this->sign_in( '' );
+		jlife_challenges_set_waiting_for_official( $me, 'adult' );
+		$this->assertStringContainsString( 'name="mode" value="wait"', $this->join_page( array( 'mode' => 'wait' ) )['page'] );
+		$this->assertStringContainsString( 'name="mode" value="solo"', $this->join_page( array( 'mode' => 'solo' ) )['page'] );
+
+		// Invite, signed in: joins the pilot group with the band given with the wait choice.
+		$out = $this->confirm(
+			array(
+				'mode'        => 'invite',
+				'invite_code' => $this->group['invite_code'],
+			)
+		);
+		$this->assertArrayHasKey( 'redirect', $out );
+		$this->assertSame( array( (int) $this->group['id'] ), $this->groups_of( $me ) );
+		$this->assertSame( 'adult', jlife_challenges_get_enrollment( $this->pilot, $me )['age_band'] );
+		$this->assertTrue( jlife_challenges_is_waiting_for_official( $me ), 'the recorded choice is kept' );
+	}
+
+	/**
+	 * B2: an already-enrolled participant still gets the usual solo form, and
+	 * finishing it keeps the one enrollment and its band.
+	 */
+	public function test_an_enrolled_participant_keeps_the_solo_form_and_one_enrollment() {
+		$me = $this->sign_in( 'minor' );
+		$this->assertStringContainsString( 'name="mode" value="solo"', $this->join_page( array( 'mode' => 'solo' ) )['page'] );
+		$this->assertTrue(
+			jlife_auth_start_join(
+				array(
+					'mode'       => 'solo',
+					'email'      => 'linh@example.test',
+					'first_name' => 'Linh',
+					'age_band'   => 'adult',
+					'locale'     => 'en_US',
+				)
+			)
+		);
+		jlife_auth_complete( 'linh@example.test', $this->last_code() );
+		$this->assertCount( 1, jlife_challenges_user_enrollments( $me ) );
+		$this->assertSame( 'minor', jlife_challenges_get_enrollment( $this->pilot, $me )['age_band'], 'an active enrollment keeps its band' );
+	}
+
+	/**
+	 * B3: the claim tells a duplicate from a database failure.
+	 */
+	public function test_the_start_token_claim_has_three_outcomes() {
+		global $wpdb;
+		$me = $this->sign_in();
+		$this->assertSame( 'claimed', jlife_auth_claim_start_token( $me, 'tokthree1' ) );
+		$this->assertSame( 'duplicate', jlife_auth_claim_start_token( $me, 'tokthree1' ) );
+
+		$break = static function ( $sql ) {
+			return false !== strpos( $sql, 'INSERT IGNORE' ) && false !== strpos( $sql, 'jlife_auth_start_tok_' ) ? 'INSERT INTO no_such_table_jl (x) VALUES (1)' : $sql;
+		};
+		add_filter( 'query', $break );
+		$quiet = $wpdb->suppress_errors( true );
+		try {
+			$this->assertSame( 'error', jlife_auth_claim_start_token( $me, 'tokthree2' ) );
+		} finally {
+			$wpdb->suppress_errors( $quiet );
+			remove_filter( 'query', $break );
+		}
+		$this->assertFalse( $this->token_claimed( $me, 'tokthree2' ) );
+	}
+
+	/**
+	 * B3: a database failure on the claim is never reported as "already started".
+	 */
+	public function test_a_database_failure_is_not_reported_as_already_started() {
+		global $wpdb;
+		$me    = $this->sign_in();
+		$break = static function ( $sql ) {
+			return false !== strpos( $sql, 'INSERT IGNORE' ) && false !== strpos( $sql, 'jlife_auth_start_tok_' ) ? 'INSERT INTO no_such_table_jl (x) VALUES (1)' : $sql;
+		};
+		add_filter( 'query', $break );
+		$quiet = $wpdb->suppress_errors( true );
+		try {
+			$page = $this->confirm(
+				array(
+					'mode'           => 'start',
+					'group_name'     => 'Broken day',
+					'jl_start_token' => 'tokdberr1',
+				)
+			)['page'];
+		} finally {
+			$wpdb->suppress_errors( $quiet );
+			remove_filter( 'query', $break );
+		}
+		$this->assertStringContainsString( 'Something went wrong; nothing was changed. Please try again.', $page );
+		$this->assertStringNotContainsString( 'already started', $page );
+		$this->assertStringContainsString( 'name="step" value="signed_in"', $page, 'the form again' );
+		$this->assertSame( 0, jlife_challenges_started_count( $me, $this->pilot ) );
+
+		// The same form works once the database answers again.
+		$again = $this->confirm(
+			array(
+				'mode'           => 'start',
+				'group_name'     => 'Broken day',
+				'jl_start_token' => 'tokdberr1',
+			)
+		)['page'];
+		$this->assertStringContainsString( 'Your group is ready', $again );
+	}
+
+	/**
+	 * N3: a start that fails after the token is claimed (the start rate limit)
+	 * gives the token back, so the same form can try again.
+	 */
+	public function test_a_failure_after_the_claim_releases_the_token() {
+		$me = $this->sign_in();
+		set_transient( 'jlife_chal_start_tries_' . $me, JLIFE_CHALLENGES_START_TRIES, HOUR_IN_SECONDS );
+		$fields = array(
+			'mode'           => 'start',
+			'group_name'     => 'Later today',
+			'jl_start_token' => 'tokrate1',
+		);
+		$page   = $this->confirm( $fields )['page'];
+		$this->assertStringContainsString( 'Too many tries.', $page );
+		$this->assertSame( 0, jlife_challenges_started_count( $me, $this->pilot ) );
+		$this->assertFalse( $this->token_claimed( $me, 'tokrate1' ), 'released after the failure' );
+
+		delete_transient( 'jlife_chal_start_tries_' . $me );
+		$this->assertStringContainsString( 'Your group is ready', $this->confirm( $fields )['page'] );
+		$this->assertSame( 1, jlife_challenges_started_count( $me, $this->pilot ) );
+		$this->assertTrue( $this->token_claimed( $me, 'tokrate1' ), 'kept once a group was made' );
+	}
+
+	/**
+	 * N4: a returning minor whose only enrollment was removed stays 13-17: no age
+	 * question, cannot start a group by saying adult, and rejoins as a minor.
+	 */
+	public function test_a_returning_minor_keeps_the_stored_band() {
+		$me = $this->sign_in( 'minor' );
+		$this->set_enrollment_status( $this->pilot, $me, 'removed' );
+		$this->assertSame( array(), jlife_challenges_user_enrollments( $me ), 'no active enrollment' );
+		$this->assertSame( 'minor', jlife_auth_stored_age_band( $me ) );
+		$this->assertStringNotContainsString( 'name="age_band"', $this->join_page( array( 'mode' => 'start' ) )['page'] );
+
+		$page = $this->confirm(
+			array(
+				'mode'           => 'start',
+				'group_name'     => 'Grown up now',
+				'age_band'       => 'adult',
+				'jl_start_token' => 'tokreturn1',
+			)
+		)['page'];
+		$this->assertStringContainsString( 'Only adults (18 or older) can start a group.', $page );
+		$this->assertSame( 0, jlife_challenges_started_count( $me, $this->pilot ) );
+
+		$this->confirm(
+			array(
+				'mode'        => 'invite',
+				'invite_code' => $this->group['invite_code'],
+				'age_band'    => 'adult',
+			)
+		);
+		$e = jlife_challenges_get_enrollment( $this->pilot, $me );
+		$this->assertSame( 'active', $e['status'] );
+		$this->assertSame( 'minor', $e['age_band'], 'the rejoin keeps the stored band' );
+	}
+
+	/**
+	 * N4: the precedence of stored bands.
+	 */
+	public function test_stored_band_precedence() {
+		// History only: any 13-17 record wins over a later adult claim (here the wait choice).
+		$a = $this->sign_in( 'minor', 'a@example.test' );
+		$this->set_enrollment_status( $this->pilot, $a, 'removed' );
+		jlife_challenges_set_waiting_for_official( $a, 'adult' );
+		$this->assertSame( 'minor', jlife_auth_stored_age_band( $a ) );
+
+		// History only, adult: adult, and no age question.
+		$b = $this->sign_in( 'adult', 'b@example.test' );
+		$this->set_enrollment_status( $this->pilot, $b, 'left' );
+		$this->assertSame( 'adult', jlife_auth_stored_age_band( $b ) );
+		$this->assertStringNotContainsString( 'name="age_band"', $this->join_page( array( 'code' => 'ABC234' ) )['page'] );
+
+		// An active enrollment is the stored band the start rule reads: it comes first.
+		$c   = $this->sign_in( 'adult', 'c@example.test' );
+		$old = $this->campaign( 'older', '2026-12-01', '2027-01-31' );
+		$this->assertIsInt( jlife_challenges_enroll_solo( $c, $old, 'minor' ) );
+		$this->set_enrollment_status( $old, $c, 'removed' );
+		$this->assertSame( 'adult', jlife_auth_stored_age_band( $c ) );
+
+		// Nothing stored: the form asks.
+		$d = $this->sign_in( '', 'd@example.test' );
+		$this->assertSame( '', jlife_auth_stored_age_band( $d ) );
 	}
 
 	/**

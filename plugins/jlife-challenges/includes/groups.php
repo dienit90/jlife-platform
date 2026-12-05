@@ -907,6 +907,18 @@ function jlife_challenges_user_enrollments( $user_id ) {
 }
 
 /**
+ * All of a user's enrollments, any status (active, left or removed), newest
+ * first. Read-only; for the stored age band (#323 D1), never for access.
+ *
+ * @param int $user_id User.
+ * @return array[] Enrollment rows.
+ */
+function jlife_challenges_user_enrollments_any_status( $user_id ) {
+	global $wpdb;
+	return (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . jlife_challenges_table( 'enrollments' ) . ' WHERE user_id = %d ORDER BY id DESC', (int) $user_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table name from $wpdb->prefix.
+}
+
+/**
  * The active, unexpired group an invite code opens, or null.
  *
  * @param string $code Invite code (any case).

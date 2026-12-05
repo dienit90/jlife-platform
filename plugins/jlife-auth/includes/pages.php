@@ -619,33 +619,44 @@ function jlife_auth_mask_email( $email ) {
 }
 
 /**
- * The age band already stored for an account, or '' if none (#323 D1). The
- * current campaign's enrollment first, then any other active enrollment, then
- * the band kept with "I'll start Dec 20". A stored band always wins over a form.
+ * The age band already stored for an account, or '' if none (#323 D1). A stored
+ * band always wins over the form, which asks only when nothing is stored.
+ *
+ * 1. An active enrollment: the current campaign's, then any other. This is the
+ *    band the start rule already reads (docs/challenges-engine-design.md §4).
+ * 2. With no active enrollment, the history: earlier enrollments that were left
+ *    or removed, and the band kept with "I'll start Dec 20". If any of them says
+ *    13-17 the account counts as 13-17, so a returning minor cannot become an
+ *    adult by answering the form again; otherwise adult if any says adult.
  *
  * @param int $user_id Participant.
  * @return string adult|minor|''
  */
 function jlife_auth_stored_age_band( $user_id ) {
-	$bands = array();
+	$valid = array( 'adult', 'minor' );
 	if ( function_exists( 'jlife_challenges_participant_campaign' ) ) {
 		$current = jlife_challenges_participant_campaign( $user_id );
-		$bands[] = $current ? (string) ( $current['enrollment']['age_band'] ?? '' ) : '';
-	}
-	if ( function_exists( 'jlife_challenges_user_enrollments' ) ) {
-		foreach ( jlife_challenges_user_enrollments( $user_id ) as $e ) {
-			$bands[] = (string) ( $e['age_band'] ?? '' );
-		}
-	}
-	if ( function_exists( 'jlife_challenges_waiting_age_band' ) ) {
-		$bands[] = jlife_challenges_waiting_age_band( $user_id );
-	}
-	foreach ( $bands as $band ) {
-		if ( in_array( $band, array( 'adult', 'minor' ), true ) ) {
+		$band    = $current ? (string) ( $current['enrollment']['age_band'] ?? '' ) : '';
+		if ( in_array( $band, $valid, true ) ) {
 			return $band;
 		}
 	}
-	return '';
+	$history = array();
+	if ( function_exists( 'jlife_challenges_user_enrollments_any_status' ) ) {
+		foreach ( jlife_challenges_user_enrollments_any_status( $user_id ) as $e ) {
+			if ( 'active' === ( $e['status'] ?? '' ) && in_array( (string) ( $e['age_band'] ?? '' ), $valid, true ) ) {
+				return (string) $e['age_band'];
+			}
+			$history[] = (string) ( $e['age_band'] ?? '' );
+		}
+	}
+	if ( function_exists( 'jlife_challenges_waiting_age_band' ) ) {
+		$history[] = jlife_challenges_waiting_age_band( $user_id );
+	}
+	if ( in_array( 'minor', $history, true ) ) {
+		return 'minor';
+	}
+	return in_array( 'adult', $history, true ) ? 'adult' : '';
 }
 
 /**
@@ -674,7 +685,8 @@ function jlife_auth_join_return_url( $mode, $code ) {
  *
  * @param int    $user_id Participant.
  * @param string $token   The form's token.
- * @return bool True for the first claim only.
+ * @return string 'claimed' (first claim), 'duplicate' (already claimed) or
+ *                'error' (the database did not answer; nothing was claimed).
  */
 function jlife_auth_claim_start_token( $user_id, $token ) {
 	global $wpdb;
@@ -683,7 +695,13 @@ function jlife_auth_claim_start_token( $user_id, $token ) {
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(option_value AS UNSIGNED) < %d", $wpdb->esc_like( $prefix ) . '%', time() - DAY_IN_SECONDS ) );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the atomic claim; never read through the options cache.
 	$claimed = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')", $prefix . md5( $token ), (string) time() ) );
-	return 1 === $claimed;
+	if ( 1 === $claimed ) {
+		return 'claimed';
+	}
+	if ( 0 === $claimed && '' === (string) $wpdb->last_error ) { // query() clears last_error first; INSERT IGNORE reports a duplicate as 0 rows.
+		return 'duplicate';
+	}
+	return 'error';
 }
 
 /**
@@ -756,18 +774,6 @@ function jlife_auth_signed_in_join_form( $mode, $user_id, $in, $error = '' ) {
 }
 
 /**
- * /join/ for someone already signed in on the ways in that need no group
- * action (solo, wait): nothing to do here.
- *
- * @return string Escaped HTML.
- */
-function jlife_auth_already_signed_in_html() {
-	return '<h1>' . esc_html__( 'You’re already signed in', 'jlife-auth' ) . '</h1>'
-		. '<a class="jl-btn" href="' . esc_url( home_url( '/today/' ) ) . '">' . esc_html__( 'Today', 'jlife-auth' ) . '</a>'
-		. '<p><a href="' . esc_url( home_url( '/group/' ) ) . '">' . esc_html__( 'My Group', 'jlife-auth' ) . '</a></p>';
-}
-
-/**
  * Check the signed-in confirm form and build the join details for
  * jlife_auth_do_join() (#323 D1). The stored age band always wins; the form's
  * answer counts only for an account with none. Nothing is looked up or changed
@@ -824,7 +830,8 @@ function jlife_auth_signed_in_join_payload( $user_id, $mode, $in ) {
  * so every limit and rule is unchanged (adults-only starting by the stored age
  * band, the group and started-groups limits, the start rate, the wrong-code
  * limit, the campaign check). No email is sent and no email-code limit is used.
- * Sends a page or redirects; returns only when the person no longer qualifies.
+ * Sends a page or redirects; returns (nothing done) when the person no longer
+ * qualifies or the mode is not invite or start.
  */
 function jlife_auth_handle_join_signed_in() {
 	$user_id = jlife_auth_shortcut_user();
@@ -841,7 +848,7 @@ function jlife_auth_handle_join_signed_in() {
 	$token = isset( $_POST['jl_start_token'] ) ? sanitize_key( wp_unslash( $_POST['jl_start_token'] ) ) : '';
 	// phpcs:enable WordPress.Security.NonceVerification.Missing
 	if ( ! in_array( $mode, array( 'invite', 'start' ), true ) ) {
-		jlife_auth_send_page( __( 'Join', 'jlife-auth' ), jlife_auth_already_signed_in_html() );
+		return; // The shortcut covers only invite and start (D1): solo and wait keep their usual form.
 	}
 	$title   = 'start' === $mode ? __( 'Start a group', 'jlife-auth' ) : __( 'Join a group', 'jlife-auth' );
 	$payload = jlife_auth_signed_in_join_payload( $user_id, $mode, $in );
@@ -853,7 +860,13 @@ function jlife_auth_handle_join_signed_in() {
 		// A form without its token (not one this page made): nothing is done.
 		jlife_auth_send_page( $title, jlife_auth_signed_in_join_form( $mode, $user_id, $in, __( 'Nothing was changed. Please try again.', 'jlife-auth' ) ) );
 	}
-	if ( 'start' === $mode && ! jlife_auth_claim_start_token( $user_id, $token ) ) {
+	$claim = 'start' === $mode ? jlife_auth_claim_start_token( $user_id, $token ) : '';
+	if ( 'error' === $claim ) {
+		// The database failed: nothing was claimed or changed. Never "already started" for this.
+		error_log( 'jlife-auth: a group start token could not be claimed (database error).' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operational signal, no personal data.
+		jlife_auth_send_page( $title, jlife_auth_signed_in_join_form( $mode, $user_id, $in, __( 'Something went wrong; nothing was changed. Please try again.', 'jlife-auth' ) ) );
+	}
+	if ( 'duplicate' === $claim ) {
 		// A reload or a second tap of a form that was already sent: never a second group.
 		jlife_auth_send_page(
 			$title,
@@ -893,14 +906,14 @@ function jlife_auth_handle_join_signed_in() {
  * /join (invite code) and /join?mode=solo (Read on my own).
  *
  * A signed-in participant gets the confirm form on the invite and start ways
- * in (#323 D1) and "You're already signed in" on the others; a staff session
+ * in (#323 D1); solo and wait keep their usual form; a staff session
  * gets the usual form with a note to use a participant account.
  */
 function jlife_auth_page_join() {
 	$step = isset( $_POST['step'] ) ? sanitize_key( wp_unslash( $_POST['step'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked per step below.
 	if ( 'signed_in' === $step ) {
 		check_admin_referer( 'jlife_auth_join_signed_in', '_jlife_auth' );
-		jlife_auth_handle_join_signed_in(); // Returns only when the person is no longer a signed-in participant: the page below.
+		jlife_auth_handle_join_signed_in(); // Returns only when nothing was done: the page below.
 	}
 	if ( 'verify' === $step ) {
 		check_admin_referer( 'jlife_auth_verify', '_jlife_auth' );
@@ -924,12 +937,10 @@ function jlife_auth_page_join() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a page selector; the POST below re-reads it with its nonce.
 	$mode = jlife_auth_join_mode( isset( $_GET['mode'] ) ? sanitize_key( wp_unslash( $_GET['mode'] ) ) : '' );
 	$me   = jlife_auth_shortcut_user();
-	if ( $me > 0 && 'request' !== $step ) {
-		// A page view changes nothing and does not look the code up (no code oracle).
-		if ( 'invite' === $mode || 'start' === $mode ) {
-			jlife_auth_send_page( 'start' === $mode ? __( 'Start a group', 'jlife-auth' ) : __( 'Join a group', 'jlife-auth' ), jlife_auth_signed_in_join_form( $mode, $me, $in ) );
-		}
-		jlife_auth_send_page( __( 'Join', 'jlife-auth' ), jlife_auth_already_signed_in_html() );
+	if ( $me > 0 && 'request' !== $step && ( 'invite' === $mode || 'start' === $mode ) ) {
+		// A page view changes nothing and does not look the code up (no code oracle). Solo and wait
+		// are not part of the shortcut (D1): a signed-in person gets their usual form, as before.
+		jlife_auth_send_page( 'start' === $mode ? __( 'Start a group', 'jlife-auth' ) : __( 'Join a group', 'jlife-auth' ), jlife_auth_signed_in_join_form( $mode, $me, $in ) );
 	}
 	if ( 'request' === $step ) {
 		check_admin_referer( 'jlife_auth_join', '_jlife_auth' );
