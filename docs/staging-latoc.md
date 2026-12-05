@@ -597,11 +597,24 @@ refuses when no pilot campaign exists, unless `--force` is given.
   memberships stop counting while it is disabled, and it is left out of the
   group plan (part 2), but the members' campaign enrollments stay active and
   they are carried.
-- **Deleting an account** (Network Admin → Users, or `wp user delete` with this
-  site's `--url`) purges the enrollment. The person is not carried over, and is
-  not counted in `skipped_left_source` either. The site's own Users screen only
-  **removes** a user from the site on multisite; that does not purge the
-  enrollment, so a pilot participant is still carried.
+- **Removing a user from the site with WP-CLI**
+  (`wp user delete pilot@example.test --url=https://site.example.test`, no
+  `--network`) keeps the network account but **purges this site's J-Life data**:
+  the campaign enrollments and group membership rows are deleted, with their
+  entries, shares, points and reminder choices. The person is not carried over,
+  and is not counted in `skipped_left_source`. `--reassign=<user id>` moves
+  their WordPress posts and links to that user; without it their posts are
+  deleted. J-Life data is never reassigned.
+- **Deleting the account network-wide**
+  (`wp user delete pilot@example.test --network --url=https://site.example.test`,
+  or Network Admin → Users) removes the account and their posts on every site
+  (`--reassign` cannot be used). It purges the same J-Life enrollments and group
+  membership rows, so again they are neither carried nor counted. The purge runs
+  only on the site the command runs on (`--url`; Network Admin runs on the main
+  site), so name the J-Life site.
+- **Remove on the site's own Users screen** is different from both: it removes
+  the user from the site but purges **no** J-Life data. Enrollments and group
+  membership rows stay, so a pilot participant is **still carried**.
 
 What it does not do: groups (#182), reminder consent (#181: nobody gets an
 official reminder until they choose it), guardian consent (recorded again by an
