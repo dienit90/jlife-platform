@@ -92,4 +92,42 @@ class Jlife_Group_Command {
 		$r = jlife_challenges_enable_group( jlife_challenges_cli_organizer(), (int) $args[0] );
 		is_wp_error( $r ) ? WP_CLI::error( $r->get_error_message() ) : WP_CLI::success( 'Enabled.' );
 	}
+
+	/**
+	 * Store encrypted copies of rollover invite codes (#330 PR 2), so those
+	 * groups' starters can share their code from My Group. Reads the 0600
+	 * `<plan>.codes.csv` that `wp jlife campaign rollover-groups --execute`
+	 * wrote. A code is stored only when its hash matches an active group's
+	 * current code; nothing rotates, no expiry changes. Prints and audits
+	 * counts only, never a code or a name. Safe to run again. Needs
+	 * JLIFE_INVITE_KEY (`wp jlife invite-key status`). Delete the codes file
+	 * afterwards, as the rollover runbook says.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --codes=<file>
+	 * : The codes file.
+	 *
+	 * [--dry-run]
+	 * : Count what would be stored; write nothing.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp jlife group backfill-invites --codes=/secure/path/plan.csv.codes.csv --dry-run
+	 *
+	 * @subcommand backfill-invites
+	 *
+	 * @param array $args       Positional args.
+	 * @param array $assoc_args Options.
+	 */
+	public function backfill_invites( $args, $assoc_args ) {
+		$r = jlife_challenges_backfill_invites( jlife_challenges_cli_organizer(), (string) ( $assoc_args['codes'] ?? '' ), ! empty( $assoc_args['dry-run'] ) );
+		if ( is_wp_error( $r ) ) {
+			WP_CLI::error( $r->get_error_message() );
+		}
+		foreach ( $r as $k => $n ) {
+			WP_CLI::log( sprintf( '%s: %d', $k, $n ) );
+		}
+		$r['failed'] > 0 ? WP_CLI::warning( 'Some codes could not be stored; run again.' ) : WP_CLI::success( ! empty( $assoc_args['dry-run'] ) ? 'Dry run: nothing written.' : 'Done.' );
+	}
 }

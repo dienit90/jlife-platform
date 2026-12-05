@@ -64,7 +64,7 @@ class Test_Invite_Share extends Jlife_Challenges_TestCase {
 		$this->assertStringNotContainsString( 'data-share-text=""><', $html );
 		$this->assertSame( 1, preg_match( '#data-share-text="([^"]*)"#', $html, $m ) );
 		$this->assertStringContainsString( '&quot;&gt;&lt;script&gt;', $m[1] );
-		$this->assertStringContainsString( '<h2>&quot;&gt;&lt;script&gt;', $html );
+		$this->assertStringContainsString( '<h2>Invite people to &quot;&gt;&lt;script&gt;', $html );
 	}
 
 	/**

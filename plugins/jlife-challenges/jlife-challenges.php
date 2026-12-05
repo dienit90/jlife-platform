@@ -25,6 +25,7 @@ require_once __DIR__ . '/includes/audit.php';
 require_once __DIR__ . '/includes/questions.php';
 require_once __DIR__ . '/includes/gate.php';
 require_once __DIR__ . '/includes/groups.php';
+require_once __DIR__ . '/includes/invite-secret.php';
 require_once __DIR__ . '/includes/current-campaign.php';
 require_once __DIR__ . '/includes/pilot-campaign.php';
 require_once __DIR__ . '/includes/campaign-close.php';
@@ -82,6 +83,8 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	WP_CLI::add_command( 'jlife test-campaign', 'Jlife_Test_Campaign_Command' );
 	WP_CLI::add_command( 'jlife pilot', 'Jlife_Pilot_Command' );
 	WP_CLI::add_command( 'jlife group', 'Jlife_Group_Command' );
+	require_once __DIR__ . '/includes/class-jlife-invite-key-command.php';
+	WP_CLI::add_command( 'jlife invite-key', 'Jlife_Invite_Key_Command' );
 	require_once __DIR__ . '/includes/class-jlife-campaign-command.php';
 	WP_CLI::add_command( 'jlife campaign', 'Jlife_Campaign_Command' );
 	require_once __DIR__ . '/includes/class-jlife-official-command.php';

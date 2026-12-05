@@ -5,8 +5,11 @@
  * A participant has ONE enrollment per campaign (consent, progress, entries and
  * points are personal) and is solo (no group) or in up to
  * jlife_challenges_max_groups() groups through `group_members` rows (D14 as
- * changed in #112). Scoring never depends on groups. Invite codes are stored
- * hashed and shown once. Joins, leaves, moves and removals are audited (D18).
+ * changed in #112). Scoring never depends on groups. Invite codes are looked up
+ * by their hash; with JLIFE_INVITE_KEY set, an encrypted copy lets the group's
+ * active starter share the same code again (#330 PR 2, invite-secret.php),
+ * otherwise a code is shown once. Joins, leaves, moves and removals are
+ * audited (D18).
  *
  * @package jlife-challenges
  */
@@ -293,12 +296,13 @@ function jlife_challenges_discard_group( $actor, $group_id, $campaign_id ) {
 	$wpdb->update(
 		$groups,
 		array(
-			'status'      => 'disabled',
-			'started_by'  => 0,
-			'invite_hash' => '',
+			'status'        => 'disabled',
+			'started_by'    => 0,
+			'invite_hash'   => '',
+			'invite_secret' => null,
 		),
 		array( 'id' => (int) $group_id ),
-		array( '%s', '%d', '%s' ),
+		array( '%s', '%d', '%s', '%s' ),
 		array( '%d' )
 	);
 	$wpdb->update(
@@ -406,22 +410,43 @@ function jlife_challenges_reset_invite( $actor, $group_id, $days = null ) {
 	for ( $i = 0; $i < 8; $i++ ) {
 		$code .= $alphabet[ random_int( 0, strlen( $alphabet ) - 1 ) ];
 	}
+	// #330 PR 2: with a ready key, an encrypted copy so the starter can share this code again. It must decrypt back
+	// to this code before anything is written; without a key it is NULL (one-time reveal), which also drops any old copy.
+	$secret = null;
+	if ( 'ready' === jlife_challenges_invite_key_status() ) {
+		$secret = jlife_challenges_encrypt_invite( $code, (int) $group_id, (int) $group['campaign_id'] );
+		if ( null === $secret || jlife_challenges_decrypt_invite( $secret, (int) $group_id, (int) $group['campaign_id'] ) !== $code ) {
+			return jlife_challenges_invite_save_error();
+		}
+	}
 	global $wpdb;
+	// Hash, expiry and encrypted copy in ONE update: they change together or not at all.
 	$updated = $wpdb->update(
 		jlife_challenges_table( 'groups' ),
 		array(
 			'invite_hash'    => jlife_challenges_hash_invite( $code ),
 			'invite_expires' => $expires,
+			'invite_secret'  => $secret,
 		),
 		array( 'id' => (int) $group_id ),
-		array( '%s', '%s' ),
+		array( '%s', '%s', '%s' ),
 		array( '%d' )
 	);
 	if ( false === $updated || 0 === (int) $updated ) {
 		// Fail closed: the new code was not stored, so never show it and never say the old one stopped.
 		return jlife_challenges_invite_save_error();
 	}
-	jlife_challenges_audit( $actor, 'invite_reset', 'group', (int) $group_id, (int) $group['campaign_id'], array( 'by' => $organizer ? 'organizer' : 'starter' ) );
+	jlife_challenges_audit(
+		$actor,
+		'invite_reset',
+		'group',
+		(int) $group_id,
+		(int) $group['campaign_id'],
+		array(
+			'by'     => $organizer ? 'organizer' : 'starter',
+			'stored' => null === $secret ? 0 : 1,
+		)
+	);
 	return $code;
 }
 

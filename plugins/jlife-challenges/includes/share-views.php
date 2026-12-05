@@ -245,6 +245,7 @@ function jlife_challenges_group_view( $user_id, $group_id = 0 ) {
 		'group_id'   => $chosen,
 		'group_name' => $group ? (string) $group['name'] : '',
 		'role'       => $role,
+		'user_id'    => (int) $user_id, // The starter's invite section reads with this viewer (#330 PR 2).
 		'can_start'  => jlife_challenges_can_start_group( $user_id ),
 		'start_note' => jlife_challenges_start_note( $user_id ),
 		'posts'      => $feed,

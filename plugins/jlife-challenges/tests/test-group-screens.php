@@ -176,6 +176,7 @@ class Test_Group_Screens extends Jlife_Challenges_TestCase {
 			$this->u['outsider'],
 			array(
 				'jl_group_action' => 'reset',
+				'jl_reset_token'  => 'tokreset',
 				'jl_group_id'     => $g['id'],
 			),
 			'jlife_group_manage',
@@ -190,6 +191,7 @@ class Test_Group_Screens extends Jlife_Challenges_TestCase {
 			$u,
 			array(
 				'jl_group_action' => 'reset',
+				'jl_reset_token'  => 'tokreset',
 				'jl_group_id'     => $g['id'],
 			),
 			'jlife_group_manage',
@@ -213,6 +215,7 @@ class Test_Group_Screens extends Jlife_Challenges_TestCase {
 			$this->u['organizer'],
 			array(
 				'jl_group_action' => 'reset',
+				'jl_reset_token'  => 'tokreset',
 				'jl_group_id'     => $g['id'],
 			),
 			'jlife_group_manage',
