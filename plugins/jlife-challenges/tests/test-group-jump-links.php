@@ -11,7 +11,7 @@
 class Test_Group_Jump_Links extends Jlife_Challenges_TestCase {
 
 	const START = '<a href="#jl-start-group">Start a group</a>';
-	const JOIN  = '<a href="#jl-join-group">Join with a code</a>';
+	const JOIN  = '<a href="#jl-join-group">Join with an invitation code</a>';
 
 	/**
 	 * Each link is present exactly when its anchor target is.

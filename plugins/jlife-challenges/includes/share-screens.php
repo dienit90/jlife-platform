@@ -74,11 +74,11 @@ function jlife_challenges_handle_share_post( $user_id, $view ) {
  * @return string
  */
 function jlife_challenges_join_prompt( $error = '' ) {
-	return '<section id="jl-join-group" class="jl-join"><h2>' . esc_html__( 'Have a code? Join a group', 'jlife-challenges' ) . '</h2>'
+	return '<section id="jl-join-group" class="jl-join"><h2>' . esc_html__( 'Have an invitation code? Join a group', 'jlife-challenges' ) . '</h2>'
 		. '<p>' . esc_html__( 'Groups are optional. Entries you wrote before joining stay private unless you choose to share them.', 'jlife-challenges' ) . '</p>'
 		. ( '' !== $error ? '<p class="jl-err" role="alert">' . esc_html( $error ) . '</p>' : '' )
 		. '<form method="post" action="' . esc_url( home_url( '/group/' ) ) . '">' . wp_nonce_field( 'jlife_join_group', '_jlife_join', true, false )
-		. '<label for="jl-invite">' . esc_html__( 'Group invite code', 'jlife-challenges' ) . '</label>'
+		. '<label for="jl-invite">' . esc_html__( 'Group invitation code (letters and numbers)', 'jlife-challenges' ) . '</label>'
 		. '<input id="jl-invite" type="text" name="jl_invite_code" autocapitalize="characters" autocomplete="off" required>'
 		. '<button type="submit" class="jl-button">' . esc_html__( 'Join a group', 'jlife-challenges' ) . '</button></form></section>';
 }
@@ -293,10 +293,10 @@ function jlife_challenges_invite_validity_html( $group_id ) {
 	$date = jlife_challenges_format_date( $last );
 	if ( (string) ( $campaign['end_date'] ?? '' ) === $last ) {
 		/* translators: %s: the campaign's last day. */
-		return '<p>' . esc_html( sprintf( __( 'The code works while this Marathon is open, through %s.', 'jlife-challenges' ), $date ) ) . '</p>';
+		return '<p>' . esc_html( sprintf( __( 'The invitation code works while this Marathon is open, through %s.', 'jlife-challenges' ), $date ) ) . '</p>';
 	}
 	/* translators: %s: the last day the code works. */
-	return '<p>' . esc_html( sprintf( __( 'The code works through %s.', 'jlife-challenges' ), $date ) ) . '</p>';
+	return '<p>' . esc_html( sprintf( __( 'The invitation code works through %s.', 'jlife-challenges' ), $date ) ) . '</p>';
 }
 
 /**
@@ -324,10 +324,10 @@ function jlife_challenges_invite_reveal_html( $group_name, $code, $group_id = 0 
 	$base = plugins_url( 'assets/', dirname( __DIR__ ) . '/jlife-challenges.php' );
 	$kept = jlife_challenges_invite_is_retrievable( (int) $group_id, $code );
 	/* translators: 1: group name, 2: invite code. The invite link is sent separately as the share URL. */
-	$share_text = sprintf( __( 'Join my group "%1$s" in the Bible Marathon. Invite code: %2$s', 'jlife-challenges' ), $group_name, $code );
+	$share_text = sprintf( __( 'Join my group "%1$s" in the Bible Marathon. Group invitation code (letters and numbers): %2$s', 'jlife-challenges' ), $group_name, $code );
 	/* translators: %s: group name. */
 	return '<section class="jl-invite"><h2>' . esc_html( sprintf( __( 'Invite people to %s', 'jlife-challenges' ), $group_name ) ) . '</h2>'
-		. '<p>' . esc_html__( 'Invite code', 'jlife-challenges' ) . '</p>'
+		. '<p>' . esc_html__( 'Group invitation code', 'jlife-challenges' ) . '</p>'
 		. '<p class="jl-code" style="font-size:1.6rem;font-weight:700;letter-spacing:.15em;margin:.25rem 0">' . esc_html( $code ) . '</p>'
 		. '<button type="button" class="jl-button" data-copy="' . esc_attr( $code ) . '" data-done="' . esc_attr__( 'Copied.', 'jlife-challenges' ) . '" hidden>' . esc_html__( 'Copy the code', 'jlife-challenges' ) . '</button>'
 		. '<p>' . esc_html__( 'Invite link', 'jlife-challenges' ) . '</p>'
@@ -337,8 +337,8 @@ function jlife_challenges_invite_reveal_html( $group_name, $code, $group_id = 0 
 		. '<p class="jl-saved" id="jl-copied" aria-live="polite"></p>'
 		. jlife_challenges_invite_validity_html( (int) $group_id )
 		. '<p>' . ( $kept
-			? esc_html__( 'Send this link or code only to people you want in this group. It stays the same until you make a new one. You can find it again on My Group.', 'jlife-challenges' )
-			: esc_html__( 'This is the only time we show the code. Send it only to people you want in your group. If you lose it, you can reset it from My Group: the old code then stops working.', 'jlife-challenges' ) ) . '</p></section>'
+			? esc_html__( 'Send this link or invitation code only to people you want in this group. It stays the same until you make a new one. You can find it again on My Group.', 'jlife-challenges' )
+			: esc_html__( 'This is the only time we show the invitation code. Send it only to people you want in your group. If you lose it, you can reset it from My Group: the old code then stops working.', 'jlife-challenges' ) ) . '</p></section>'
 		. '<script src="' . esc_url( $base . 'invite.js?v=2' ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
 }
 
@@ -352,7 +352,7 @@ function jlife_challenges_invite_reveal_html( $group_name, $code, $group_id = 0 
  */
 function jlife_challenges_start_form( $error = '', $name = '' ) {
 	return '<section id="jl-start-group" class="jl-join jl-start"><h2>' . esc_html__( 'Start a group', 'jlife-challenges' ) . '</h2>'
-		. '<p>' . esc_html__( 'Name a group, then share its invite code with friends or the people you mentor. Only its members and the organizers can see the name. Starting a group gives you no extra view of anyone\'s SOAP or progress.', 'jlife-challenges' ) . '</p>'
+		. '<p>' . esc_html__( 'Name a group, then share its invitation code (letters and numbers) with friends or the people you mentor. Only its members and the organizers can see the name. Starting a group gives you no extra view of anyone\'s SOAP or progress.', 'jlife-challenges' ) . '</p>'
 		. ( '' !== $error ? '<p class="jl-err" role="alert">' . esc_html( $error ) . '</p>' : '' )
 		. '<form method="post" action="' . esc_url( home_url( '/group/' ) ) . '">' . wp_nonce_field( 'jlife_group_manage', '_jlife_group', true, false )
 		. '<input type="hidden" name="jl_group_action" value="start"><input type="hidden" name="jl_start_token" value="' . esc_attr( wp_generate_password( 16, false ) ) . '">'
@@ -381,12 +381,12 @@ function jlife_challenges_starter_invite_html( $view ) {
 		return jlife_challenges_invite_reveal_html( (string) $view['group_name'], $r['code'], $gid );
 	}
 	$texts = array(
-		'legacy'      => __( 'We can\'t show this group\'s current code again, but it still works. To get a link you can share any time, make a new one; the old code then stops working.', 'jlife-challenges' ),
-		'unreadable'  => __( 'We can\'t show this group\'s current code again, but it still works. To get a link you can share any time, make a new one; the old code then stops working.', 'jlife-challenges' ),
-		'mismatch'    => __( 'This group\'s invite code no longer works, so links and codes you sent before won\'t let anyone join. Make a new one to invite people.', 'jlife-challenges' ),
-		'unavailable' => __( 'You started this group, so you can make a new invite code. We cannot show the current one again. Making a new one stops the old one working.', 'jlife-challenges' ),
-		'none'        => __( 'This group has no working invite code right now. Make a new one to invite people.', 'jlife-challenges' ),
-		'expired'     => __( 'This group has no working invite code right now. Make a new one to invite people.', 'jlife-challenges' ),
+		'legacy'      => __( 'We can\'t show this group\'s current invitation code again, but it still works. To get a link you can share any time, make a new one; the old code then stops working.', 'jlife-challenges' ),
+		'unreadable'  => __( 'We can\'t show this group\'s current invitation code again, but it still works. To get a link you can share any time, make a new one; the old code then stops working.', 'jlife-challenges' ),
+		'mismatch'    => __( 'This group\'s invitation code no longer works, so links and codes you sent before won\'t let anyone join. Make a new one to invite people.', 'jlife-challenges' ),
+		'unavailable' => __( 'You started this group, so you can make a new invitation code. We cannot show the current one again. Making a new one stops the old one working.', 'jlife-challenges' ),
+		'none'        => __( 'This group has no working invitation code right now. Make a new one to invite people.', 'jlife-challenges' ),
+		'expired'     => __( 'This group has no working invitation code right now. Make a new one to invite people.', 'jlife-challenges' ),
 	);
 	if ( ! isset( $texts[ $r['state'] ] ) ) {
 		return ''; // Denied, or the campaign takes no new members.
@@ -395,7 +395,7 @@ function jlife_challenges_starter_invite_html( $view ) {
 	/* translators: %s: group name. */
 	return '<h2>' . esc_html( sprintf( __( 'Invite people to %s', 'jlife-challenges' ), (string) $view['group_name'] ) ) . '</h2>'
 		. '<p>' . esc_html( $texts[ $r['state'] ] ) . '</p>'
-		. '<a class="jl-button" href="' . esc_url( add_query_arg( 'confirm', 'reset', $base ) ) . '">' . esc_html__( 'Make a new invite code', 'jlife-challenges' ) . '</a>';
+		. '<a class="jl-button" href="' . esc_url( add_query_arg( 'confirm', 'reset', $base ) ) . '">' . esc_html__( 'Make a new invitation code', 'jlife-challenges' ) . '</a>';
 }
 
 /**
@@ -440,13 +440,13 @@ function jlife_challenges_started_groups_html( $user_id, $campaign_id ) {
 			home_url( '/group/' )
 		);
 		/* translators: %s: group name. */
-		$items .= '<li><a href="' . esc_url( $url ) . '">' . esc_html( sprintf( __( 'Make a new invite code for %s', 'jlife-challenges' ), (string) $m['name'] ) ) . '</a></li>';
+		$items .= '<li><a href="' . esc_url( $url ) . '">' . esc_html( sprintf( __( 'Make a new invitation code for %s', 'jlife-challenges' ), (string) $m['name'] ) ) . '</a></li>';
 	}
 	if ( '' === $items ) {
 		return '';
 	}
 	return '<details class="jl-started-groups"><summary>' . esc_html__( 'Groups you started', 'jlife-challenges' ) . '</summary>'
-		. '<p>' . esc_html__( 'To invite people, share the group\'s link from My Group. Make a new code only if an invitation reached the wrong people: links and codes you already sent for that group will stop working.', 'jlife-challenges' ) . '</p>'
+		. '<p>' . esc_html__( 'To invite people, share the group\'s link from My Group. Make a new invitation code only if an invitation reached the wrong people: links and codes you already sent for that group will stop working.', 'jlife-challenges' ) . '</p>'
 		. '<ul>' . $items . '</ul></details>';
 }
 
@@ -464,17 +464,17 @@ function jlife_challenges_group_confirm( $view, $what ) {
 	$token = '';
 	if ( 'reset' === $what ) {
 		/* translators: %s: group name. */
-		$title = sprintf( __( 'Make a new invite code for %s?', 'jlife-challenges' ), $view['group_name'] );
+		$title = sprintf( __( 'Make a new invitation code for %s?', 'jlife-challenges' ), $view['group_name'] );
 		$text  = 'ready' === jlife_challenges_invite_key_status()
-			? __( 'Links and codes you already sent for this group will stop working. People already in the group stay in it.', 'jlife-challenges' )
-			: __( 'The old code and link will stop working. People already in the group stay in it. We will show the new code once.', 'jlife-challenges' );
+			? __( 'Links and invitation codes you already sent for this group will stop working. People already in the group stay in it.', 'jlife-challenges' )
+			: __( 'The old invitation code and link will stop working. People already in the group stay in it. We will show the new code once.', 'jlife-challenges' );
 		$go    = __( 'Make a new code', 'jlife-challenges' );
 		// One token per form (#330 PR 2): posting the same form again, e.g. a reload, never makes a second code.
 		$token = '<input type="hidden" name="jl_reset_token" value="' . esc_attr( wp_generate_password( 16, false ) ) . '">';
 	} else {
 		/* translators: %s: group name. */
 		$title = sprintf( __( 'Leave %s?', 'jlife-challenges' ), $view['group_name'] );
-		$text  = __( 'You will no longer see what this group shares, and you will not be able to post to it. What you already shared stays visible to the group unless you remove it; you can do that from the Share page. Your SOAP entries and points do not change. You can join again with a code.', 'jlife-challenges' );
+		$text  = __( 'You will no longer see what this group shares, and you will not be able to post to it. What you already shared stays visible to the group unless you remove it; you can do that from the Share page. Your SOAP entries and points do not change. You can join again with an invitation code.', 'jlife-challenges' );
 		$go    = __( 'Leave this group', 'jlife-challenges' );
 	}
 	return '<section class="jl-confirm"><h1>' . esc_html( $title ) . '</h1><p>' . esc_html( $text ) . '</p>'
@@ -608,7 +608,7 @@ function jlife_challenges_group_body( $view, $error = '', $joined = '', $more = 
 		$jumps[] = '<a href="#jl-start-group">' . esc_html__( 'Start a group', 'jlife-challenges' ) . '</a>';
 	}
 	if ( $can_join ) {
-		$jumps[] = '<a href="#jl-join-group">' . esc_html__( 'Join with a code', 'jlife-challenges' ) . '</a>';
+		$jumps[] = '<a href="#jl-join-group">' . esc_html__( 'Join with an invitation code', 'jlife-challenges' ) . '</a>';
 	}
 	if ( $jumps ) {
 		$body .= '<p class="jl-group-jumps">' . implode( ' · ', $jumps ) . '</p>';
@@ -790,7 +790,7 @@ function jlife_challenges_handle_manage_post( $user_id ) {
 		}
 		set_transient( 'jlife_chal_start_tok_' . $token, 1, DAY_IN_SECONDS );
 		$out['body'] = '<h1>' . esc_html__( 'Your group is ready', 'jlife-challenges' ) . '</h1>'
-			. '<p>' . esc_html__( 'Share the code or the link with the people you want to invite.', 'jlife-challenges' ) . '</p>'
+			. '<p>' . esc_html__( 'Share the invitation code or the link with the people you want to invite.', 'jlife-challenges' ) . '</p>'
 			. jlife_challenges_invite_reveal_html( $r['name'], $r['invite_code'], (int) $r['id'] )
 			. '<p><a class="jl-button jl-primary" href="' . esc_url( add_query_arg( 'g', (int) $r['id'], home_url( '/group/' ) ) ) . '">' . esc_html__( 'Go to My Group', 'jlife-challenges' ) . '</a></p>';
 	} elseif ( 'reset' === $action ) {
@@ -804,7 +804,7 @@ function jlife_challenges_handle_manage_post( $user_id ) {
 			return $out;
 		}
 		if ( '' === $token ) {
-			$out['error'] = __( 'Nothing was changed. Please open Make a new invite code again and confirm there.', 'jlife-challenges' );
+			$out['error'] = __( 'Nothing was changed. Please open Make a new invitation code again and confirm there.', 'jlife-challenges' );
 			return $out;
 		}
 		if ( ! jlife_challenges_claim_reset_token( $user_id, $token ) ) {
@@ -812,7 +812,7 @@ function jlife_challenges_handle_manage_post( $user_id ) {
 			if ( jlife_challenges_get_invite_for_starter( $user_id, $group_id ) ) {
 				$out['redirect'] = $back;
 			} else {
-				$out['error'] = __( 'That new invite code was already made. To make another one, open Make a new invite code again.', 'jlife-challenges' );
+				$out['error'] = __( 'That new invitation code was already made. To make another one, open Make a new invitation code again.', 'jlife-challenges' );
 			}
 			return $out;
 		}
@@ -827,8 +827,8 @@ function jlife_challenges_handle_manage_post( $user_id ) {
 			$out['redirect'] = add_query_arg( 'invite', 'new', $back );
 			return $out;
 		}
-		$out['body'] = '<h1>' . esc_html__( 'New invite code', 'jlife-challenges' ) . '</h1>'
-			. '<p>' . esc_html__( 'The old code and link no longer work.', 'jlife-challenges' ) . '</p>'
+		$out['body'] = '<h1>' . esc_html__( 'New invitation code', 'jlife-challenges' ) . '</h1>'
+			. '<p>' . esc_html__( 'The old invitation code and link no longer work.', 'jlife-challenges' ) . '</p>'
 			. jlife_challenges_invite_reveal_html( (string) $group['name'], $code, $group_id )
 			. '<p><a class="jl-button jl-primary" href="' . esc_url( add_query_arg( 'g', $group_id, home_url( '/group/' ) ) ) . '">' . esc_html__( 'Back to My Group', 'jlife-challenges' ) . '</a></p>';
 	} elseif ( 'leave' === $action ) {
@@ -893,7 +893,7 @@ function jlife_challenges_screen_group() {
 		'left'        => $left,
 		'start_error' => $starting ? $managed['error'] : '',
 		'notice'      => $starting ? '' : $managed['error'] . jlife_challenges_encourage_notice( $enc ) . jlife_challenges_reply_notice( $rep ) . ( 'ok' !== $rpt ? jlife_challenges_report_notice( $rpt ) : '' ),
-		'done'        => ( 'ok' === $rpt ? jlife_challenges_report_notice( $rpt ) : '' ) . ( $fresh ? __( 'New invite code made. Links and codes you sent before no longer work.', 'jlife-challenges' ) : '' ),
+		'done'        => ( 'ok' === $rpt ? jlife_challenges_report_notice( $rpt ) : '' ) . ( $fresh ? __( 'New invitation code made. Links and codes you sent before no longer work.', 'jlife-challenges' ) : '' ),
 		'start_name'  => $managed['start_name'],
 	);
 	jlife_challenges_send_page( __( 'My Group', 'jlife-challenges' ), jlife_challenges_group_body( $view, $error, $joined, $more ), 'group' );

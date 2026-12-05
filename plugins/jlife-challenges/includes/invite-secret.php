@@ -305,7 +305,7 @@ function jlife_challenges_invite_key_notice() {
 	$report = jlife_challenges_invite_key_report();
 	echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'J-Life: group invitations are in one-time mode.', 'jlife-challenges' ) . '</strong> '
 		. esc_html( $report['message'] ) . ' '
-		. esc_html__( 'Starters see a new invite code only once and cannot share it again later. Set the key as described in the invitation-key runbook, then check with: wp jlife invite-key status', 'jlife-challenges' )
+		. esc_html__( 'Starters see a new invitation code only once and cannot share it again later. Set the key as described in the invitation-key runbook, then check with: wp jlife invite-key status', 'jlife-challenges' )
 		. '</p></div>';
 }
 add_action( 'admin_notices', 'jlife_challenges_invite_key_notice' );

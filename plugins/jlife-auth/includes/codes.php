@@ -212,7 +212,7 @@ function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(
 	$email_ok = jlife_auth_rate_ok( 'email|' . $email, JLIFE_AUTH_EMAIL_LIMIT, JLIFE_AUTH_EMAIL_WINDOW );
 	$ip_ok    = '' === $ip || jlife_auth_rate_ok( 'ip|' . $ip, jlife_auth_ip_limit(), JLIFE_AUTH_IP_WINDOW );
 	if ( ! $email_ok || ! $ip_ok ) {
-		return new WP_Error( 'jlife_auth_slow_down', __( 'Too many code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.', 'jlife-auth' ) );
+		return new WP_Error( 'jlife_auth_slow_down', __( 'Too many verification code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.', 'jlife-auth' ) );
 	}
 	$existing = get_user_by( 'email', $email );
 	if ( 'signin' === $purpose && ! $existing ) {
@@ -243,10 +243,10 @@ function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(
 		static function () use ( $code ) {
 			return array(
 				/* translators: %s: site name. */
-				sprintf( __( 'Your %s sign-in code', 'jlife-auth' ), wp_specialchars_decode( apply_filters( 'jlife_auth_email_site_name', get_bloginfo( 'name' ) ), ENT_QUOTES ) ),
+				sprintf( __( 'Your %s verification code', 'jlife-auth' ), wp_specialchars_decode( apply_filters( 'jlife_auth_email_site_name', get_bloginfo( 'name' ) ), ENT_QUOTES ) ),
 				sprintf(
 					/* translators: %s: 6-digit code. */
-					__( "Your code is: %s\n\nIt works once and expires in 10 minutes.\nIf you did not ask for it, you can ignore this email.", 'jlife-auth' ),
+					__( "Your 6-digit verification code is: %s\n\nIt works once and expires in 10 minutes.\nIf you did not ask for it, you can ignore this email.", 'jlife-auth' ),
 					$code
 				),
 			);
@@ -269,7 +269,7 @@ function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(
  */
 function jlife_auth_check_code( $email, $code ) {
 	$email   = jlife_auth_normalize_email( $email );
-	$invalid = new WP_Error( 'jlife_auth_code', __( 'That code is not valid. Please check it or ask for a new one.', 'jlife-auth' ) );
+	$invalid = new WP_Error( 'jlife_auth_code', __( 'That verification code is not valid. Please check it or ask for a new one.', 'jlife-auth' ) );
 	if ( '' === $email ) {
 		return $invalid;
 	}

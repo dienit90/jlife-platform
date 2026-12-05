@@ -65,8 +65,8 @@ test('sign-up buttons use the exact #112 routes, in the hero and the final call'
   // Each button's label is attached to its own route.
   const link = (label, href) => assert.equal(html.split(`href="${href}"`).length - 1, 2, `${code}: "${label}" -> ${href} twice`);
   const t = code === 'en'
-    ? { solo: 'Read on my own', start: 'Start a group', code: 'I have an invite code', signin: 'Sign in' }
-    : { solo: 'Đọc một mình', start: 'Lập một nhóm', code: 'Tôi có mã mời', signin: 'Đăng nhập' };
+    ? { solo: 'Read on my own', start: 'Start a group', code: 'I have an invitation code', signin: 'Sign in' }
+    : { solo: 'Đọc một mình', start: 'Lập một nhóm', code: 'Tôi có mã tự mời nhóm', signin: 'Đăng nhập' };
   for (const key of Object.keys(r)) {
     link(t[key], r[key]);
     assert.ok(new RegExp(`href="${r[key].replace(/[?]/g, '\\?')}"[^>]*>${t[key]}</a>`).test(html), `${code}: label "${t[key]}" is on ${r[key]}`);

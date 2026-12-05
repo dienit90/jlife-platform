@@ -57,10 +57,10 @@ class Test_Translations extends Jlife_Challenges_TestCase {
 			'Start a group',
 			'Groups you left',
 			'Leave this group',
-			'Make a new invite code',
-			'Have a code? Join a group',
-			'Join with a code',
-			'Only adults (18 or older) can start a group. You can join a group with an invite code, or read on your own.',
+			'Make a new invitation code',
+			'Have an invitation code? Join a group',
+			'Join with an invitation code',
+			'Only adults (18 or older) can start a group. You can join a group with an invitation code, or read on your own.',
 			'Please give your group a name of up to %d characters.',
 		) as $key ) {
 			$this->assertArrayHasKey( $key, $catalog['messages'], $key );
@@ -250,16 +250,16 @@ class Test_Translations extends Jlife_Challenges_TestCase {
 		$solo = jlife_challenges_group_body( jlife_challenges_group_view( $u ) );
 		$this->assertStringContainsString( 'Lập nhóm', $solo );
 		$this->assertStringContainsString( 'Tên nhóm', $solo );
-		$this->assertStringContainsString( 'Bạn có mã? Hãy tham gia một nhóm', $solo );
+		$this->assertStringContainsString( 'Bạn có mã tự mời nhóm? Hãy tham gia nhóm', $solo );
 		$this->assertStringNotContainsString( 'Start a group', $solo );
 
 		$g    = jlife_challenges_start_group( $u, 'Nhóm Thứ Ba' );
 		$view = jlife_challenges_group_view( $u, (int) $g['id'] );
 		$body = jlife_challenges_group_body( $view );
 		$this->assertStringContainsString( 'Rời nhóm này', $body );
-		$this->assertStringContainsString( 'Tạo mã mời mới', $body );
+		$this->assertStringContainsString( 'Tạo mã tự mời mới', $body );
 		$this->assertStringContainsString( 'Rời khỏi Nhóm Thứ Ba?', jlife_challenges_group_confirm( $view, 'leave' ) );
-		$this->assertStringContainsString( 'Mã mời', jlife_challenges_invite_reveal_html( 'Nhóm Thứ Ba', 'ABCDEFGH' ) );
+		$this->assertStringContainsString( 'Mã tự mời nhóm', jlife_challenges_invite_reveal_html( 'Nhóm Thứ Ba', 'ABCDEFGH' ) );
 	}
 
 	/**
@@ -283,8 +283,8 @@ class Test_Translations extends Jlife_Challenges_TestCase {
 		foreach ( array(
 			'Các nhóm nhỏ',
 			'Lập một nhóm',
-			'Thu hồi mã mời',
-			'Tạo mã mời mới',
+			'Thu hồi mã tự mời',
+			'Tạo mã tự mời mới',
 			'Thêm vào nhóm này',
 			'Chuyển sang nhóm khác',
 			'Đã chuyển thành viên.',
@@ -292,7 +292,7 @@ class Test_Translations extends Jlife_Challenges_TestCase {
 		) as $vi ) {
 			$this->assertStringContainsString( $vi, $html, $vi );
 		}
-		foreach ( array( 'Small groups', 'Make a group', 'Revoke the invite code', 'Add a member', 'Members' ) as $en ) {
+		foreach ( array( 'Small groups', 'Make a group', 'Revoke the invitation code', 'Add a member', 'Members' ) as $en ) {
 			$this->assertStringNotContainsString( $en, $html, $en );
 		}
 		$shown = jlife_challenges_groups_admin_html(
@@ -304,7 +304,7 @@ class Test_Translations extends Jlife_Challenges_TestCase {
 				'expires' => '2026-12-31 00:00:00',
 			)
 		);
-		$this->assertStringContainsString( 'Mã mời của', $shown );
+		$this->assertStringContainsString( 'Mã tự mời của', $shown );
 		$this->assertStringContainsString( 'Đường dẫn mời:', $shown );
 	}
 

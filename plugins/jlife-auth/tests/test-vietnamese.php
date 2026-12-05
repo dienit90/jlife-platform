@@ -142,12 +142,12 @@ class Test_Vietnamese extends WP_UnitTestCase {
 		$this->assertSame( 'vi', determine_locale() );
 
 		$join = jlife_auth_join_form( 'invite', array(), '' );
-		$this->assertStringContainsString( 'Mã mời vào nhóm', $join );
+		$this->assertStringContainsString( 'Mã tự mời nhóm (gồm chữ cái và chữ số)', $join );
 		$this->assertStringContainsString( 'Tên của bạn', $join );
 		$this->assertStringContainsString( '18 tuổi trở lên', $join );
 		$this->assertStringContainsString( 'Đọc một mình', $join );
 		$this->assertStringContainsString( 'Lập nhóm', $join );
-		$this->assertStringNotContainsString( 'Group invite code', $join );
+		$this->assertStringNotContainsString( 'Group invitation code (letters and numbers)', $join );
 		$this->assertStringContainsString( '<option value="vi" selected', $join, 'the form pre-selects the page language' );
 
 		$start = jlife_auth_join_form( 'start', array(), '' );
@@ -156,7 +156,7 @@ class Test_Vietnamese extends WP_UnitTestCase {
 
 		$signin = jlife_auth_signin_body();
 		$this->assertStringContainsString( 'Đăng nhập', $signin );
-		$this->assertStringContainsString( 'Gửi mã đăng nhập cho tôi', $signin );
+		$this->assertStringContainsString( 'Gửi mã số xác nhận', $signin );
 		$this->assertStringNotContainsString( 'No password needed', $signin );
 
 		$consent = jlife_auth_consent_body();
@@ -249,14 +249,14 @@ class Test_Vietnamese extends WP_UnitTestCase {
 	public function test_a_visitor_can_pick_vietnamese_on_the_sign_in_pages() {
 		$this->visit( '/join/' );
 		$this->assertSame( 'en_US', determine_locale(), 'the site language by default' );
-		$this->assertStringContainsString( 'Group invite code', jlife_auth_join_form( 'invite', array(), '' ) );
+		$this->assertStringContainsString( 'Group invitation code (letters and numbers)', jlife_auth_join_form( 'invite', array(), '' ) );
 
 		foreach ( array( '/join/', '/signin/', '/consent/', '/sub/join' ) as $path ) {
 			$this->visit( $path, array( 'lang' => 'vi' ) );
 			$this->assertSame( 'vi', determine_locale(), $path );
 		}
 		$this->visit( '/join/', array( 'lang' => 'vi' ) );
-		$this->assertStringContainsString( 'Mã mời vào nhóm', jlife_auth_join_form( 'invite', array(), '' ) );
+		$this->assertStringContainsString( 'Mã tự mời nhóm (gồm chữ cái và chữ số)', jlife_auth_join_form( 'invite', array(), '' ) );
 		$this->assertStringContainsString( 'Đăng nhập', jlife_auth_signin_body() );
 		$this->assertStringContainsString( '<option value="vi" selected', jlife_auth_join_form( 'invite', array(), '' ) );
 
@@ -345,7 +345,7 @@ class Test_Vietnamese extends WP_UnitTestCase {
 			$this->assertStringContainsString( '<html lang="vi">', $page, $mode );
 			$this->assertStringContainsString( 'Ngôn ngữ', $form, $mode );
 			$this->assertStringContainsString( 'Độ tuổi của bạn', $form, $mode );
-			$this->assertStringContainsString( 'Gửi mã đăng nhập cho tôi', $form, $mode );
+			$this->assertStringContainsString( 'Gửi mã số xác nhận', $form, $mode );
 			$this->assertStringContainsString( 'Đã tham gia rồi? Đăng nhập.', $form, $mode );
 			$this->assertStringNotContainsString( 'Your age', $form, $mode );
 			$this->assertStringNotContainsString( 'First name', $form, $mode );
@@ -714,8 +714,8 @@ class Test_Vietnamese extends WP_UnitTestCase {
 			)
 		);
 		$sent = tests_retrieve_phpmailer_instance()->mock_sent;
-		$this->assertStringContainsString( 'Mã của bạn là', end( $sent )['body'] );
-		$this->assertStringContainsString( 'Mã đăng nhập', end( $sent )['subject'] );
+		$this->assertStringContainsString( 'Mã số xác nhận gồm 6 chữ số của bạn là', end( $sent )['body'] );
+		$this->assertStringContainsString( 'Mã số xác nhận', end( $sent )['subject'] );
 		$this->assertSame( 'en_US', determine_locale(), 'the page language is put back' );
 	}
 
