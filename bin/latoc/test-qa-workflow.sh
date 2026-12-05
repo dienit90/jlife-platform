@@ -83,4 +83,10 @@ expect_ok "deploy job accepts checkout whose bin/latoc matches the gate" deploy_
 expect_fail "deploy job refuses checkout whose bin/latoc differs" "not the tooling the gate matched" deploy_check "$CHANGED_TOOLS" "$TREE"
 expect_fail "deploy job refuses a missing gate tree" "not the tooling the gate matched" deploy_check "$SAME_TOOLS" ""
 
+# --- No early-exit readers in a pipe (pipefail + SIGPIPE) ---------------------
+# `cmd | grep -q` or `cmd | head` fails under pipefail when the reader stops
+# early; that refused a valid commit on the first QA run (Dec 5).
+if grep -vE '^ *#' "$WF" | grep -nE '\| *(grep -q|head)([^a-z]|$)'; then fail "workflow pipes into grep -q or head under pipefail"; fi
+pass "no pipe into grep -q or head in the workflow"
+
 echo "All $PASSES workflow safety checks passed."
