@@ -96,5 +96,22 @@ return array(
 		// /join/ opened from an invite link (#323 item 2). Wording approved by the owner.
 		"You've been invited to a group" => 'Bạn được mời tham gia nhóm',
 		"Enter your information below. We'll email you a verification code to join the group." => 'Điền thông tin bên dưới. Chúng tôi sẽ gửi mã số xác nhận qua email để bạn tham gia nhóm.',
+		// The signed-in shortcut on /join/ (#323 D1). DRAFT: for owner copy review. Terminology per #350:
+		// the emailed sign-in code is "mã số xác nhận"; a group invitation code is "mã tự mời nhóm".
+		'You’re signed in as %s.' => 'Bạn đang đăng nhập bằng tài khoản %s.',
+		'You’re signed in as %1$s (%2$s).' => 'Bạn đang đăng nhập với tên %1$s (%2$s).',
+		'Not you? Sign out and continue with your own email.' => 'Không phải bạn? Hãy đăng xuất rồi tiếp tục bằng email của chính bạn.',
+		'Join a group' => 'Tham gia nhóm',
+		'Enter the group invitation code (letters and numbers) from the person who invited you. No email verification code is needed.' => 'Hãy nhập mã tự mời nhóm (gồm chữ cái và chữ số) mà người mời bạn đã gửi. Bạn không cần mã số xác nhận qua email.',
+		'Group invitation code' => 'Mã tự mời nhóm',
+		'Join the group' => 'Tham gia nhóm này',
+		'Name your group. You will get an invitation link and a group invitation code to share. No email verification code is needed.' => 'Hãy đặt tên cho nhóm của bạn. Bạn sẽ nhận được đường liên kết mời và mã tự mời nhóm để chia sẻ. Bạn không cần mã số xác nhận qua email.',
+		'Start the group' => 'Lập nhóm này',
+		'Please enter the group invitation code.' => 'Vui lòng nhập mã tự mời nhóm.',
+		'That group was already started. Open My Group to see it.' => 'Nhóm này đã được lập rồi. Hãy mở Nhóm của tôi để xem.',
+		'Nothing was changed. Please try again.' => 'Chưa có gì thay đổi. Vui lòng thử lại.',
+		'Something went wrong; nothing was changed. Please try again.' => 'Đã có lỗi xảy ra; chưa có gì thay đổi. Vui lòng thử lại.',
+		'My Group' => 'Nhóm của tôi',
+		'You are signed in with a staff account. To take part as a participant, sign out and join with your participant email.' => 'Bạn đang đăng nhập bằng tài khoản ban điều hành. Để tham gia với tư cách người tham gia, hãy đăng xuất rồi tham gia bằng email người tham gia của bạn.',
 	),
 );
