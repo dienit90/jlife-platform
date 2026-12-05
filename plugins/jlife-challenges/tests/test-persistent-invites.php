@@ -297,6 +297,7 @@ class Test_Persistent_Invites extends Jlife_Challenges_TestCase {
 
 		$this->set_group( $r2['id'], array( 'invite_secret' => jlife_challenges_encrypt_invite( 'ZZZZ2345', $r2['id'], $this->campaign ) ) );
 		$this->assertNull( jlife_challenges_get_invite_for_starter( $u, $r2['id'] ), 'a valid secret for a code whose hash is not stored' );
+		$this->assertSame( 'mismatch', jlife_challenges_starter_invite( $u, $r2['id'] )['state'] );
 
 		$this->set_group( $r['id'], array( 'invite_expires' => '2026-12-19 00:00:00' ) );
 		$this->assertNull( jlife_challenges_get_invite_for_starter( $u, $r['id'] ), 'expired' );
@@ -462,6 +463,85 @@ class Test_Persistent_Invites extends Jlife_Challenges_TestCase {
 	}
 
 	/**
+	 * The confirm token is claimed atomically, once per person: a second claim (another request that arrived at
+	 * the same moment) gets nothing and rotates nothing, and a failed reset gives the token back for a retry.
+	 */
+	public function test_reset_token_is_claimed_once() {
+		$u = $this->adult();
+		$o = $this->adult();
+		$this->assertTrue( jlife_challenges_claim_reset_token( $u, 'tokclaim' ) );
+		$this->assertFalse( jlife_challenges_claim_reset_token( $u, 'tokclaim' ), 'the second claim of the same token loses' );
+		$this->assertTrue( jlife_challenges_claim_reset_token( $o, 'tokclaim' ), 'tokens are per person' );
+		jlife_challenges_release_reset_token( $u, 'tokclaim' );
+		$this->assertTrue( jlife_challenges_claim_reset_token( $u, 'tokclaim' ), 'released after a failure' );
+
+		// Another request already holds this token (the race the claim closes): this one rotates nothing.
+		$r      = jlife_challenges_start_group( $u, 'Mine' );
+		$hash   = $this->group( $r['id'] )['invite_hash'];
+		$resets = count( $this->audits( 'invite_reset' ) );
+		$this->assertTrue( jlife_challenges_claim_reset_token( $u, 'tokrace' ) );
+		$out = $this->manage_post(
+			$u,
+			'reset',
+			array(
+				'jl_group_id'    => $r['id'],
+				'jl_reset_token' => 'tokrace',
+			)
+		);
+		$this->assertSame( $hash, $this->group( $r['id'] )['invite_hash'], 'the losing request did not rotate' );
+		$this->assertStringContainsString( 'g=' . $r['id'], $out['redirect'] );
+		$this->assertCount( $resets, $this->audits( 'invite_reset' ) );
+
+		// A failed write changes nothing and releases the token: the same form then works once.
+		$this->break_invite_writes();
+		global $wpdb;
+		$wpdb->suppress_errors( true );
+		$out = $this->manage_post(
+			$u,
+			'reset',
+			array(
+				'jl_group_id'    => $r['id'],
+				'jl_reset_token' => 'tokretry',
+			)
+		);
+		$wpdb->suppress_errors( false );
+		$this->heal();
+		$this->assertNotSame( '', $out['error'] );
+		$this->assertSame( $hash, $this->group( $r['id'] )['invite_hash'] );
+		$out = $this->manage_post(
+			$u,
+			'reset',
+			array(
+				'jl_group_id'    => $r['id'],
+				'jl_reset_token' => 'tokretry',
+			)
+		);
+		$this->assertStringContainsString( 'invite=new', $out['redirect'], 'the retry with the same form worked' );
+		$this->assertNotSame( $hash, $this->group( $r['id'] )['invite_hash'] );
+		$this->assertCount( $resets + 1, $this->audits( 'invite_reset' ) );
+		$this->assertFalse( jlife_challenges_claim_reset_token( $u, 'tokretry' ), 'and is spent now' );
+	}
+
+	/**
+	 * Claims older than a day are cleared; recent ones stay.
+	 */
+	public function test_old_reset_token_claims_are_cleared() {
+		global $wpdb;
+		$u = $this->adult();
+		$wpdb->insert(
+			$wpdb->options,
+			array(
+				'option_name'  => jlife_challenges_reset_token_option( $u, 'tokold' ),
+				'option_value' => (string) ( time() - DAY_IN_SECONDS - 60 ),
+				'autoload'     => 'off',
+			)
+		);
+		$this->assertTrue( jlife_challenges_claim_reset_token( $u, 'toknew' ) );
+		$this->assertTrue( jlife_challenges_claim_reset_token( $u, 'tokold' ), 'the stale claim was cleared' );
+		$this->assertFalse( jlife_challenges_claim_reset_token( $u, 'toknew' ), 'a recent claim stays' );
+	}
+
+	/**
 	 * Only the group's own starter can reset through /group.
 	 */
 	public function test_only_the_starter_can_reset_through_the_group_page() {
@@ -534,6 +614,57 @@ class Test_Persistent_Invites extends Jlife_Challenges_TestCase {
 		$this->assertStringContainsString( 'confirm=reset', $page );
 		$this->assertSame( $before, $this->group( $r['id'] ), 'the page load rotated nothing' );
 		$this->assertNotNull( jlife_challenges_group_for_invite( $r['invite_code'] ) );
+	}
+
+	/**
+	 * A copy that does not decrypt (wrong or lost key) says the code still works; a copy that decrypts but no
+	 * longer matches the stored hash (as after a salt rotation) says it no longer works. Both offer a new code,
+	 * neither shows a code or rotates anything, in English and Vietnamese.
+	 */
+	public function test_decrypt_failure_and_hash_mismatch_are_told_apart() {
+		$u = $this->adult();
+		$r = jlife_challenges_start_group( $u, 'Ours' );
+
+		$this->key = self::test_key( "\x02" );
+		$this->assertSame( 'unreadable', jlife_challenges_starter_invite( $u, $r['id'] )['state'] );
+		$before = $this->group( $r['id'] );
+		$page   = jlife_challenges_group_body( jlife_challenges_group_view( $u, $r['id'] ) );
+		$this->assertStringContainsString( 'but it still works', $page );
+		$this->assertStringNotContainsString( 'no longer works', $page );
+		$this->assertStringContainsString( 'confirm=reset', $page );
+		$this->assertStringNotContainsString( $r['invite_code'], $page );
+		$this->assertSame( $before, $this->group( $r['id'] ) );
+		$this->key = self::test_key();
+
+		// The stored hash no longer matches the code (as a salt rotation leaves it).
+		$this->set_group( $r['id'], array( 'invite_hash' => hash_hmac( 'sha256', 'SALTGONE', 'rotated-test-salt' ) ) );
+		$this->assertSame( 'mismatch', jlife_challenges_starter_invite( $u, $r['id'] )['state'] );
+		$this->assertNull( jlife_challenges_get_invite_for_starter( $u, $r['id'] ) );
+		$before = $this->group( $r['id'] );
+		$page   = jlife_challenges_group_body( jlife_challenges_group_view( $u, $r['id'] ) );
+		$this->assertStringContainsString( 'invite code no longer works', $page );
+		$this->assertStringNotContainsString( 'but it still works', $page );
+		$this->assertStringContainsString( 'confirm=reset', $page );
+		$this->assertStringNotContainsString( $r['invite_code'], $page, 'a code that does not work is never shown' );
+		$this->assertSame( $before, $this->group( $r['id'] ) );
+
+		$force = static fn() => 'vi';
+		$dir   = static fn( $path, $domain ) => 'jlife-challenges' === $domain ? dirname( __DIR__ ) . '/languages/' : $path;
+		add_filter( 'determine_locale', $force, 99 );
+		add_filter( 'lang_dir_for_domain', $dir, 10, 2 );
+		unload_textdomain( 'jlife-challenges', true );
+		try {
+			$vi = jlife_challenges_group_body( jlife_challenges_group_view( $u, $r['id'] ) );
+			$this->assertStringContainsString( 'Mã mời của nhóm này không còn dùng được nữa', $vi );
+			$this->key = self::test_key( "\x02" );
+			$this->set_group( $r['id'], array( 'invite_hash' => jlife_challenges_hash_invite( $r['invite_code'] ) ) );
+			$vi = jlife_challenges_group_body( jlife_challenges_group_view( $u, $r['id'] ) );
+			$this->assertStringContainsString( 'Chúng tôi không thể hiển th', $vi, 'unreadable: the still-works text' );
+		} finally {
+			remove_filter( 'determine_locale', $force, 99 );
+			remove_filter( 'lang_dir_for_domain', $dir, 10 );
+			unload_textdomain( 'jlife-challenges', true );
+		}
 	}
 
 	// -----------------------------------------------------------------

@@ -807,6 +807,7 @@ return array(
 		'Send this link or code only to people you want in this group. It stays the same until you make a new one. You can find it again on My Group.' => 'Chỉ gửi liên kết hoặc mã này cho những người bạn muốn mời vào nhóm. Mã không đổi cho đến khi bạn tạo mã mới. Bạn có thể xem lại mã trong Nhóm của tôi.',
 		'We can\'t show this group\'s current code again, but it still works. To get a link you can share any time, make a new one; the old code then stops working.' => 'Chúng tôi không thể hiển thị lại mã hiện tại của nhóm, nhưng mã đó vẫn dùng được. Để có liên kết chia sẻ được bất cứ lúc nào, hãy tạo mã mới; khi đó mã cũ sẽ không dùng được nữa.',
 		'This group has no working invite code right now. Make a new one to invite people.' => 'Hiện nhóm này không có mã mời nào dùng được. Hãy tạo mã mới để mời thêm người.',
+		'This group\'s invite code no longer works, so links and codes you sent before won\'t let anyone join. Make a new one to invite people.' => 'Mã mời của nhóm này không còn dùng được nữa, nên các liên kết và mã bạn đã gửi trước đây sẽ không giúp ai tham gia được. Hãy tạo mã mới để mời thêm người.',
 		'Make a new invite code for %s' => 'Tạo mã mời mới cho nhóm %s',
 		'Make a new invite code for %s?' => 'Tạo mã mời mới cho nhóm %s?',
 		'Groups you started' => 'Nhóm bạn đã lập',

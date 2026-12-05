@@ -16,8 +16,9 @@
  *   never printed. Without a usable key nothing is encrypted and starters get
  *   today's one-time reveal; operators see an admin notice and
  *   `wp jlife invite-key status` fails until the key is set.
- * - Nothing rotates automatically. A value that does not decrypt, or whose
- *   code no longer matches the stored hash, is treated as unreadable (null).
+ * - Nothing rotates automatically. A value that does not decrypt is
+ *   unreadable; one that decrypts to a code that no longer matches the stored
+ *   hash (e.g. after a salt rotation) is a mismatch. Neither is ever shown.
  *
  * This is a narrow application-layer encryption of an invitation credential,
  * not participant data (docs/integration-boundaries.md).
@@ -190,8 +191,10 @@ function jlife_challenges_decrypt_invite( $value, $group_id, $campaign_id, $key 
  *
  * States: denied | closed (the campaign takes no new members) | none (no code,
  * e.g. revoked) | expired | unavailable (the key is not ready: one-time reveal
- * only) | legacy (made before PR 2: hash only) | unreadable (does not decrypt,
- * or no longer matches the stored hash) | ok (with the code).
+ * only) | legacy (made before PR 2: hash only) | unreadable (does not decrypt: wrong or lost
+ * key, damaged or moved value; the hashed code still works) | mismatch (decrypts,
+ * but no longer matches the stored hash, e.g. after a salt rotation: the code no
+ * longer works) | ok (with the code).
  *
  * @param int $user_id  Viewer.
  * @param int $group_id Group.
@@ -226,8 +229,11 @@ function jlife_challenges_starter_invite( $user_id, $group_id ) {
 		return $out( 'legacy' );
 	}
 	$code = jlife_challenges_decrypt_invite( (string) $group['invite_secret'], (int) $group['id'], (int) $group['campaign_id'] );
-	if ( null === $code || ! hash_equals( (string) $group['invite_hash'], jlife_challenges_hash_invite( $code ) ) ) {
+	if ( null === $code ) {
 		return $out( 'unreadable' );
+	}
+	if ( ! hash_equals( (string) $group['invite_hash'], jlife_challenges_hash_invite( $code ) ) ) {
+		return $out( 'mismatch' );
 	}
 	return $out( 'ok', $code );
 }

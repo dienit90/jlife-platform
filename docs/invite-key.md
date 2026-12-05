@@ -8,7 +8,8 @@ invitations"). Owner decision 2026-12-04 (Option A on #330).
 **Never** put a real key in this repository, an issue or PR comment, a chat, a
 log, a screenshot or QA evidence. Generating and installing keys on staging and
 production is an owner step under the normal release gates; nothing in this
-document authorizes it by itself.
+document authorizes it by itself. Provisioning and checking the key in the portable
+installer and the deploy scripts is tracked in #341, a gate before production.
 
 ## What the key does, and what happens without it
 
@@ -109,6 +110,7 @@ itself does not change any code).
 Invite **lookup** still uses `HMAC-SHA256(code, wp_salt('auth'))`. Rotating the
 WordPress auth keys/salts invalidates **every** invite code at once, whatever
 this key does. After a salt rotation, encrypted copies decrypt to codes that no
-longer match, so starters see the replacement prompt instead of a dead code.
+longer match (state `mismatch`), so starters are told their code no longer
+works and are offered a new one, instead of being shown a dead code.
 Decoupling the lookup hash from the salts is tracked as separate technical debt
 and is not part of #330.

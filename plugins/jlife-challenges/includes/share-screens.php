@@ -368,7 +368,8 @@ function jlife_challenges_start_form( $error = '', $name = '' ) {
  * a new code is not offered here when the code can be shown: that lives in My
  * Marathon > Settings. A link to the same confirm page is offered only when
  * the current code cannot be shown (made before this change, unreadable, no
- * key, revoked or expired). Viewing never changes anything.
+ * longer matching after a salt rotation, no key, revoked or expired). Viewing
+ * never changes anything.
  *
  * @param array $view Group view (state ok).
  * @return string Escaped HTML ('' for anyone but the starter).
@@ -382,6 +383,7 @@ function jlife_challenges_starter_invite_html( $view ) {
 	$texts = array(
 		'legacy'      => __( 'We can\'t show this group\'s current code again, but it still works. To get a link you can share any time, make a new one; the old code then stops working.', 'jlife-challenges' ),
 		'unreadable'  => __( 'We can\'t show this group\'s current code again, but it still works. To get a link you can share any time, make a new one; the old code then stops working.', 'jlife-challenges' ),
+		'mismatch'    => __( 'This group\'s invite code no longer works, so links and codes you sent before won\'t let anyone join. Make a new one to invite people.', 'jlife-challenges' ),
 		'unavailable' => __( 'You started this group, so you can make a new invite code. We cannot show the current one again. Making a new one stops the old one working.', 'jlife-challenges' ),
 		'none'        => __( 'This group has no working invite code right now. Make a new one to invite people.', 'jlife-challenges' ),
 		'expired'     => __( 'This group has no working invite code right now. Make a new one to invite people.', 'jlife-challenges' ),
@@ -685,12 +687,60 @@ function jlife_challenges_handle_join_post( $user_id ) {
 }
 
 /**
+ * The option name that records one person's used new-code token.
+ *
+ * @param int    $user_id Participant.
+ * @param string $token   The confirm form's token (sanitize_key()d).
+ * @return string
+ */
+function jlife_challenges_reset_token_option( $user_id, $token ) {
+	return 'jlife_chal_reset_tok_' . (int) $user_id . '_' . $token;
+}
+
+/**
+ * Claim a new-code confirm token, once (#330 PR 2). One INSERT IGNORE on the
+ * options table's unique option_name: of two requests with the same token,
+ * exactly one gets the row, even at the same moment. (add_option() is an
+ * upsert and a transient is read-then-write, so neither refuses the second
+ * request; wp_cache_add() is atomic only with a persistent object cache.)
+ * Claims older than a day are cleared for this person on the way in.
+ *
+ * @param int    $user_id Participant.
+ * @param string $token   The confirm form's token, not empty.
+ * @return bool True for the one request that claimed it.
+ */
+function jlife_challenges_claim_reset_token( $user_id, $token ) {
+	global $wpdb;
+	$prefix = 'jlife_chal_reset_tok_' . (int) $user_id . '_';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- housekeeping of this feature's own claim rows.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(option_value AS UNSIGNED) < %d", $wpdb->esc_like( $prefix ) . '%', time() - DAY_IN_SECONDS ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the atomic claim; never read through the options cache.
+	$claimed = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')", jlife_challenges_reset_token_option( $user_id, $token ), (string) time() ) );
+	return 1 === $claimed;
+}
+
+/**
+ * Give a claimed token back after a new code failed (nothing changed), so the
+ * same confirm form can try again.
+ *
+ * @param int    $user_id Participant.
+ * @param string $token   The confirm form's token.
+ */
+function jlife_challenges_release_reset_token( $user_id, $token ) {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the claim row written above.
+	$wpdb->delete( $wpdb->options, array( 'option_name' => jlife_challenges_reset_token_option( $user_id, $token ) ), array( '%s' ) );
+}
+
+/**
  * Handle a start / new-code / leave POST on /group (one nonce, one field says
  * which). Starting and a new code answer with the code, shown once; leaving
  * redirects.
  *
- * A new code (#330 PR 2) needs the confirm form's one-time token: the same form
- * posted again (a reload) never rotates a second time. When the new code is
+ * A new code (#330 PR 2) needs the confirm form's one-time token, claimed
+ * atomically before anything changes (jlife_challenges_claim_reset_token()):
+ * the same form posted again (a reload, a second tap, or two requests at once)
+ * never rotates a second time. When the new code is
  * stored retrievably the answer is a redirect to My Group, where the starter
  * sees it, so the code is never in a POST response; otherwise (no key) it is
  * shown once, as before.
@@ -736,10 +786,17 @@ function jlife_challenges_handle_manage_post( $user_id ) {
 		$group   = jlife_challenges_get_group( $group_id );
 		$starter = $group && jlife_challenges_is_group_starter( $user_id, $group_id );
 		$token   = isset( $_POST['jl_reset_token'] ) ? sanitize_key( wp_unslash( $_POST['jl_reset_token'] ) ) : '';
-		$spent   = 'jlife_chal_reset_tok_' . (int) $user_id . '_' . $token;
 		$back    = add_query_arg( 'g', $group_id, home_url( '/group/' ) );
-		if ( $starter && '' !== $token && get_transient( $spent ) ) {
-			// The same confirm form again (a reload or a second tap): nothing rotates.
+		if ( ! $starter ) {
+			$out['error'] = jlife_challenges_denied()->get_error_message();
+			return $out;
+		}
+		if ( '' === $token ) {
+			$out['error'] = __( 'Nothing was changed. Please open Make a new invite code again and confirm there.', 'jlife-challenges' );
+			return $out;
+		}
+		if ( ! jlife_challenges_claim_reset_token( $user_id, $token ) ) {
+			// The same confirm form again (a reload, a second tap, or two at once): nothing rotates.
 			if ( jlife_challenges_get_invite_for_starter( $user_id, $group_id ) ) {
 				$out['redirect'] = $back;
 			} else {
@@ -747,16 +804,12 @@ function jlife_challenges_handle_manage_post( $user_id ) {
 			}
 			return $out;
 		}
-		if ( $starter && '' === $token ) {
-			$out['error'] = __( 'Nothing was changed. Please open Make a new invite code again and confirm there.', 'jlife-challenges' );
-			return $out;
-		}
-		$code = $starter ? jlife_challenges_reset_invite( $user_id, $group_id ) : jlife_challenges_denied();
+		$code = jlife_challenges_reset_invite( $user_id, $group_id );
 		if ( is_wp_error( $code ) ) {
+			jlife_challenges_release_reset_token( $user_id, $token ); // Nothing changed: the same form may try again.
 			$out['error'] = $code->get_error_message();
 			return $out;
 		}
-		set_transient( $spent, 1, DAY_IN_SECONDS );
 		if ( jlife_challenges_invite_is_retrievable( $group_id, $code ) ) {
 			// Stored: show it on My Group (a GET), never in this POST's answer.
 			$out['redirect'] = add_query_arg( 'invite', 'new', $back );
