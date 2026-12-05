@@ -179,7 +179,38 @@ LATOC_TEST_FREE_BYTES=1048576 refuse "not enough free space for the backup" "Not
 unchanged "$S0" "free-space preflight"
 
 # --- 3. Data-preserving upgrade with a pending schema migration ---------------
-mysql -uroot -proot -h127.0.0.1 "$DB" -e "UPDATE latoc_options SET option_value='13' WHERE option_name='jlife_challenges_db_version'" 2>/dev/null
+# Start where production really is: DB version 14 when the build targets 15 or later (so v15/v16 are the
+# pending steps); on a build whose target is 14 (main) there is nothing above 14, so start at 13.
+TARGET="$(sed -n "s/^const JLIFE_CHALLENGES_DB_VERSION = '\([0-9]*\)';/\1/p" "$REPO/plugins/jlife-challenges/includes/schema.php")"
+if [ "$TARGET" -ge 15 ]; then START=14; else START=13; fi
+# Direct SQL on purpose: WP-CLI would load the plugins, and plugins_loaded runs the pending schema migration
+# before the installer does (which would also make the installer's schema phase a no-op).
+sql() { mysql -uroot -proot -h127.0.0.1 -N -B "$DB" -e "$1" 2>/dev/null; }
+groups_probe() {
+  local col secret=0
+  col="$(sql "SHOW COLUMNS FROM latoc_jlife_groups LIKE 'invite_secret'")"
+  [ -n "$col" ] && secret="IF(invite_secret IS NULL,0,1)"
+  jq -cn --argjson column "$([ -n "$col" ] && echo true || echo false)" \
+    --arg end "$(sql "SELECT end_date FROM latoc_jlife_campaigns WHERE campaign_key='ci-upgrade'")" \
+    --argjson rows "$(sql "SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('name',name,'status',status,'invite_hash',invite_hash,'invite_expires',DATE_FORMAT(invite_expires,'%Y-%m-%d %H:%i:%s'),'has_secret',($secret))),JSON_ARRAY()) FROM latoc_jlife_groups WHERE name LIKE 'CI invite %'")" \
+    '{column:$column,campaign_end:$end,rows:($rows|sort_by(.name))}'
+}
+stored_version() { sql "SELECT option_value FROM latoc_options WHERE option_name='jlife_challenges_db_version'"; }
+# Make the "before" state physically the older schema, not just the stored number. CI checks out one tree, so
+# a genuine older plugin build is not available here: install the current build, then remove exactly the column
+# the pending migration adds (v16: groups.invite_secret; on a v14 target: v14's group_shares.starter) and set the
+# stored version. WP-CLI/plugins are NOT loaded from here until the installer upgrade (that would migrate early).
+column_present() { [ -n "$(sql "SHOW COLUMNS FROM latoc_jlife_$1 LIKE '$2'")" ]; }
+if [ "$TARGET" -ge 16 ]; then PROBE_TABLE=groups; PROBE_COLUMN=invite_secret; else PROBE_TABLE=group_shares; PROBE_COLUMN=starter; fi
+column_present "$PROBE_TABLE" "$PROBE_COLUMN" || fail "fixture install lacks $PROBE_TABLE.$PROBE_COLUMN"
+sql "ALTER TABLE latoc_jlife_$PROBE_TABLE DROP COLUMN $PROBE_COLUMN"
+sql "UPDATE latoc_options SET option_value='$START' WHERE option_name='jlife_challenges_db_version'"
+echo "Schema: stored $START, build target $TARGET; $PROBE_TABLE.$PROBE_COLUMN dropped to match"
+GROUPS_BEFORE="$(groups_probe)"
+[ "$(jq '.rows | length' <<<"$GROUPS_BEFORE")" = 5 ] || fail "fixture invite-code groups missing"
+[ "$(stored_version)" = "$START" ] || fail "schema moved to $(stored_version) before the installer upgrade (something loaded the plugins)"
+! column_present "$PROBE_TABLE" "$PROBE_COLUMN" || fail "$PROBE_TABLE.$PROBE_COLUMN present before the installer upgrade"
+pass "before the installer upgrade: stored version $START and $PROBE_TABLE.$PROBE_COLUMN physically absent; the installer does the migration"
 BEFORE="$(state)"
 upgrade "$NEXT" qa-next | tee "$W/out.txt"
 grep -q '"result":"upgraded"' "$W/out.txt" || fail "upgrade result"
@@ -189,7 +220,39 @@ for key in data uploads photos mail; do
 done
 pass "accounts, campaign, group, reflection, pages (owner edit), uploads, photos and mail policy preserved"
 [ "$(jq -r '.schema["jlife-challenges"]' <<<"$AFTER")" = "$(sed -n "s/^const JLIFE_CHALLENGES_DB_VERSION = '\([0-9]*\)';/\1/p" "$REPO/plugins/jlife-challenges/includes/schema.php")" ] || fail "schema not upgraded"
-pass "pending schema migration applied and verified"
+column_present "$PROBE_TABLE" "$PROBE_COLUMN" || fail "$PROBE_TABLE.$PROBE_COLUMN still absent after the installer upgrade"
+pass "pending schema migration ($START -> $TARGET) applied by the installer; $PROBE_TABLE.$PROBE_COLUMN absent -> present"
+
+# v15 (invite codes extended to the campaign end) and v16 (invite_secret column): only when the build has them.
+GROUPS_AFTER="$(groups_probe)"
+row() { jq -c --arg n "$2" '.rows[] | select(.name==$n)' <<<"$1"; }
+if [ "$TARGET" -ge 15 ]; then
+  CAMPAIGN_END="$(jq -r .campaign_end <<<"$GROUPS_AFTER") 23:59:59" # fixture campaign is UTC
+  for n in "CI invite valid-earlier" "CI invite expired" "CI invite revoked" "CI invite disabled group" "CI invite later-expiry"; do
+    b="$(row "$GROUPS_BEFORE" "$n")"; a="$(row "$GROUPS_AFTER" "$n")"
+    [ "$(jq -r .invite_hash <<<"$b")" = "$(jq -r .invite_hash <<<"$a")" ] || fail "v15: invite hash changed for '$n' (a code rotated)"
+    [ "$(jq -r .status <<<"$b")" = "$(jq -r .status <<<"$a")" ] || fail "v15: status changed for '$n'"
+    if [ "$n" = "CI invite valid-earlier" ]; then
+      [ "$(jq -r .invite_expires <<<"$a")" = "$CAMPAIGN_END" ] || fail "v15: valid earlier expiry not extended to $CAMPAIGN_END"
+      [ "$(jq -r .invite_expires <<<"$b")" \< "$CAMPAIGN_END" ] || fail "v15: fixture expiry was not earlier than the campaign end"
+    else
+      [ "$(jq -r .invite_expires <<<"$b")" = "$(jq -r .invite_expires <<<"$a")" ] || fail "v15: expiry changed for '$n'"
+    fi
+  done
+  pass "v15: only the still-valid earlier expiry was extended to the campaign end; expired, revoked, disabled and later-expiry rows unchanged; every invite hash unchanged"
+  [ "$(jq -c '[.rows[] | select(.invite_hash != "") | .invite_hash] | sort' <<<"$GROUPS_BEFORE")" = "$(jq -c '[.rows[] | select(.invite_hash != "") | .invite_hash] | sort' <<<"$GROUPS_AFTER")" ] || fail "v15: invite hash set changed"
+  pass "v15: existing invite codes still resolve to the same groups (hash and group unchanged)"
+else
+  echo "skipped: schema < 15 (build target $TARGET): v15 invite-expiry assertions"
+fi
+if [ "$TARGET" -ge 16 ]; then
+  [ "$(jq -r .column <<<"$GROUPS_AFTER")" = true ] || fail "v16: groups.invite_secret column missing"
+  [ "$(jq '[.rows[] | select(.has_secret != 0)] | length' <<<"$GROUPS_AFTER")" = 0 ] || fail "v16: invite_secret is not NULL on an existing row"
+  [ "$(sql "SHOW COLUMNS FROM latoc_jlife_groups LIKE 'invite_secret'" | cut -f3)" = YES ] || fail "v16: invite_secret is not nullable"
+pass "v16: groups.invite_secret absent before, present and nullable after; NULL on every existing row, nothing rotated"
+else
+  echo "skipped: schema < 16 (build target $TARGET): v16 invite_secret assertions"
+fi
 [ "$(journal .status)" = complete ] && [ "$(journal .application_commit)" = "$NEXT" ] && [ "$(journal .deployment.sha)" = "$NEXT" ] && [ "$(journal .deployment.ref)" = latoc-ux ] || fail "receipt"
 [ "$(journal '.upgrades[0].backup.manifest_sha256')" = "$(sha256sum "$W/backups/qa-next/manifest.json" | awk '{print $1}')" ] || fail "backup reference"
 [ "$(journal 'has("upgrade")')" = false ] || fail "upgrade marker left behind"
@@ -210,7 +273,8 @@ S2="$(state)"
 for key in code data uploads photos mail backups config maintenance; do
   [ "$(jq -c ".$key" <<<"$S1")" = "$(jq -c ".$key" <<<"$S2")" ] || fail "same-build rerun changed $key"
 done
-pass "same-build rerun: verified, no backup, no code/data/config change"
+[ "$(groups_probe)" = "$GROUPS_AFTER" ] || fail "same-build rerun changed invite-code rows"
+pass "same-build rerun: verified, no backup, no code/data/config change, invite-code rows identical (v15/v16 idempotent)"
 
 # --- 5. Interrupted upgrade (mid-code): held, refused elsewhere, resumable -----
 stage "$NEXT2" "$W/src-next2"
