@@ -51,7 +51,7 @@ class Jlife_Pilot_Command {
 
 	/**
 	 * Show the pilot campaign(s): key, dates, phase, enrollments and how many
-	 * people chose "I'll start Dec 20". Counts only.
+	 * people chose "I'll start Dec 20" and never joined a pilot. Counts only.
 	 *
 	 * @param array $args       Positional args.
 	 * @param array $assoc_args Options.
@@ -69,7 +69,7 @@ class Jlife_Pilot_Command {
 			$n = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$e} WHERE campaign_id = %d", (int) $c['id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name from $wpdb->prefix.
 			WP_CLI::log( sprintf( '%s: %s to %s, status %s, phase %s, engine %s, photo reflections %s, enrollments %d.', $c['campaign_key'], $c['start_date'], $c['end_date'], $c['status'], jlife_challenges_campaign_phase( $c ), jlife_challenges_campaign_engine( $c ), jlife_challenges_campaign_accepts_photos( $c ) ? 'on' : 'off', $n ) );
 		}
-		WP_CLI::log( sprintf( 'Chose "I\'ll start Dec 20": %d.', count( jlife_challenges_waiting_for_official_ids() ) ) );
+		WP_CLI::log( sprintf( 'Chose "I\'ll start Dec 20" (never joined the pilot): %d.', count( jlife_challenges_waiting_outside_pilot_ids() ) ) );
 	}
 
 	/**
