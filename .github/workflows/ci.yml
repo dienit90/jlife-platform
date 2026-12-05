@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # latoc-ux: the temporary UX integration branch (#337). Its merge commits
+    # need their own CI result before "Deploy LATOC QA" will deploy them.
+    branches: [main, latoc-ux]
   pull_request:
 
 jobs:
@@ -24,6 +26,28 @@ jobs:
         run: |
           for f in bin/latoc/*.php; do php -l "$f"; done
           php bin/latoc/test.php
+
+  installer-upgrade:
+    # #337: the guarded in-place upgrade on a disposable synthetic install:
+    # wrong-target and backup-failure refusals change nothing, a real upgrade
+    # preserves data and applies schema, a same-build rerun changes nothing,
+    # and interrupted upgrades stay held and resume. No secrets, no hosting.
+    name: Installer upgrade (disposable install, PHP 8.4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: QA deploy workflow safety tests (pipefail, result check, tooling equals main)
+        run: bash bin/latoc/test-qa-workflow.sh
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: zip, mysqli, gd, exif, fileinfo, openssl
+          coverage: none
+      - name: Start the runner's MySQL server
+        run: sudo systemctl start mysql.service
+      - name: Upgrade safety tests
+        run: bash bin/latoc/test-upgrade.sh
 
   content:
     name: Content validation
