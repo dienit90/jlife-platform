@@ -348,7 +348,7 @@ class Test_Join_Signed_In extends WP_UnitTestCase {
 					'invite_code' => $this->group['invite_code'],
 				)
 			);
-			$this->fail( 'the old session's nonce should be refused' );
+			$this->fail( 'the nonce from the old session should be refused' );
 		} catch ( WPDieException $e ) {
 			$this->assertSame( array(), $this->groups_of( $me ) );
 		} finally {
