@@ -264,6 +264,42 @@ function jlife_challenges_screen_share() {
 }
 
 /**
+ * How long a group's invite code works, from what is actually stored (#330):
+ * "while this Marathon is open" only when the code really lasts to the end of
+ * the campaign's last day (campaign timezone), otherwise the exact last day.
+ * Nothing when the group, its expiry or its campaign is unknown, so the page
+ * never promises more than the stored expiry.
+ *
+ * @param int $group_id Group.
+ * @return string Escaped HTML paragraph, or ''.
+ */
+function jlife_challenges_invite_validity_html( $group_id ) {
+	$group    = $group_id > 0 ? jlife_challenges_get_group( $group_id ) : null;
+	$campaign = $group ? jlife_challenges_get_campaign( (int) $group['campaign_id'] ) : null;
+	if ( ! $group || ! $campaign || empty( $group['invite_expires'] ) ) {
+		return '';
+	}
+	try {
+		$tz    = new DateTimeZone( (string) ( $campaign['timezone'] ?? 'UTC' ) );
+		$until = ( new DateTimeImmutable( (string) $group['invite_expires'], new DateTimeZone( 'UTC' ) ) )->setTimezone( $tz );
+	} catch ( Exception $e ) {
+		return '';
+	}
+	$last = $until->format( 'Y-m-d' );
+	// A code that ends at the last second of a day works through that day; one that ends earlier, only through the day before.
+	if ( '23:59:59' !== $until->format( 'H:i:s' ) ) {
+		$last = $until->modify( '-1 day' )->format( 'Y-m-d' );
+	}
+	$date = jlife_challenges_format_date( $last );
+	if ( (string) ( $campaign['end_date'] ?? '' ) === $last ) {
+		/* translators: %s: the campaign's last day. */
+		return '<p>' . esc_html( sprintf( __( 'The code works while this Marathon is open, through %s.', 'jlife-challenges' ), $date ) ) . '</p>';
+	}
+	/* translators: %s: the last day the code works. */
+	return '<p>' . esc_html( sprintf( __( 'The code works through %s.', 'jlife-challenges' ), $date ) ) . '</p>';
+}
+
+/**
  * The invite code and link, shown once, with copy buttons. The code is stored
  * hashed, so this is the only time it can be shown; a starter who loses it
  * resets it from /group. Used by /group and by the page after "Start a group"
@@ -271,15 +307,18 @@ function jlife_challenges_screen_share() {
  *
  * @param string $group_name Group name (the person's own group).
  * @param string $code       The plain code.
+ * @param int    $group_id   The group, to say how long the code works (its stored expiry). 0: no expiry line.
  * @return string Escaped HTML, including the copy script.
  */
-function jlife_challenges_invite_reveal_html( $group_name, $code ) {
+function jlife_challenges_invite_reveal_html( $group_name, $code, $group_id = 0 ) {
 	$link = add_query_arg( 'code', $code, home_url( '/join/' ) );
 	if ( 0 === strpos( determine_locale(), 'vi' ) ) {
 		// A group started in Vietnamese shares a Vietnamese link: the join form opens in Vietnamese (#222).
 		$link = add_query_arg( 'lang', 'vi', $link );
 	}
 	$base = plugins_url( 'assets/', dirname( __DIR__ ) . '/jlife-challenges.php' );
+	/* translators: 1: group name, 2: invite code. The invite link is sent separately as the share URL. */
+	$share_text = sprintf( __( 'Join my group "%1$s" in the Bible Marathon. Invite code: %2$s', 'jlife-challenges' ), $group_name, $code );
 	return '<section class="jl-invite"><h2>' . esc_html( $group_name ) . '</h2>'
 		. '<p>' . esc_html__( 'Invite code', 'jlife-challenges' ) . '</p>'
 		. '<p class="jl-code" style="font-size:1.6rem;font-weight:700;letter-spacing:.15em;margin:.25rem 0">' . esc_html( $code ) . '</p>'
@@ -287,9 +326,11 @@ function jlife_challenges_invite_reveal_html( $group_name, $code ) {
 		. '<p>' . esc_html__( 'Invite link', 'jlife-challenges' ) . '</p>'
 		. '<p class="jl-link" style="word-break:break-all">' . esc_html( $link ) . '</p>'
 		. '<button type="button" class="jl-button" data-copy="' . esc_attr( $link ) . '" data-done="' . esc_attr__( 'Copied.', 'jlife-challenges' ) . '" hidden>' . esc_html__( 'Copy the link', 'jlife-challenges' ) . '</button>'
+		. '<button type="button" class="jl-button" data-share-text="' . esc_attr( $share_text ) . '" data-share-url="' . esc_attr( $link ) . '" hidden>' . esc_html__( 'Invite someone', 'jlife-challenges' ) . '</button>'
 		. '<p class="jl-saved" id="jl-copied" aria-live="polite"></p>'
+		. jlife_challenges_invite_validity_html( (int) $group_id )
 		. '<p>' . esc_html__( 'This is the only time we show the code. Send it only to people you want in your group. If you lose it, you can reset it from My Group: the old code then stops working.', 'jlife-challenges' ) . '</p></section>'
-		. '<script src="' . esc_url( $base . 'invite.js?v=1' ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
+		. '<script src="' . esc_url( $base . 'invite.js?v=2' ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
 }
 
 /**
@@ -598,7 +639,7 @@ function jlife_challenges_handle_manage_post( $user_id ) {
 		set_transient( 'jlife_chal_start_tok_' . $token, 1, DAY_IN_SECONDS );
 		$out['body'] = '<h1>' . esc_html__( 'Your group is ready', 'jlife-challenges' ) . '</h1>'
 			. '<p>' . esc_html__( 'Share the code or the link with the people you want to invite.', 'jlife-challenges' ) . '</p>'
-			. jlife_challenges_invite_reveal_html( $r['name'], $r['invite_code'] )
+			. jlife_challenges_invite_reveal_html( $r['name'], $r['invite_code'], (int) $r['id'] )
 			. '<p><a class="jl-button jl-primary" href="' . esc_url( add_query_arg( 'g', (int) $r['id'], home_url( '/group/' ) ) ) . '">' . esc_html__( 'Go to My Group', 'jlife-challenges' ) . '</a></p>';
 	} elseif ( 'reset' === $action ) {
 		// Through /group only the group's own starter; organizers use WP-CLI.
@@ -610,7 +651,7 @@ function jlife_challenges_handle_manage_post( $user_id ) {
 		}
 		$out['body'] = '<h1>' . esc_html__( 'New invite code', 'jlife-challenges' ) . '</h1>'
 			. '<p>' . esc_html__( 'The old code and link no longer work.', 'jlife-challenges' ) . '</p>'
-			. jlife_challenges_invite_reveal_html( (string) $group['name'], $code )
+			. jlife_challenges_invite_reveal_html( (string) $group['name'], $code, $group_id )
 			. '<p><a class="jl-button jl-primary" href="' . esc_url( add_query_arg( 'g', $group_id, home_url( '/group/' ) ) ) . '">' . esc_html__( 'Back to My Group', 'jlife-challenges' ) . '</a></p>';
 	} elseif ( 'leave' === $action ) {
 		$r = jlife_challenges_leave_group( $user_id, $group_id );
