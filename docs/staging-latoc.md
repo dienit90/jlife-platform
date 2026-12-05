@@ -593,6 +593,15 @@ refuses when no pilot campaign exists, unless `--force` is given.
   #323): the person is not enrolled by the rollover.
 - If a removed person joins the pilot again while it is still open, the
   enrollment is active again and they are carried.
+- **Disabling a group** (`wp jlife group disable`) is not leaving either. Its
+  memberships stop counting while it is disabled, and it is left out of the
+  group plan (part 2), but the members' campaign enrollments stay active and
+  they are carried.
+- **Deleting an account** (Network Admin → Users, or `wp user delete` with this
+  site's `--url`) purges the enrollment. The person is not carried over, and is
+  not counted in `skipped_left_source` either. The site's own Users screen only
+  **removes** a user from the site on multisite; that does not purge the
+  enrollment, so a pilot participant is still carried.
 
 What it does not do: groups (#182), reminder consent (#181: nobody gets an
 official reminder until they choose it), guardian consent (recorded again by an
