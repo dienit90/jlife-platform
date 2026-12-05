@@ -236,13 +236,13 @@ class Test_Signin extends WP_UnitTestCase {
 	 * and clearing it restores the default.
 	 */
 	public function test_ip_limit_override() {
-		$this->assertTrue( jlife_auth_set_ip_limit_override( 40 ) );
+		$this->assertSame( 'saved', jlife_auth_set_ip_limit_override( 40 ) );
 		$this->assert_ip_allows( '203.0.113.20', 40 );
 		for ( $i = 0; $i < 3; $i++ ) {
 			$this->assertTrue( jlife_auth_request_code( 'same@example.test', 'signin', array(), '203.0.113.21' ) );
 		}
 		$this->assertWPError( jlife_auth_request_code( 'same@example.test', 'signin', array(), '203.0.113.21' ), 'per-email limit unchanged' );
-		$this->assertTrue( jlife_auth_set_ip_limit_override( '2', '1' ) );
+		$this->assertSame( 'saved', jlife_auth_set_ip_limit_override( '2', '1' ) );
 		$this->assert_ip_allows( '203.0.113.22', 2 );
 		jlife_auth_clear_ip_limit_override();
 		$this->assertSame( 30, jlife_auth_ip_limit() );
@@ -254,14 +254,14 @@ class Test_Signin extends WP_UnitTestCase {
 	 */
 	public function test_ip_limit_override_is_checked() {
 		foreach ( array( null, 0, -5, '', 'lots', '60.5', 60.5, true, array( 60 ) ) as $n => $bad ) {
-			$this->assertFalse( jlife_auth_set_ip_limit_override( $bad ), "limit case {$n}" );
+			$this->assertWPError( jlife_auth_set_ip_limit_override( $bad ), "limit case {$n}" );
 		}
 		foreach ( array( 0, 73, 'day', 1.5 ) as $n => $bad ) {
-			$this->assertFalse( jlife_auth_set_ip_limit_override( 60, $bad ), "hours case {$n}" );
+			$this->assertWPError( jlife_auth_set_ip_limit_override( 60, $bad ), "hours case {$n}" );
 		}
 		$this->assertSame( 30, jlife_auth_ip_limit() );
 
-		$this->assertTrue( jlife_auth_set_ip_limit_override( 5000, 72 ) );
+		$this->assertSame( 'saved', jlife_auth_set_ip_limit_override( 5000, 72 ) );
 		$this->assertSame( 200, jlife_auth_ip_limit() );
 		$this->assertEqualsWithDelta( time() + 72 * HOUR_IN_SECONDS, jlife_auth_ip_limit_override()['expires'], 5 );
 
@@ -296,6 +296,51 @@ class Test_Signin extends WP_UnitTestCase {
 			update_option( JLIFE_AUTH_IP_LIMIT_OPTION, $stored );
 			$this->assertSame( $expected, jlife_auth_ip_limit(), "stored case {$n}" );
 		}
+	}
+
+	/**
+	 * Repeating a set or a clear changes nothing and still succeeds.
+	 */
+	public function test_ip_limit_override_repeats_are_successful_no_ops() {
+		$now = time();
+		$this->assertSame( 'saved', jlife_auth_set_ip_limit_override( 60, 12, $now ) );
+		$this->assertSame( 'unchanged', jlife_auth_set_ip_limit_override( 60, 12, $now ) );
+		$this->assertSame( 60, jlife_auth_ip_limit() );
+		$this->assertSame( 'removed', jlife_auth_clear_ip_limit_override() );
+		$this->assertSame( 'absent', jlife_auth_clear_ip_limit_override() );
+		$this->assertSame( 30, jlife_auth_ip_limit() );
+	}
+
+	/**
+	 * A write that does not reach storage is an error, for a new and an existing override.
+	 */
+	public function test_ip_limit_override_failed_save_is_an_error() {
+		$block = static fn( $value, $old ) => $old;
+		add_filter( 'pre_update_option_' . JLIFE_AUTH_IP_LIMIT_OPTION, $block, 10, 2 );
+		$this->assertWPError( jlife_auth_set_ip_limit_override( 60 ) );
+		$this->assertSame( 30, jlife_auth_ip_limit() );
+		remove_filter( 'pre_update_option_' . JLIFE_AUTH_IP_LIMIT_OPTION, $block, 10 );
+
+		$this->assertSame( 'saved', jlife_auth_set_ip_limit_override( 60 ) );
+		add_filter( 'pre_update_option_' . JLIFE_AUTH_IP_LIMIT_OPTION, $block, 10, 2 );
+		$this->assertWPError( jlife_auth_set_ip_limit_override( 90 ) );
+		$this->assertSame( 60, jlife_auth_ip_limit() );
+	}
+
+	/**
+	 * A delete that removes no row is an error, and the override stays.
+	 */
+	public function test_ip_limit_override_failed_clear_is_an_error() {
+		$this->assertSame( 'saved', jlife_auth_set_ip_limit_override( 60 ) );
+		$block = static function ( $query ) {
+			$is_delete = 0 === strpos( $query, 'DELETE' ) && false !== strpos( $query, JLIFE_AUTH_IP_LIMIT_OPTION );
+			return $is_delete ? $query . ' AND 1 = 0' : $query;
+		};
+		add_filter( 'query', $block );
+		$result = jlife_auth_clear_ip_limit_override();
+		remove_filter( 'query', $block );
+		$this->assertWPError( $result );
+		$this->assertSame( 60, jlife_auth_ip_limit() );
 	}
 
 	/**

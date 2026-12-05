@@ -37,16 +37,25 @@ class Jlife_Auth_Command {
 	 * @return void
 	 */
 	public function ip_limit( $args, $assoc_args ) {
-		$value = $args[0] ?? '';
+		$value  = $args[0] ?? '';
+		$result = '';
 		if ( 'clear' === $value ) {
-			jlife_auth_clear_ip_limit_override();
-		} elseif ( '' !== $value && ! jlife_auth_set_ip_limit_override( $value, $assoc_args['hours'] ?? 24 ) ) {
-			WP_CLI::error( 'Nothing changed. The limit must be a whole number from 1 up, and --hours a whole number from 1 to 72.' );
+			$result = jlife_auth_clear_ip_limit_override();
+		} elseif ( '' !== $value ) {
+			$result = jlife_auth_set_ip_limit_override( $value, $assoc_args['hours'] ?? 24 );
 		}
+		if ( is_wp_error( $result ) ) {
+			WP_CLI::error( $result->get_error_message() ); // Exits non-zero.
+		}
+		$notes = array(
+			'unchanged' => 'Already set; unchanged. ',
+			'absent'    => 'No override was set. ',
+		);
 		$override = jlife_auth_ip_limit_override();
 		WP_CLI::success(
 			sprintf(
-				'Per-IP code limit: %d per hour (%s).',
+				'%sPer-IP code limit: %d per hour (%s).',
+				$notes[ $result ] ?? '',
 				jlife_auth_ip_limit(),
 				$override ? 'override until ' . gmdate( 'Y-m-d H:i', $override['expires'] ) . ' UTC' : 'default'
 			)

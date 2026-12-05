@@ -115,36 +115,61 @@ function jlife_auth_ip_limit_override() {
 }
 
 /**
+ * The stored override read past the object cache, to check what was persisted.
+ *
+ * @return mixed False when there is none.
+ */
+function jlife_auth_stored_ip_limit_override() {
+	wp_cache_delete( JLIFE_AUTH_IP_LIMIT_OPTION, 'options' );
+	wp_cache_delete( 'alloptions', 'options' );
+	wp_cache_delete( 'notoptions', 'options' );
+	return get_option( JLIFE_AUTH_IP_LIMIT_OPTION );
+}
+
+/**
  * Set the event-day override (`wp jlife auth ip-limit`).
  *
- * @param mixed $limit Codes per IP per window; capped at JLIFE_AUTH_IP_LIMIT_MAX.
- * @param mixed $hours Hours until it lapses, 1 to 72.
- * @return bool False, with nothing changed, for an invalid value.
+ * @param mixed    $limit Codes per IP per window; capped at JLIFE_AUTH_IP_LIMIT_MAX.
+ * @param mixed    $hours Hours until it lapses, 1 to 72.
+ * @param int|null $now   Unix time the hours count from; null for the current time.
+ * @return string|WP_Error 'saved', or 'unchanged' when exactly this was already
+ *                         stored; an error for an invalid value or a failed write.
  */
-function jlife_auth_set_ip_limit_override( $limit, $hours = 24 ) {
+function jlife_auth_set_ip_limit_override( $limit, $hours = 24, $now = null ) {
 	$limit = jlife_auth_positive_int( $limit );
 	$hours = jlife_auth_positive_int( $hours );
 	if ( ! $limit || ! $hours || $hours > 72 ) {
-		return false;
+		return new WP_Error( 'jlife_auth_ip_limit_value', 'Nothing changed. The limit must be a whole number from 1 up, and --hours a whole number from 1 to 72.' );
 	}
-	update_option(
-		JLIFE_AUTH_IP_LIMIT_OPTION,
-		array(
-			'limit'   => min( $limit, JLIFE_AUTH_IP_LIMIT_MAX ),
-			'expires' => time() + $hours * HOUR_IN_SECONDS,
-		),
-		false
+	$intended = array(
+		'limit'   => min( $limit, JLIFE_AUTH_IP_LIMIT_MAX ),
+		'expires' => ( $now ?? time() ) + $hours * HOUR_IN_SECONDS,
 	);
-	return true;
+	if ( update_option( JLIFE_AUTH_IP_LIMIT_OPTION, $intended, false ) ) {
+		return 'saved';
+	}
+	// False means either "already that value" or a failed write.
+	if ( jlife_auth_stored_ip_limit_override() === $intended ) {
+		return 'unchanged';
+	}
+	return new WP_Error( 'jlife_auth_ip_limit_save', 'The override could not be saved. Check the current limit and the database.' );
 }
 
 /**
  * Remove the event-day override.
  *
- * @return void
+ * @return string|WP_Error 'removed', or 'absent' when none was stored; an error
+ *                         when it is still there.
  */
 function jlife_auth_clear_ip_limit_override() {
-	delete_option( JLIFE_AUTH_IP_LIMIT_OPTION );
+	if ( delete_option( JLIFE_AUTH_IP_LIMIT_OPTION ) ) {
+		return 'removed';
+	}
+	// False means either "nothing to delete" or a failed delete.
+	if ( false === jlife_auth_stored_ip_limit_override() ) {
+		return 'absent';
+	}
+	return new WP_Error( 'jlife_auth_ip_limit_clear', 'The override could not be removed and may still apply. Check the database.' );
 }
 
 /**
