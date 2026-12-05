@@ -47,7 +47,7 @@ class Jlife_Auth_Command {
 		if ( is_wp_error( $result ) ) {
 			WP_CLI::error( $result->get_error_message() ); // Exits non-zero.
 		}
-		$notes = array(
+		$notes    = array(
 			'unchanged' => 'Already set; unchanged. ',
 			'absent'    => 'No override was set. ',
 		);
