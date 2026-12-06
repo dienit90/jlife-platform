@@ -118,6 +118,58 @@ class Test_Pilot_Campaign extends Jlife_Challenges_TestCase {
 	}
 
 	/**
+	 * A practice Day 5 form survives the Dec 4 Pacific midnight boundary (#340).
+	 * Attribution is independent of the configured grace period.
+	 */
+	public function test_pilot_day_five_form_preserves_attribution_at_pacific_midnight() {
+		$this->set_now( '2026-12-03 18:00:00' );
+		$this->enroll_pilot( 'outsider' );
+		$user = $this->u['outsider'];
+		wp_set_current_user( $user );
+		$old_post    = $_POST;
+		$old_request = $_REQUEST;
+		try {
+			$this->set_now( '2026-12-04 07:59:59' ); // 14:59:59 in Vietnam.
+			$opened = jlife_challenges_day_view( $user );
+			$this->assertSame( 'd005', $opened['day_key'] );
+			$this->assertSame( $this->pilot, (int) $opened['campaign']['id'] );
+			$typed = $this->soap( 'pilot-boundary' );
+			$_POST = array(
+				'jl_action'   => 'submit',
+				'jl_day'      => 'd005',
+				'jl_text'     => wp_slash( $typed ),
+				'_jlife_soap' => wp_create_nonce( 'jlife_soap_d005' ),
+			);
+			$_REQUEST = $_POST;
+			$campaign = jlife_challenges_get_campaign( $this->pilot );
+			$points   = (int) $campaign['grace_days'] >= 1 ? 1 : 0;
+			foreach ( array( '2026-12-04 08:00:01', '2026-12-04 08:13:00' ) as $receipt ) {
+				$this->set_now( $receipt ); // First submit, then retry.
+				$this->assertSame( 'd006', jlife_challenges_day_view( $user )['day_key'] );
+				$this->assertSame( 'd005', jlife_challenges_posted_day_key() );
+				$view  = jlife_challenges_day_view( $user, jlife_challenges_posted_day_key() );
+				$state = jlife_challenges_process_soap_request( $user, $view, 'today' );
+				$this->assertSame( '', $state['error'] );
+				$this->assertSame( add_query_arg( 'done', 1, add_query_arg( 'day', 'd005', home_url( '/soap/' ) ) ), $state['redirect'] );
+				$this->assertSame( $typed, jlife_challenges_find_entry( $user, $this->pilot, 'd005' )['body'] );
+				$this->assertNull( jlife_challenges_find_entry( $user, $this->pilot, 'd006' ) );
+				$ledger = jlife_challenges_ledger_row( $this->pilot, $user, 'd005' );
+				$this->assertSame( $points, $ledger['points'] );
+				$this->assertSame( $points ? 'earned' : 'late_no_point', $ledger['status'] );
+				$this->assertNull( jlife_challenges_ledger_row( $this->pilot, $user, 'd006' ) );
+				$this->assertSame( 1, $this->ledger_rows( $user ) );
+				$grid = jlife_challenges_marathon_view( $user );
+				$this->assertSame( $points, $grid['points'] );
+				$this->assertSame( $points ? 'earned' : 'late', $grid['cells'][4]['state'] );
+				$this->assertSame( 'today', $grid['cells'][5]['state'] );
+			}
+		} finally {
+			$_POST    = $old_post;
+			$_REQUEST = $old_request;
+		}
+	}
+
+	/**
 	 * The practice banner shows on Today, My Marathon, My Group and /share while the pilot is current.
 	 */
 	public function test_banner_shows_on_the_signed_in_screens_while_the_pilot_is_current() {
