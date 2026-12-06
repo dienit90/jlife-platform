@@ -21,6 +21,42 @@ class Test_Replies extends Jlife_Challenges_TestCase {
 	const SECRET = 'zebra-lantern-reply-text';
 
 	/**
+	 * Feed timestamps disclose the offset at the stored instant (#340).
+	 */
+	public function test_feed_time_discloses_site_offset() {
+		$old_zone = get_option( 'timezone_string' );
+		$old_date = get_option( 'date_format' );
+		$old_time = get_option( 'time_format' );
+		try {
+			update_option( 'date_format', 'Y-m-d' );
+			update_option( 'time_format', 'H:i' );
+			$cases = array(
+				array( 'UTC', '2026-12-06 00:56:00', '2026-12-06 00:56 (UTC+00:00)' ),
+				array( 'Asia/Ho_Chi_Minh', '2026-12-06 00:56:00', '2026-12-06 07:56 (UTC+07:00)' ),
+				array( 'America/Los_Angeles', '2026-12-06 00:56:00', '2026-12-05 16:56 (UTC-08:00)' ),
+				array( 'America/Los_Angeles', '2027-03-14 09:59:00', '2027-03-14 01:59 (UTC-08:00)' ),
+				array( 'America/Los_Angeles', '2027-03-14 10:00:00', '2027-03-14 03:00 (UTC-07:00)' ),
+				array( 'America/Los_Angeles', '2027-11-07 08:30:00', '2027-11-07 01:30 (UTC-07:00)' ),
+				array( 'America/Los_Angeles', '2027-11-07 09:30:00', '2027-11-07 01:30 (UTC-08:00)' ),
+				array( 'Asia/Kathmandu', '2026-12-06 00:56:00', '2026-12-06 06:41 (UTC+05:45)' ),
+				array( 'Pacific/Kiritimati', '2026-12-06 12:00:00', '2026-12-07 02:00 (UTC+14:00)' ),
+				array( 'UTC', '1970-01-01 00:00:00', '1970-01-01 00:00 (UTC+00:00)' ),
+			);
+			foreach ( $cases as $case ) {
+				update_option( 'timezone_string', $case[0] );
+				$this->assertSame( $case[2], jlife_challenges_feed_time( $case[1] ), $case[0] . ' ' . $case[1] );
+			}
+			foreach ( array( '', 'not-a-timestamp', '2026-02-30 00:00:00', '2026-12-06 24:00:00', '0000-00-00 00:00:00', '2026-12-06T00:56:00Z', "2026-12-06 00:56:00\0" ) as $invalid ) {
+				$this->assertSame( '', jlife_challenges_feed_time( $invalid ) );
+			}
+		} finally {
+			update_option( 'timezone_string', $old_zone );
+			update_option( 'date_format', $old_date );
+			update_option( 'time_format', $old_time );
+		}
+	}
+
+	/**
 	 * Clear any posted fields a handler test left behind.
 	 */
 	public function tear_down() {

@@ -461,14 +461,23 @@ function jlife_challenges_handle_left_reply_post( $user_id ) {
 }
 
 /**
- * A stored UTC time in the site's date and time format, for the feed.
+ * A stored UTC time in the site's date and time format, with an explicit offset.
+ * The site timezone is a display fallback, not the participant's scoring zone.
  *
  * @param string $utc MySQL DATETIME in UTC.
  * @return string
  */
 function jlife_challenges_feed_time( $utc ) {
-	$ts = strtotime( (string) $utc . ' UTC' );
-	return $ts ? (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $ts ) : '';
+	if ( ! is_string( $utc ) || ! preg_match( '/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/D', $utc ) ) {
+		return '';
+	}
+	$moment = DateTimeImmutable::createFromFormat( '!Y-m-d H:i:s', (string) $utc, new DateTimeZone( 'UTC' ) );
+	if ( ! $moment || $moment->format( 'Y-m-d H:i:s' ) !== $utc ) {
+		return '';
+	}
+	$zone = wp_timezone();
+	$ts   = $moment->getTimestamp();
+	return (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $ts, $zone ) . ' (UTC' . $moment->setTimezone( $zone )->format( 'P' ) . ')';
 }
 
 /**
