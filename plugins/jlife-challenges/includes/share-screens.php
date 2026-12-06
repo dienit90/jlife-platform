@@ -647,7 +647,7 @@ function jlife_challenges_group_body( $view, $error = '', $joined = '', $more = 
 
 	// Plain blocks on phones; keep the feed and all its descendants together (#315).
 	$body .= '<div class="jl-group-layout"><div class="jl-group-main">' . $picker
-		. ( '' !== $view['group_name'] ? '<p class="jl-day">' . esc_html( $view['group_name'] ) . '</p>' : '' )
+		. ( '' !== $view['group_name'] ? '<p class="jl-day">' . esc_html( $view['group_name'] ) . jlife_challenges_member_count_html( (int) $view['member_count'] ) . '</p>' : '' )
 		. '<p>' . esc_html__( 'What members chose to share from their daily reading. Only this group can see this. Points are personal and never shown here.', 'jlife-challenges' ) . '</p>';
 	if ( ! $view['posts'] ) {
 		$body .= '<p class="jl-empty">' . esc_html__( 'Nothing shared with this group yet. When you save your SOAP, tick this group\'s box to post it here.', 'jlife-challenges' ) . '</p>';
@@ -658,6 +658,18 @@ function jlife_challenges_group_body( $view, $error = '', $joined = '', $more = 
 		$body .= jlife_challenges_join_prompt( $error ) . $start;
 	}
 	return $body . '</div></div>';
+}
+
+/**
+ * The member count shown inline after the selected group's name (#360).
+ *
+ * @param int $count Active members, the viewer included.
+ * @return string Escaped HTML, with its leading space.
+ */
+function jlife_challenges_member_count_html( $count ) {
+	/* translators: %d: number of people in the group. */
+	$label = sprintf( _n( '(%d member)', '(%d members)', $count, 'jlife-challenges' ), $count );
+	return ' <span class="jl-member-count">' . esc_html( $label ) . '</span>';
 }
 
 /**

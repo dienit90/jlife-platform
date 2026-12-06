@@ -387,6 +387,8 @@ return array(
 		'Only people who have already signed up and joined this Marathon are listed. Someone who has not signed up yet joins with an invitation code.' => 'Chỉ những người đã đăng ký và tham gia Marathon này mới có trong danh sách. Người chưa đăng ký sẽ tham gia bằng mã tự mời.',
 		'Participant' => 'Người tham gia',
 		'Add to this group' => 'Thêm vào nhóm này',
+		// Member count beside the group name (#360). DRAFT for native-speaker review.
+		"(%d member)\0(%d members)" => '(%d thành viên)',
 		"%d day\0%d days" => '%d ngày',
 		// J-Life → Daily view and the CSV download (#64 part 2). DRAFT, like the rest: for the organizer, to be reviewed by the translator.
 		'Daily view' => 'Xem theo ngày',
