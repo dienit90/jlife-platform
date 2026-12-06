@@ -132,7 +132,7 @@ function jlife_challenges_page_html( $title, $body, $active = '', $script = '', 
 		. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
 		. jlife_challenges_launcher_head_tags()
 		. '<title>' . esc_html( $title ) . '</title>'
-		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=37' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
+		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=38' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
 		. $reader_css
 		. '</head><body' . $body_class . '>' . ( $public ? '' : '<nav class="jl-nav">' . $nav . '</nav>' ) . '<main>' . ( $public ? '' : jlife_challenges_practice_banner( get_current_user_id(), $active ) ) . $body . '</main>' . ( $public ? jlife_challenges_pilot_feedback_footer() : jlife_challenges_help_footer() ) . $dialog
 		. ( '' !== $dialog ? '<script src="' . esc_url( $base . 'nav.js?v=1' ) . '"></script>' : '' ) // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
@@ -200,7 +200,7 @@ function jlife_challenges_screen_url( $screen, $day = '' ) {
  */
 function jlife_challenges_signout_prompt( $back, $in_dialog ) {
 	/* translators: %s: the signed-in person's first name. */
-	$again  = sprintf( __( '%s, you will need a new email code to sign back in.', 'jlife-challenges' ), jlife_challenges_feed_name( get_current_user_id() ) );
+	$again  = sprintf( __( '%s, you will need a new emailed verification code to sign back in.', 'jlife-challenges' ), jlife_challenges_feed_name( get_current_user_id() ) );
 	$cancel = $in_dialog
 		? '<form method="dialog"><button class="jl-button" value="cancel" autofocus>' . esc_html__( 'Cancel', 'jlife-challenges' ) . '</button></form>'
 		: '<a class="jl-button" href="' . esc_url( $back ) . '">' . esc_html__( 'Cancel', 'jlife-challenges' ) . '</a>';
@@ -628,7 +628,7 @@ function jlife_challenges_render_no_day( $view ) {
 		case 'not_enrolled':
 			return '<h1>' . esc_html__( 'Welcome', 'jlife-challenges' ) . '</h1><p>'
 				. esc_html__( 'You have not joined the Marathon yet. Open the invite link your group shared with you, or read on your own.', 'jlife-challenges' ) . '</p>'
-				. '<p><a class="jl-button jl-primary" href="' . esc_url( home_url( '/join/' ) ) . '">' . esc_html__( 'I have an invite code', 'jlife-challenges' ) . '</a> '
+				. '<p><a class="jl-button jl-primary" href="' . esc_url( home_url( '/join/' ) ) . '">' . esc_html__( 'I have an invitation code', 'jlife-challenges' ) . '</a> '
 				. '<a class="jl-button" href="' . esc_url( add_query_arg( 'mode', 'solo', home_url( '/join/' ) ) ) . '">' . esc_html__( 'Read on my own', 'jlife-challenges' ) . '</a> '
 				. '<a class="jl-button" href="' . esc_url( add_query_arg( 'mode', 'start', home_url( '/join/' ) ) ) . '">' . esc_html__( 'Start a group', 'jlife-challenges' ) . '</a></p>'
 					. jlife_challenges_signin_recovery_html();

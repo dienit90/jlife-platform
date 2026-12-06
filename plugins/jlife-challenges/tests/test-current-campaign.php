@@ -240,7 +240,7 @@ class Test_Current_Campaign extends JLife_Challenges_TestCase {
 		$this->assertSame( 'jlife_invite_invalid', $r->get_error_code() );
 		$this->assertNull( jlife_challenges_get_enrollment( $this->pilot, $late ), 'no enrollment in an ended campaign' );
 		$this->assertNull( jlife_challenges_joinable_group_for_invite( $this->pilot_group['invite_code'] ) );
-		$this->assertNotNull( jlife_challenges_group_for_invite( $this->pilot_group['invite_code'] ), 'the code itself is unchanged' );
+		$this->assertNull( jlife_challenges_group_for_invite( $this->pilot_group['invite_code'] ), 'the code itself ends with its campaign (#330): 23:59:59 on the pilot\'s last day, Pacific' );
 	}
 
 	/**

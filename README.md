@@ -20,6 +20,7 @@ This repository is starting as a planning and prototype space. The first source 
 - [Challenges Engine Design](docs/challenges-engine-design.md) — design for the Bible Marathon scoring engine (M5, #60): tables, day/scoring rules, privacy-matrix rows, required tests
 - [latoc Staging Runbook](docs/staging-latoc.md) — deploy, admin login, backups, restore and rollback for the staging site
 - [Browser QA Work Records](docs/browser-qa.md) — location and handling of local reports, handoffs and screenshots outside the Git checkout
+- [Invitation key runbook](docs/invite-key.md) — `JLIFE_INVITE_KEY` for shareable group invite codes (#330): provisioning, backup apart from DB dumps, loss, restore, rotation
 - [Portable LATOC installer](docs/portable-latoc-installer.md) — bounded fresh Multisite profile, private configuration, recovery, matched scratch restore and the explicit guarded upgrade
 - [Deploy LATOC QA runbook](docs/latoc-qa-deploy.md) — manual QA deployment of an exact reviewed `latoc-ux`/`main` commit, recovery handoff, `latoc-ux` → `main` promotion
 - [Integration Boundaries](docs/integration-boundaries.md) — data ownership and sync rules across ChMeetings, Disciple.Tools, and the study surface

@@ -63,13 +63,39 @@ function jlife_auth_redirect_target() {
  * @param string $body  Escaped HTML body.
  */
 function jlife_auth_send_page( $title, $body ) {
+	$headers = jlife_auth_page_headers();
 	// A seam for tests, which cannot survive the exit below: a callback may throw to stop here.
 	do_action( 'jlife_auth_page_will_send', $title, $body );
 	nocache_headers();
-	header( 'Content-Type: text/html; charset=utf-8' );
-	header( 'X-Robots-Tag: noindex, nofollow' );
+	foreach ( $headers as $name => $value ) {
+		header( $name . ': ' . $value );
+	}
 	echo jlife_auth_page_html( $title, $body ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- body is built from escaped parts.
 	exit;
+}
+
+/**
+ * The headers every sign-in, join and consent page sends (besides the no-cache
+ * ones). `Referrer-Policy: no-referrer` because /join?code= carries an invite
+ * code in its address: a link or asset on the page must never pass that address
+ * on (#330). The same pattern as the unsubscribe page's token link.
+ *
+ * @return array<string, string> Header name => value.
+ */
+function jlife_auth_page_headers() {
+	/**
+	 * Filters the headers of a sign-in page (a seam for tests; do not weaken the referrer policy).
+	 *
+	 * @param array<string, string> $headers Header name => value.
+	 */
+	return (array) apply_filters(
+		'jlife_auth_page_headers',
+		array(
+			'Content-Type'    => 'text/html; charset=utf-8',
+			'X-Robots-Tag'    => 'noindex, nofollow',
+			'Referrer-Policy' => 'no-referrer',
+		)
+	);
 }
 
 /**
@@ -91,7 +117,7 @@ function jlife_auth_page_html( $title, $body ) {
 	// that way could get a second code sent.
 	$history = jlife_auth_is_relang() ? '<script>if(window.history&&history.replaceState){history.replaceState(null,"",location.href);}</script>' : '';
 	return '<!doctype html><html lang="' . esc_attr( str_replace( '_', '-', determine_locale() ) ) . '"><head><meta charset="utf-8">'
-		. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
+		. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">'
 		. jlife_auth_launcher_head_tags()
 		. '<title>' . esc_html( $title ) . '</title>'
 		. '<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:30rem;margin:0 auto;padding:1.25rem;line-height:1.5;color:#1d1d1f;background:#fff;display:flex;flex-direction:column}'
@@ -316,7 +342,7 @@ function jlife_auth_code_form( $email, $error = '', $join = array(), $notice = '
 	}
 	return '<h1>' . esc_html__( 'Check your email', 'jlife-auth' ) . '</h1>'
 		/* translators: %s: email address. */
-		. '<p>' . esc_html( sprintf( __( 'If %s can sign in, we just sent it a 6-digit code.', 'jlife-auth' ), $email ) ) . '</p>'
+		. '<p>' . esc_html( sprintf( __( 'If %s can sign in, we just sent it a 6-digit verification code.', 'jlife-auth' ), $email ) ) . '</p>'
 		. '<p class="jl-hint">' . esc_html(
 			sprintf(
 				/* translators: %d: minutes the code lasts. */
@@ -331,7 +357,7 @@ function jlife_auth_code_form( $email, $error = '', $join = array(), $notice = '
 		. '<input type="hidden" name="jl_lang" value="' . esc_attr( 0 === strpos( determine_locale(), 'vi' ) ? 'vi' : 'en' ) . '">'
 		. '<input type="hidden" name="redirect_to" value="' . esc_attr( jlife_auth_redirect_target() ) . '">'
 		. jlife_auth_join_hidden_inputs( $join )
-		. '<label for="jl-code">' . esc_html__( '6-digit code', 'jlife-auth' ) . '</label>'
+		. '<label for="jl-code">' . esc_html__( '6-digit verification code', 'jlife-auth' ) . '</label>'
 		. '<input id="jl-code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" required autofocus>'
 		. '<button type="submit">' . esc_html__( 'Sign in', 'jlife-auth' ) . '</button></form>'
 		. jlife_auth_resend_form( $email, $join );
@@ -357,7 +383,7 @@ function jlife_auth_handle_resend() {
 	if ( is_wp_error( $sent ) ) {
 		jlife_auth_send_page( $title, jlife_auth_code_form( $email, $sent->get_error_message(), $join ) );
 	}
-	jlife_auth_send_page( $title, jlife_auth_code_form( $email, '', $join, __( 'We sent a new code.', 'jlife-auth' ) ) );
+	jlife_auth_send_page( $title, jlife_auth_code_form( $email, '', $join, __( 'We sent a new verification code.', 'jlife-auth' ) ) );
 }
 
 /**
@@ -401,11 +427,11 @@ function jlife_auth_join_result_html( $result, $next ) {
 	$out = '';
 	if ( ! empty( $result['waiting'] ) ) {
 		$out .= '<h1>' . esc_html__( 'You are on the list', 'jlife-auth' ) . '</h1>'
-			. '<p>' . esc_html__( 'Your account is ready. The Marathon starts Dec 20. We will sign you up for it, so there is nothing else to do. Sign in then with an emailed code.', 'jlife-auth' ) . '</p>';
+			. '<p>' . esc_html__( 'Your account is ready. The Marathon starts Dec 20. We will sign you up for it, so there is nothing else to do. Sign in then with an emailed verification code.', 'jlife-auth' ) . '</p>';
 	} elseif ( ! empty( $result['started'] ) ) {
 		$out .= '<h1>' . esc_html__( 'Your group is ready', 'jlife-auth' ) . '</h1>'
-			. '<p>' . esc_html__( 'Share the code or the link with the people you want to invite.', 'jlife-auth' ) . '</p>'
-			. jlife_challenges_invite_reveal_html( (string) $result['started']['name'], (string) $result['started']['invite_code'] );
+			. '<p>' . esc_html__( 'Share the invitation code or the link with the people you want to invite.', 'jlife-auth' ) . '</p>'
+			. jlife_challenges_invite_reveal_html( (string) $result['started']['name'], (string) $result['started']['invite_code'], (int) ( $result['started']['id'] ?? 0 ) );
 	} else {
 		$out .= '<h1>' . esc_html__( 'You are signed in', 'jlife-auth' ) . '</h1>';
 	}
@@ -461,15 +487,15 @@ function jlife_auth_page_signin() {
  */
 function jlife_auth_signin_body( $error = '', $email = '' ) {
 	return '<h1>' . esc_html__( 'Sign in', 'jlife-auth' ) . '</h1>'
-		. '<p>' . esc_html__( 'Enter your email and we will send you a 6-digit code. No password needed.', 'jlife-auth' ) . '</p>'
+		. '<p>' . esc_html__( 'Enter your email and we will send you a 6-digit verification code. No password needed.', 'jlife-auth' ) . '</p>'
 		. jlife_auth_box( $error )
 		. '<form method="post" id="jl-form" novalidate>' . wp_nonce_field( 'jlife_auth_signin', '_jlife_auth', true, false )
 		. '<input type="hidden" name="step" value="request"><input type="hidden" name="redirect_to" value="' . esc_attr( jlife_auth_redirect_target() ) . '">'
 		. '<input type="hidden" name="jl_lang" value="' . esc_attr( 0 === strpos( determine_locale(), 'vi' ) ? 'vi' : 'en' ) . '">'
 		. '<label for="jl-email">' . esc_html__( 'Email', 'jlife-auth' ) . '</label>'
 		. '<input id="jl-email" type="email" name="email" value="' . esc_attr( $email ) . '" autocomplete="email" required autofocus>'
-		. '<button type="submit">' . esc_html__( 'Send my code', 'jlife-auth' ) . '</button></form>'
-		. '<p><a href="' . esc_url( jlife_auth_keep_lang( home_url( '/join/' ) ) ) . '">' . esc_html__( 'New here? Join with a group invite code, read on your own, or start a group.', 'jlife-auth' ) . '</a></p>';
+		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>'
+		. '<p><a href="' . esc_url( jlife_auth_keep_lang( home_url( '/join/' ) ) ) . '">' . esc_html__( 'New here? Join with a group invitation code, read on your own, or start a group.', 'jlife-auth' ) . '</a></p>';
 }
 
 /**
@@ -482,7 +508,7 @@ function jlife_auth_signin_body( $error = '', $email = '' ) {
  *   of a code. The code and link come after the emailed code is checked.
  *
  * @param string $mode  invite|solo|start.
- * @param array  $input Values to keep in the fields.
+ * @param array  $input Values to keep in the fields; `invited` true when opened from an invite link.
  * @param string $error Error message.
  * @return string Escaped HTML.
  */
@@ -507,24 +533,27 @@ function jlife_auth_join_form( $mode, $input, $error = '' ) {
 	$join = jlife_auth_keep_lang( home_url( '/join/' ) );
 	if ( 'solo' === $mode ) {
 		$head = '<h1>' . esc_html__( 'Read the Bible Marathon on my own', 'jlife-auth' ) . '</h1>'
-			. '<p>' . esc_html__( 'No group needed. Your SOAP entries are private. You can join a group later with an invite code.', 'jlife-auth' ) . '</p>';
+			. '<p>' . esc_html__( 'No group needed. Your SOAP entries are private. You can join a group later with an invitation code.', 'jlife-auth' ) . '</p>';
 	} elseif ( 'wait' === $mode ) {
 		$head = '<h1>' . esc_html__( "I'll start Dec 20", 'jlife-auth' ) . '</h1>'
 			. '<p>' . esc_html__( 'Skip the practice period. We will create your account now and sign you up for the Marathon that starts Dec 20. Nothing is shared and you will not be emailed until you choose.', 'jlife-auth' ) . '</p>';
 	} elseif ( 'start' === $mode ) {
 		$head = '<h1>' . esc_html__( 'Start a group', 'jlife-auth' ) . '</h1>'
-			. '<p>' . esc_html__( 'For adults (18 or older). Name your group, and you will get an invite code and link to share with friends or the people you mentor. As the starter you can make a new code later; you do not see anyone else\'s SOAP.', 'jlife-auth' ) . '</p>';
+			. '<p>' . esc_html__( 'For adults (18 or older). Name your group, and you will get a group invitation code (letters and numbers) and a link to share with friends or the people you mentor. As the starter you can make a new code later; you do not see anyone else\'s SOAP.', 'jlife-auth' ) . '</p>';
+	} elseif ( ! empty( $in['invited'] ) ) {
+		$head = '<h1>' . esc_html__( "You've been invited to a group", 'jlife-auth' ) . '</h1>'
+			. '<p>' . esc_html__( "Enter your information below. We'll email you a 6-digit verification code to join the group.", 'jlife-auth' ) . '</p>';
 	} else {
 		$head = '<h1>' . esc_html__( 'Join the Bible Marathon', 'jlife-auth' ) . '</h1>';
 	}
-	$code  = 'invite' === $mode ? '<label for="jl-invite">' . esc_html__( 'Group invite code', 'jlife-auth' ) . '</label>'
+	$code  = 'invite' === $mode ? '<label for="jl-invite">' . esc_html__( 'Group invitation code (letters and numbers)', 'jlife-auth' ) . '</label>'
 		. '<input id="jl-invite" type="text" name="invite_code" value="' . esc_attr( $in['invite_code'] ) . '" autocapitalize="characters" required>' : '';
 	$code .= 'start' === $mode ? '<label for="jl-group">' . esc_html__( 'Group name', 'jlife-auth' ) . '</label>'
 		. '<input id="jl-group" type="text" name="group_name" value="' . esc_attr( $in['group_name'] ) . '" maxlength="' . (int) JLIFE_CHALLENGES_GROUP_NAME_MAX . '" autocomplete="off" required>' : '';
 
 	// The other two ways in.
 	$links = array(
-		'invite' => '<a href="' . esc_url( $join ) . '">' . esc_html__( 'I have an invite code', 'jlife-auth' ) . '</a>',
+		'invite' => '<a href="' . esc_url( $join ) . '">' . esc_html__( 'I have an invitation code', 'jlife-auth' ) . '</a>',
 		'solo'   => '<a href="' . esc_url( add_query_arg( 'mode', 'solo', $join ) ) . '">' . esc_html__( 'Read on my own', 'jlife-auth' ) . '</a>',
 		'start'  => '<a href="' . esc_url( add_query_arg( 'mode', 'start', $join ) ) . '">' . esc_html__( 'Start a group', 'jlife-auth' ) . '</a>',
 	);
@@ -552,7 +581,7 @@ function jlife_auth_join_form( $mode, $input, $error = '' ) {
 		. '<small id="jl-lang-note">' . esc_html__( 'This is the language of this app and of your emails.', 'jlife-auth' ) . '</small>'
 		. ( 'wait' === $mode || ! jlife_auth_reminder_optin_offered() ? '' : '<label><input type="checkbox" name="reminders" value="1"' . checked( '' !== (string) $in['reminders'], true, false ) . '> ' . esc_html__( 'Email me each morning\'s reading', 'jlife-auth' ) . '</label>'
 		. '<small>' . esc_html__( 'Optional. We write in the language you chose above. You can turn it off at any time.', 'jlife-auth' ) . '</small>' )
-		. '<button type="submit">' . esc_html__( 'Send my code', 'jlife-auth' ) . '</button></form>'
+		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>'
 		// With JavaScript, choosing a language in the field also switches this page at once (it presses the language button); without it, the page follows after the next step.
 		. '<script>(function(){var s=document.getElementById("jl-lang");if(s){s.addEventListener("change",function(){var b=document.querySelector(\'button[name=jl_relang][value="\'+(s.value==="vi"?"vi":"en")+\'"]\');if(b){b.click();}});}})();</script>'
 		. $swap
@@ -560,10 +589,332 @@ function jlife_auth_join_form( $mode, $input, $error = '' ) {
 }
 
 /**
+ * The signed-in participant on this request, or 0. Only an account that may use
+ * emailed codes counts (participant roles only, never staff or super admins),
+ * so the /join/ shortcut (#323 D1) is never offered to a staff session.
+ *
+ * @return int User ID or 0.
+ */
+function jlife_auth_shortcut_user() {
+	$user_id = get_current_user_id();
+	return ( $user_id > 0 && jlife_auth_email_code_allowed( $user_id ) ) ? $user_id : 0;
+}
+
+/**
+ * An email address masked for the confirm screen (#323 D1, owner-approved
+ * format): the first character, "•••", then "@" and the whole domain, e.g.
+ * p•••@example.test. Enough to recognize one's own account on a shared phone
+ * without printing the full address.
+ *
+ * @param string $email Email address.
+ * @return string Plain text (escape on output).
+ */
+function jlife_auth_mask_email( $email ) {
+	$email = (string) $email;
+	$at    = strrpos( $email, '@' );
+	if ( false === $at || 0 === $at ) {
+		return '•••';
+	}
+	return mb_substr( $email, 0, 1 ) . '•••' . substr( $email, $at );
+}
+
+/**
+ * The age band already stored for an account, or '' if none (#323 D1). A stored
+ * band always wins over the form, which asks only when nothing is stored.
+ *
+ * 1. An active enrollment: the current campaign's, then any other. This is the
+ *    band the start rule already reads (docs/challenges-engine-design.md §4).
+ * 2. With no active enrollment, the history: earlier enrollments that were left
+ *    or removed, and the band kept with "I'll start Dec 20". If any of them says
+ *    13-17 the account counts as 13-17, so a returning minor cannot become an
+ *    adult by answering the form again; otherwise adult if any says adult.
+ *
+ * @param int $user_id Participant.
+ * @return string adult|minor|''
+ */
+function jlife_auth_stored_age_band( $user_id ) {
+	$valid = array( 'adult', 'minor' );
+	if ( function_exists( 'jlife_challenges_participant_campaign' ) ) {
+		$current = jlife_challenges_participant_campaign( $user_id );
+		$band    = $current ? (string) ( $current['enrollment']['age_band'] ?? '' ) : '';
+		if ( in_array( $band, $valid, true ) ) {
+			return $band;
+		}
+	}
+	$history = array();
+	if ( function_exists( 'jlife_challenges_user_enrollments_any_status' ) ) {
+		foreach ( jlife_challenges_user_enrollments_any_status( $user_id ) as $e ) {
+			if ( 'active' === ( $e['status'] ?? '' ) && in_array( (string) ( $e['age_band'] ?? '' ), $valid, true ) ) {
+				return (string) $e['age_band'];
+			}
+			$history[] = (string) ( $e['age_band'] ?? '' );
+		}
+	}
+	if ( function_exists( 'jlife_challenges_waiting_age_band' ) ) {
+		$history[] = jlife_challenges_waiting_age_band( $user_id );
+	}
+	if ( in_array( 'minor', $history, true ) ) {
+		return 'minor';
+	}
+	return in_array( 'adult', $history, true ) ? 'adult' : '';
+}
+
+/**
+ * This /join/ page's own address (mode and invite code kept), built from the
+ * known parameters only, for "Not you?" to come back to after signing out.
+ *
+ * @param string $mode invite|start.
+ * @param string $code Invite code from the link, or ''.
+ * @return string
+ */
+function jlife_auth_join_return_url( $mode, $code ) {
+	$url = home_url( '/join/' );
+	if ( 'invite' !== $mode ) {
+		$url = add_query_arg( 'mode', $mode, $url );
+	}
+	if ( '' !== $code ) {
+		$url = add_query_arg( 'code', rawurlencode( $code ), $url );
+	}
+	return $url;
+}
+
+/**
+ * Claim a "Start the group" form's one-time token, atomically: the same form
+ * sent again (a reload, a second tap, two requests at once) never starts a
+ * second group. The same pattern as My Group's new-code token (#330).
+ *
+ * @param int    $user_id Participant.
+ * @param string $token   The form's token.
+ * @return string 'claimed' (first claim), 'duplicate' (already claimed) or
+ *                'error' (the database did not answer; nothing was claimed).
+ */
+function jlife_auth_claim_start_token( $user_id, $token ) {
+	global $wpdb;
+	$prefix = 'jlife_auth_start_tok_' . (int) $user_id . '_';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- housekeeping of this feature's own claim rows.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(option_value AS UNSIGNED) < %d", $wpdb->esc_like( $prefix ) . '%', time() - DAY_IN_SECONDS ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the atomic claim; never read through the options cache.
+	$claimed = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')", $prefix . md5( $token ), (string) time() ) );
+	if ( 1 === $claimed ) {
+		return 'claimed';
+	}
+	if ( 0 === $claimed && '' === (string) $wpdb->last_error ) { // query() clears last_error first; INSERT IGNORE reports a duplicate as 0 rows.
+		return 'duplicate';
+	}
+	return 'error';
+}
+
+/**
+ * Give a claimed start token back when no group was made, so the same form
+ * can be sent again (for example after fixing the group name).
+ *
+ * @param int    $user_id Participant.
+ * @param string $token   The form's token.
+ */
+function jlife_auth_release_start_token( $user_id, $token ) {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the claim row written above.
+	$wpdb->delete( $wpdb->options, array( 'option_name' => 'jlife_auth_start_tok_' . (int) $user_id . '_' . md5( $token ) ), array( '%s' ) );
+}
+
+/**
+ * The confirm form a signed-in participant sees on /join/ in invite or start
+ * mode (#323 D1), instead of the signed-out form: it names the account (first
+ * name and masked email), offers "Not you?" (sign out, back to this same link),
+ * and asks only for what the join needs. No email, name or language fields;
+ * the age only when the account has no stored band. Building it changes
+ * nothing and never looks up the invite code (no code oracle on a page view).
+ *
+ * @param string $mode    invite|start.
+ * @param int    $user_id Signed-in participant.
+ * @param array  $in      { invite_code, group_name, age_band } to keep in the fields.
+ * @param string $error   Error message.
+ * @return string Escaped HTML.
+ */
+function jlife_auth_signed_in_join_form( $mode, $user_id, $in, $error = '' ) {
+	$user   = get_userdata( $user_id );
+	$first  = $user ? trim( (string) $user->first_name ) : '';
+	$masked = jlife_auth_mask_email( $user ? (string) $user->user_email : '' );
+	$code   = (string) ( $in['invite_code'] ?? '' );
+	$who    = '' === $first
+		/* translators: %s: the account's masked email address, e.g. p•••@example.test. */
+		? sprintf( __( 'You’re signed in as %s.', 'jlife-auth' ), $masked )
+		/* translators: 1: first name, 2: the account's masked email address, e.g. p•••@example.test. */
+		: sprintf( __( 'You’re signed in as %1$s (%2$s).', 'jlife-auth' ), $first, $masked );
+	$logout = wp_logout_url( jlife_auth_join_return_url( $mode, 'invite' === $mode ? $code : '' ) );
+
+	if ( 'start' === $mode ) {
+		$head   = '<h1>' . esc_html__( 'Start a group', 'jlife-auth' ) . '</h1>'
+			. '<p>' . esc_html__( 'Name your group. You will get an invitation link and a group invitation code to share. No email verification code is needed.', 'jlife-auth' ) . '</p>';
+		$fields = '<input type="hidden" name="jl_start_token" value="' . esc_attr( strtolower( wp_generate_password( 20, false ) ) ) . '">'
+			. '<label for="jl-group">' . esc_html__( 'Group name', 'jlife-auth' ) . '</label>'
+			. '<input id="jl-group" type="text" name="group_name" value="' . esc_attr( (string) ( $in['group_name'] ?? '' ) ) . '" maxlength="' . (int) JLIFE_CHALLENGES_GROUP_NAME_MAX . '" autocomplete="off" required>';
+		$button = __( 'Start the group', 'jlife-auth' );
+	} else {
+		$head   = '<h1>' . esc_html__( 'Join a group', 'jlife-auth' ) . '</h1>'
+			. '<p>' . esc_html__( 'Enter the group invitation code (letters and numbers) from the person who invited you. No email verification code is needed.', 'jlife-auth' ) . '</p>';
+		$fields = '<label for="jl-invite">' . esc_html__( 'Group invitation code', 'jlife-auth' ) . '</label>'
+			. '<input id="jl-invite" type="text" name="invite_code" value="' . esc_attr( $code ) . '" autocapitalize="characters" autocomplete="off" required>';
+		$button = __( 'Join the group', 'jlife-auth' );
+	}
+	if ( '' === jlife_auth_stored_age_band( $user_id ) ) {
+		$band    = (string) ( $in['age_band'] ?? '' );
+		$fields .= '<fieldset class="jl-radio"><legend><strong>' . esc_html__( 'Your age', 'jlife-auth' ) . '</strong></legend>'
+			. '<label><input type="radio" name="age_band" value="adult"' . checked( $band, 'adult', false ) . ' required> ' . esc_html__( '18 or older', 'jlife-auth' ) . '</label>'
+			. '<label><input type="radio" name="age_band" value="minor"' . checked( $band, 'minor', false ) . '> ' . esc_html__( '13 to 17', 'jlife-auth' ) . '</label>'
+			. '<small>' . esc_html__( 'J-Life is for ages 13 and up.', 'jlife-auth' ) . '</small></fieldset>';
+	}
+	return $head
+		. '<p class="jl-hint">' . esc_html( $who ) . ' <a href="' . esc_url( $logout ) . '">' . esc_html__( 'Not you? Sign out and continue with your own email.', 'jlife-auth' ) . '</a></p>'
+		. jlife_auth_box( $error )
+		. '<form method="post" id="jl-form" novalidate>' . wp_nonce_field( 'jlife_auth_join_signed_in', '_jlife_auth', true, false )
+		. '<input type="hidden" name="step" value="signed_in"><input type="hidden" name="mode" value="' . esc_attr( $mode ) . '">'
+		. $fields
+		. '<button type="submit">' . esc_html( $button ) . '</button></form>';
+}
+
+/**
+ * Check the signed-in confirm form and build the join details for
+ * jlife_auth_do_join() (#323 D1). The stored age band always wins; the form's
+ * answer counts only for an account with none. Nothing is looked up or changed
+ * here: the invite code is checked (and a wrong one counted) by the join itself.
+ *
+ * @param int    $user_id Signed-in participant.
+ * @param string $mode    invite|start.
+ * @param array  $in      { invite_code, group_name, age_band } as posted.
+ * @return array|WP_Error Join details, or why not.
+ */
+function jlife_auth_signed_in_join_payload( $user_id, $mode, $in ) {
+	$band = jlife_auth_stored_age_band( $user_id );
+	if ( '' === $band ) {
+		$band = (string) ( $in['age_band'] ?? '' );
+		if ( ! in_array( $band, array( 'adult', 'minor' ), true ) ) {
+			return new WP_Error( 'jlife_auth_age', __( 'Please choose your age group. J-Life is for ages 13 and up.', 'jlife-auth' ) );
+		}
+	}
+	$code = '';
+	$name = '';
+	if ( 'start' === $mode ) {
+		if ( 'adult' !== $band ) {
+			return new WP_Error( 'jlife_auth_minor_cannot_start', __( 'Only adults (18 or older) can start a group. You can join a group with an invitation code, or read on your own.', 'jlife-auth' ) );
+		}
+		if ( ! function_exists( 'jlife_challenges_open_campaign' ) || ! jlife_challenges_open_campaign() ) {
+			return new WP_Error( 'jlife_auth_no_campaign', __( 'There is no Marathon open to join right now. Please try again later.', 'jlife-auth' ) );
+		}
+		$name = jlife_challenges_clean_group_name( (string) ( $in['group_name'] ?? '' ) );
+		if ( is_wp_error( $name ) ) {
+			return $name;
+		}
+	} else {
+		$code = strtoupper( (string) preg_replace( '/[^A-Za-z0-9]/', '', (string) ( $in['invite_code'] ?? '' ) ) );
+		if ( '' === $code ) {
+			return new WP_Error( 'jlife_auth_invite_missing', __( 'Please enter the group invitation code.', 'jlife-auth' ) );
+		}
+	}
+	return array(
+		'first_name'  => '',
+		'invite_code' => $code,
+		'group_name'  => (string) $name,
+		'mode'        => $mode,
+		'campaign_id' => 0,
+		'age_band'    => $band,
+		'locale'      => (string) get_user_meta( $user_id, 'locale', true ),
+		'reminders'   => 0,
+	);
+}
+
+/**
+ * Handle the signed-in confirm form (#323 D1). The caller has checked the
+ * session-bound nonce. The person is checked again here, and the join goes
+ * through the same jlife_auth_do_join() as the signed-out flow after its code,
+ * so every limit and rule is unchanged (adults-only starting by the stored age
+ * band, the group and started-groups limits, the start rate, the wrong-code
+ * limit, the campaign check). No email is sent and no email-code limit is used.
+ * Sends a page or redirects; returns (nothing done) when the person no longer
+ * qualifies or the mode is not invite or start.
+ */
+function jlife_auth_handle_join_signed_in() {
+	$user_id = jlife_auth_shortcut_user();
+	if ( $user_id < 1 ) {
+		return;
+	}
+	// phpcs:disable WordPress.Security.NonceVerification.Missing -- verified by caller.
+	$mode  = jlife_auth_join_mode( isset( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : '' );
+	$in    = array(
+		'invite_code' => isset( $_POST['invite_code'] ) ? sanitize_text_field( wp_unslash( $_POST['invite_code'] ) ) : '',
+		'group_name'  => isset( $_POST['group_name'] ) ? sanitize_text_field( wp_unslash( $_POST['group_name'] ) ) : '',
+		'age_band'    => isset( $_POST['age_band'] ) ? sanitize_key( wp_unslash( $_POST['age_band'] ) ) : '',
+	);
+	$token = isset( $_POST['jl_start_token'] ) ? sanitize_key( wp_unslash( $_POST['jl_start_token'] ) ) : '';
+	// phpcs:enable WordPress.Security.NonceVerification.Missing
+	if ( ! in_array( $mode, array( 'invite', 'start' ), true ) ) {
+		return; // The shortcut covers only invite and start (D1): solo and wait keep their usual form.
+	}
+	$title   = 'start' === $mode ? __( 'Start a group', 'jlife-auth' ) : __( 'Join a group', 'jlife-auth' );
+	$payload = jlife_auth_signed_in_join_payload( $user_id, $mode, $in );
+	if ( is_wp_error( $payload ) ) {
+		jlife_auth_send_page( $title, jlife_auth_signed_in_join_form( $mode, $user_id, $in, $payload->get_error_message() ) );
+	}
+	$payload = (array) $payload;
+	if ( 'start' === $mode && '' === $token ) {
+		// A form without its token (not one this page made): nothing is done.
+		jlife_auth_send_page( $title, jlife_auth_signed_in_join_form( $mode, $user_id, $in, __( 'Nothing was changed. Please try again.', 'jlife-auth' ) ) );
+	}
+	$claim = 'start' === $mode ? jlife_auth_claim_start_token( $user_id, $token ) : '';
+	if ( 'error' === $claim ) {
+		// The database failed: nothing was claimed or changed. Never "already started" for this.
+		error_log( 'jlife-auth: a group start token could not be claimed (database error).' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operational signal, no personal data.
+		jlife_auth_send_page( $title, jlife_auth_signed_in_join_form( $mode, $user_id, $in, __( 'Something went wrong; nothing was changed. Please try again.', 'jlife-auth' ) ) );
+	}
+	if ( 'duplicate' === $claim ) {
+		// A reload or a second tap of a form that was already sent: never a second group.
+		jlife_auth_send_page(
+			$title,
+			'<h1>' . esc_html__( 'Start a group', 'jlife-auth' ) . '</h1>'
+			. jlife_auth_box( __( 'That group was already started. Open My Group to see it.', 'jlife-auth' ), 'jl-hint' )
+			. '<a class="jl-btn" href="' . esc_url( home_url( '/group/' ) ) . '">' . esc_html__( 'My Group', 'jlife-auth' ) . '</a>'
+		);
+	}
+	$done = jlife_auth_in_locale(
+		$payload['locale'],
+		static function () use ( $user_id, $payload ) {
+			return jlife_auth_do_join( $user_id, $payload );
+		}
+	);
+	if ( 'start' === $mode && empty( $done['started'] ) ) {
+		jlife_auth_release_start_token( $user_id, $token ); // No group was made: the same form may try again.
+	}
+	if ( is_wp_error( $done['error'] ) ) {
+		// A wrong code (counted as a wrong guess by jlife-challenges), the wrong-code limit, a closed campaign.
+		jlife_auth_send_page( $title, jlife_auth_signed_in_join_form( $mode, $user_id, $in, $done['error']->get_error_message() ) );
+	}
+	$target = jlife_auth_needs_consent( $user_id )
+		? add_query_arg( 'redirect_to', rawurlencode( jlife_auth_redirect_target() ), home_url( '/consent/' ) )
+		: jlife_auth_redirect_target();
+	$result = array(
+		'notice'  => $done['notice'],
+		'started' => $done['started'],
+	);
+	if ( '' !== $done['notice'] || ! empty( $done['started'] ) ) {
+		jlife_auth_send_page( $title, jlife_auth_join_result_html( $result, $target ) );
+	}
+	wp_safe_redirect( $target );
+	exit;
+}
+
+/**
  * /join (invite code) and /join?mode=solo (Read on my own).
+ *
+ * A signed-in participant gets the confirm form on the invite and start ways
+ * in (#323 D1); solo and wait keep their usual form; a staff session
+ * gets the usual form with a note to use a participant account.
  */
 function jlife_auth_page_join() {
 	$step = isset( $_POST['step'] ) ? sanitize_key( wp_unslash( $_POST['step'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked per step below.
+	if ( 'signed_in' === $step ) {
+		check_admin_referer( 'jlife_auth_join_signed_in', '_jlife_auth' );
+		jlife_auth_handle_join_signed_in(); // Returns only when nothing was done: the page below.
+	}
 	if ( 'verify' === $step ) {
 		check_admin_referer( 'jlife_auth_verify', '_jlife_auth' );
 		jlife_auth_handle_verify();
@@ -585,6 +936,12 @@ function jlife_auth_page_join() {
 	);
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a page selector; the POST below re-reads it with its nonce.
 	$mode = jlife_auth_join_mode( isset( $_GET['mode'] ) ? sanitize_key( wp_unslash( $_GET['mode'] ) ) : '' );
+	$me   = jlife_auth_shortcut_user();
+	if ( $me > 0 && 'request' !== $step && ( 'invite' === $mode || 'start' === $mode ) ) {
+		// A page view changes nothing and does not look the code up (no code oracle). Solo and wait
+		// are not part of the shortcut (D1): a signed-in person gets their usual form, as before.
+		jlife_auth_send_page( 'start' === $mode ? __( 'Start a group', 'jlife-auth' ) : __( 'Join a group', 'jlife-auth' ), jlife_auth_signed_in_join_form( $mode, $me, $in ) );
+	}
 	if ( 'request' === $step ) {
 		check_admin_referer( 'jlife_auth_join', '_jlife_auth' );
 		foreach ( array_keys( $in ) as $k ) {
@@ -609,7 +966,13 @@ function jlife_auth_page_join() {
 		'invite' => __( 'Join the Bible Marathon', 'jlife-auth' ),
 		'wait'   => __( "I'll start Dec 20", 'jlife-auth' ),
 	);
-	jlife_auth_send_page( $titles[ $mode ], jlife_auth_join_form( $mode, $in, $error ) );
+	$staff  = is_user_logged_in() && 0 === $me
+		? jlife_auth_box( __( 'You are signed in with a staff account. To take part as a participant, sign out and join with your participant email.', 'jlife-auth' ), 'jl-hint' )
+		: '';
+	// An invite link carries ?code=; the form posts back to the same address, so an error keeps the invited heading (#323 item 2).
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chooses a heading only.
+	$in['invited'] = ! empty( $_GET['code'] );
+	jlife_auth_send_page( $titles[ $mode ], $staff . jlife_auth_join_form( $mode, $in, $error ) );
 }
 
 /**

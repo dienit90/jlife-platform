@@ -53,7 +53,7 @@ On the first run after this change (and only then) it creates two **drafts**, bo
 
 - **Copy:** only the "Page copy" and "CTA block" sections of `landing-page.md` and `landing-page.vi.md`. Reviewer notes, PENDING/decision blockquotes, translator notes, the logo section and the unapproved acknowledgement line are **not** included (add the acknowledgement in wp-admin once its wording is approved).
 - **The Vietnamese is an unreviewed, machine-assisted draft.** The translator must review it before it is published.
-- **CTA routes:** the buttons use the real [#112](https://github.com/i12know/jlife-platform/issues/112) routes, in both the hero and the final call: "Read on my own" is `/join/?mode=solo`, "Start a group" is `/join/?mode=start`, "I have an invite code" is `/join/`, and "Sign in" is `/signin/`. The Vietnamese page adds `lang=vi` to each (the app screens show Vietnamese only when the URL says so; without it a Vietnamese visitor lands on an English form). The seed holds no hidden notes. Seeding is unchanged: these links only apply to a first seed; see "Owner step" below for pages that already exist.
+- **CTA routes:** the buttons use the real [#112](https://github.com/i12know/jlife-platform/issues/112) routes, in both the hero and the final call: "Read on my own" is `/join/?mode=solo`, "Start a group" is `/join/?mode=start`, "I have an invitation code" is `/join/`, and "Sign in" is `/signin/`. The Vietnamese page adds `lang=vi` to each (the app screens show Vietnamese only when the URL says so; without it a Vietnamese visitor lands on an English form). The seed holds no hidden notes. Seeding is unchanged: these links only apply to a first seed; see "Owner step" below for pages that already exist.
 - **No logo:** none is checked in. Add the approved logo in the editor (an Image block at the top, with the alt text from `design/latoc/brand-guidelines.md`).
 - The page title is the theme's single h1; the content starts at h2.
 
@@ -70,7 +70,7 @@ The seed is applied once and never overwrites an edit, so the seeded pages that 
 |---|---|---|
 | Read on my own / Đọc một mình | `/join/?mode=solo` | `/join/?mode=solo&lang=vi` |
 | Start a group / Lập một nhóm | `/join/?mode=start` | `/join/?mode=start&lang=vi` |
-| I have an invite code / Tôi có mã mời | `/join/` | `/join/?lang=vi` |
+| I have an invitation code / Tôi có mã tự mời nhóm | `/join/` | `/join/?lang=vi` |
 | Sign in / Đăng nhập (text link) | `/signin/` | `/signin/?lang=vi` |
 
 Check afterwards: from `/vi/` every sign-up button opens a Vietnamese form, and from `/` an English one. The old hidden `TODO(#112)` notes, if the page has them, can be deleted (they are invisible Custom HTML blocks).
@@ -282,6 +282,60 @@ revoke the dedicated key in Brevo if it is no longer needed. No credentials are
 stored in WordPress options, so a normal database export does not contain them.
 The host's full-account backups may include the protected file.
 
+## Email budget
+
+The Brevo Free plan's published limit is **300 emails a day**. Sign-in and join
+codes, the staff-account notice, the test-campaign invitation and daily reminders
+all draw on it, as does any other site sending through the same Brevo account.
+
+**Typical use** (estimates from the code, not measured):
+
+- **Reminders:** at most **one email per day** for each person who opted in, is
+  actively enrolled and has accepted consent, per campaign open that day. So 100
+  opted-in people use about 100 a day. A send that fails is tried up to 4 times.
+  Dry run sends nothing; Test sends only to the listed inboxes. They start at
+  06:00 Pacific, so they can draw on the quota before daytime sign-ups.
+- **Codes:** one email per request, including each **Send a new code**. A request
+  to sign in with an address that has no account sends nothing. Participants stay
+  signed in on a device (180 days), so most codes should come from new people and
+  new devices.
+- **Rule of thumb:** 300 minus the opted-in count is roughly what is left for
+  codes. At 200 opted in, that is about 100. Allow more than one code per sign-up.
+
+**Per-IP code limit (#323 D2):** 30 per hour; 3 per email per 15 minutes. Raise
+it **only on an event day** (many people signing up on one Wi-Fi), after checking
+the day's remaining quota in Brevo. Run on the server (`wp` means the WP-CLI call
+from the restore section, with `--url=<site>`; the setting is per site):
+
+```bash
+wp jlife auth ip-limit 60 --hours=12   # raise; lapses by itself (default 24, at most 72)
+wp jlife auth ip-limit                 # show the current limit and when it lapses
+wp jlife auth ip-limit clear           # back to 30
+```
+
+It is stored in the site's database, so no file is edited: the portable
+installer's integrity check is unaffected, and `wp-config.php` must not be
+changed for this. A limit above 200 is stored as 200; other invalid values are
+refused. Each bucket keeps its count, so a network that was already refused is
+let through as soon as the limit is higher than its count. There is **no
+site-wide hourly circuit breaker** (owner decision, #323).
+
+**When a send is refused** (`wp_mail` returns false). This is existing behavior;
+the misleading screen for codes is tracked in
+[#355](https://github.com/i12know/jlife-platform/issues/355):
+
+- **Code:** the person still sees the usual "check your email" screen and gets
+  nothing. It is not retried, and the request still counts against both limits.
+  The server log gets a fixed line with no personal data, and with Brevo on,
+  staff see the failed-send admin notice (`send_failed`) until a later send is
+  accepted.
+- **Reminder:** logged `send_failed` and retried after 10, 30 and 60 minutes (4
+  attempts in all), never at or after 12:00 campaign time; then `failed`. It is
+  not sent later.
+- **Not verified:** how Brevo answers over SMTP once the quota is used up. If it
+  accepts the message and then holds or drops it, WordPress records `accepted`
+  and shows nothing. Check the Brevo dashboard.
+
 ## Daily reading reminders (#63 Phase B)
 
 One email a day at **06:00 Pacific** (the campaign's timezone, DST-correct) to
@@ -486,7 +540,9 @@ with `pilot-`, never `test-`, so the test-campaign removal cannot delete it.
   `wp jlife campaign set-engine <id> reflection-v1` before Day 1.
 - **Check it** with **pilot_campaign = status** (`wp jlife pilot status`):
   key, dates, phase, scoring engine, number of enrollments, and how many people chose
-  "I'll start Dec 20". Counts only, safe in the public log.
+  "I'll start Dec 20" and never joined the pilot. Counts only, safe in the public log.
+- **Leaving a group is not leaving the campaign.** The enrollment stays active;
+  see "Who counts as having left" under the rollover below.
 - **Do this after the test campaign is removed** and before the Nov 29
   announcement. Sign-ups from creation (Nov 28 evening) join the pilot by default (the join rule,
   design §3b); from Dec 14 00:00 Pacific new sign-ups go to the Marathon.
@@ -576,6 +632,43 @@ refuses when no pilot campaign exists, unless `--force` is given.
 7. **Rehearse first** on a restored copy or with a throwaway pilot and official
    campaign, and record the preview, execute and verify counts on #180 by
    Dec 18.
+
+**Who counts as having left** (`skipped_left_source`):
+
+- **Leaving a group is not leaving the Marathon.** A participant's "Leave this
+  group", and **Remove** from a group on the Groups admin page, end that group
+  membership only. The pilot enrollment stays active, so the person is still
+  carried into the Marathon at rollover, even if they are in no group.
+- `skipped_left_source` counts pilot enrollments that are no longer active.
+  Only removing the participant from the **campaign** (an organizer action)
+  does that. There is currently no participant button, admin screen or WP-CLI
+  command for it: the function is `jlife_challenges_remove_member()`.
+- Such a removal overrides an earlier "I'll start Dec 20" (owner decision D3 on
+  #323): the person is not enrolled by the rollover.
+- If a removed person joins the pilot again while it is still open, the
+  enrollment is active again and they are carried.
+- **Disabling a group** (`wp jlife group disable`) is not leaving either. Its
+  memberships stop counting while it is disabled, and it is left out of the
+  group plan (part 2), but the members' campaign enrollments stay active and
+  they are carried.
+- **Removing a user from the site with WP-CLI**
+  (`wp user delete pilot@example.test --url=https://site.example.test`, no
+  `--network`) keeps the network account but **purges this site's J-Life data**:
+  the campaign enrollments and group membership rows are deleted, with their
+  entries, shares, points and reminder choices. The person is not carried over,
+  and is not counted in `skipped_left_source`. `--reassign=<user id>` moves
+  their WordPress posts and links to that user; without it their posts are
+  deleted. J-Life data is never reassigned.
+- **Deleting the account network-wide**
+  (`wp user delete pilot@example.test --network --url=https://site.example.test`,
+  or Network Admin → Users) removes the account and their posts on every site
+  (`--reassign` cannot be used). It purges the same J-Life enrollments and group
+  membership rows, so again they are neither carried nor counted. The purge runs
+  only on the site the command runs on (`--url`; Network Admin runs on the main
+  site), so name the J-Life site.
+- **Remove on the site's own Users screen** is different from both: it removes
+  the user from the site but purges **no** J-Life data. Enrollments and group
+  membership rows stay, so a pilot participant is **still carried**.
 
 What it does not do: groups (#182), reminder consent (#181: nobody gets an
 official reminder until they choose it), guardian consent (recorded again by an

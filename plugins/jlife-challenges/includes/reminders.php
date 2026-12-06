@@ -289,7 +289,7 @@ function jlife_challenges_unsubscribe_body( $req, $query ) {
 			home_url( '/unsubscribe/' )
 		);
 		return '<section class="jl-confirm"><h1>' . esc_html__( 'Stop the daily reading emails?', 'jlife-challenges' ) . '</h1>'
-			. '<p>' . esc_html__( 'You will no longer get the morning reading by email. This does not affect your sign-in codes or your account.', 'jlife-challenges' ) . '</p>'
+			. '<p>' . esc_html__( 'You will no longer get the morning reading by email. This does not affect your verification codes or your account.', 'jlife-challenges' ) . '</p>'
 			. '<form method="post" action="' . esc_url( $action ) . '"><input type="hidden" name="jl_unsubscribe" value="1">'
 			. '<button type="submit" class="jl-button jl-primary">' . esc_html__( 'Stop the emails', 'jlife-challenges' ) . '</button></form></section>';
 	}
@@ -333,7 +333,7 @@ function jlife_challenges_screen_unsubscribe() {
 		. '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">'
 		. jlife_challenges_launcher_head_tags() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the helper.
 		. '<title>' . esc_html( $page[0] ) . '</title>'
-		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=37' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
+		. '<link rel="stylesheet" href="' . esc_url( $base . 'screens.css?v=38' ) . '">' // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- standalone page without wp_head.
 		. '</head><body><main>' . $page[1] . '</main></body></html>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts.
 	exit;
 }
@@ -554,7 +554,8 @@ function jlife_challenges_render_reminder_settings( $user_id, $campaign_id, $sav
 	$picker  = jlife_challenges_render_bible_picker( $user_id, $campaign_id, $bible_saved );
 	$heading = '' !== $toggle ? __( 'Daily reading email', 'jlife-challenges' ) : __( 'Bible', 'jlife-challenges' );
 	$section = '' !== ( $toggle . $picker ) ? '<section class="jl-reminders"><h2>' . esc_html( $heading ) . '</h2>' . $toggle . $picker . '</section>' : '';
-	$inner   = jlife_challenges_render_language_setting( $user_id, $campaign_id, $language_saved ) . $section;
+	// Groups you started (#330 PR 2): the exceptional "new invite code", collapsed, starters only.
+	$inner = jlife_challenges_render_language_setting( $user_id, $campaign_id, $language_saved ) . $section . jlife_challenges_started_groups_html( $user_id, $campaign_id );
 	if ( '' === $inner ) {
 		return '';
 	}

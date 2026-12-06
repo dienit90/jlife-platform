@@ -19,7 +19,9 @@ const JLIFE_AUTH_CODE_TTL        = 600; // 10 minutes.
 const JLIFE_AUTH_MAX_ATTEMPTS    = 5;
 const JLIFE_AUTH_EMAIL_LIMIT     = 3; // Codes per email per window.
 const JLIFE_AUTH_EMAIL_WINDOW    = 900; // 15 minutes.
-const JLIFE_AUTH_IP_LIMIT        = 10; // Codes per IP per window.
+const JLIFE_AUTH_IP_LIMIT        = 30; // Codes per IP per window (see jlife_auth_ip_limit()).
+const JLIFE_AUTH_IP_LIMIT_MAX    = 200; // Highest override honored.
+const JLIFE_AUTH_IP_LIMIT_OPTION = 'jlife_auth_ip_limit_override';
 const JLIFE_AUTH_IP_WINDOW       = 3600; // 1 hour.
 const JLIFE_AUTH_PURPOSES        = array( 'signin', 'join' );
 const JLIFE_AUTH_CODE_KEY_PREFIX = 'jlife_auth_code_';
@@ -79,6 +81,114 @@ function jlife_auth_rate_ok( $bucket, $limit, $window ) {
 }
 
 /**
+ * A whole number from 1 up, as an integer or a string of digits; else 0.
+ *
+ * @param mixed $value Value.
+ * @return int
+ */
+function jlife_auth_positive_int( $value ) {
+	if ( is_string( $value ) && ctype_digit( $value ) ) {
+		$value = (int) $value;
+	}
+	return is_int( $value ) && $value > 0 ? $value : 0;
+}
+
+/**
+ * This site's event-day override, while it is valid and has not lapsed.
+ *
+ * It is a stored option, not a wp-config.php constant: the portable installer
+ * generates and hash-checks wp-config.php, so that file cannot be edited.
+ *
+ * @return array|null { limit: int, expires: int (Unix time) }
+ */
+function jlife_auth_ip_limit_override() {
+	$stored  = get_option( JLIFE_AUTH_IP_LIMIT_OPTION );
+	$limit   = is_array( $stored ) ? jlife_auth_positive_int( $stored['limit'] ?? null ) : 0;
+	$expires = is_array( $stored ) ? jlife_auth_positive_int( $stored['expires'] ?? null ) : 0;
+	if ( ! $limit || $expires <= time() ) {
+		return null;
+	}
+	return array(
+		'limit'   => min( $limit, JLIFE_AUTH_IP_LIMIT_MAX ),
+		'expires' => $expires,
+	);
+}
+
+/**
+ * The stored override read past the object cache, to check what was persisted.
+ *
+ * @return mixed False when there is none.
+ */
+function jlife_auth_stored_ip_limit_override() {
+	wp_cache_delete( JLIFE_AUTH_IP_LIMIT_OPTION, 'options' );
+	wp_cache_delete( 'alloptions', 'options' );
+	wp_cache_delete( 'notoptions', 'options' );
+	return get_option( JLIFE_AUTH_IP_LIMIT_OPTION );
+}
+
+/**
+ * Set the event-day override (`wp jlife auth ip-limit`).
+ *
+ * @param mixed    $limit Codes per IP per window; capped at JLIFE_AUTH_IP_LIMIT_MAX.
+ * @param mixed    $hours Hours until it lapses, 1 to 72.
+ * @param int|null $now   Unix time the hours count from; null for the current time.
+ * @return string|WP_Error 'saved', or 'unchanged' when exactly this was already
+ *                         stored; an error for an invalid value or a failed write.
+ */
+function jlife_auth_set_ip_limit_override( $limit, $hours = 24, $now = null ) {
+	$limit = jlife_auth_positive_int( $limit );
+	$hours = jlife_auth_positive_int( $hours );
+	if ( ! $limit || ! $hours || $hours > 72 ) {
+		return new WP_Error( 'jlife_auth_ip_limit_value', 'Nothing changed. The limit must be a whole number from 1 up, and --hours a whole number from 1 to 72.' );
+	}
+	$intended = array(
+		'limit'   => min( $limit, JLIFE_AUTH_IP_LIMIT_MAX ),
+		'expires' => ( $now ?? time() ) + $hours * HOUR_IN_SECONDS,
+	);
+	if ( update_option( JLIFE_AUTH_IP_LIMIT_OPTION, $intended, false ) ) {
+		return 'saved';
+	}
+	// False means either "already that value" or a failed write.
+	if ( jlife_auth_stored_ip_limit_override() === $intended ) {
+		return 'unchanged';
+	}
+	return new WP_Error( 'jlife_auth_ip_limit_save', 'The override could not be saved. Check the current limit and the database.' );
+}
+
+/**
+ * Remove the event-day override.
+ *
+ * @return string|WP_Error 'removed', or 'absent' when none was stored; an error
+ *                         when it is still there.
+ */
+function jlife_auth_clear_ip_limit_override() {
+	if ( delete_option( JLIFE_AUTH_IP_LIMIT_OPTION ) ) {
+		return 'removed';
+	}
+	// False means either "nothing to delete" or a failed delete.
+	if ( false === jlife_auth_stored_ip_limit_override() ) {
+		return 'absent';
+	}
+	return new WP_Error( 'jlife_auth_ip_limit_clear', 'The override could not be removed and may still apply. Check the database.' );
+}
+
+/**
+ * Codes one IP address may request per window (#323 D2). All sent mail shares
+ * the provider's daily quota (docs/staging-latoc.md, "Email budget").
+ *
+ * @return int
+ */
+function jlife_auth_ip_limit() {
+	$override = jlife_auth_ip_limit_override();
+	return $override ? $override['limit'] : JLIFE_AUTH_IP_LIMIT;
+}
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once __DIR__ . '/class-jlife-auth-command.php';
+	WP_CLI::add_command( 'jlife auth', 'Jlife_Auth_Command' );
+}
+
+/**
  * Request a sign-in or join code.
  *
  * For 'signin', a code is emailed only if the address has an account; the
@@ -100,9 +210,9 @@ function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(
 		return new WP_Error( 'jlife_auth_purpose', 'Unknown purpose.' );
 	}
 	$email_ok = jlife_auth_rate_ok( 'email|' . $email, JLIFE_AUTH_EMAIL_LIMIT, JLIFE_AUTH_EMAIL_WINDOW );
-	$ip_ok    = '' === $ip || jlife_auth_rate_ok( 'ip|' . $ip, JLIFE_AUTH_IP_LIMIT, JLIFE_AUTH_IP_WINDOW );
+	$ip_ok    = '' === $ip || jlife_auth_rate_ok( 'ip|' . $ip, jlife_auth_ip_limit(), JLIFE_AUTH_IP_WINDOW );
 	if ( ! $email_ok || ! $ip_ok ) {
-		return new WP_Error( 'jlife_auth_slow_down', __( 'Too many code requests. Please wait a few minutes and try again.', 'jlife-auth' ) );
+		return new WP_Error( 'jlife_auth_slow_down', __( 'Too many verification code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.', 'jlife-auth' ) );
 	}
 	$existing = get_user_by( 'email', $email );
 	if ( 'signin' === $purpose && ! $existing ) {
@@ -133,10 +243,10 @@ function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(
 		static function () use ( $code ) {
 			return array(
 				/* translators: %s: site name. */
-				sprintf( __( 'Your %s sign-in code', 'jlife-auth' ), wp_specialchars_decode( apply_filters( 'jlife_auth_email_site_name', get_bloginfo( 'name' ) ), ENT_QUOTES ) ),
+				sprintf( __( 'Your %s verification code', 'jlife-auth' ), wp_specialchars_decode( apply_filters( 'jlife_auth_email_site_name', get_bloginfo( 'name' ) ), ENT_QUOTES ) ),
 				sprintf(
 					/* translators: %s: 6-digit code. */
-					__( "Your code is: %s\n\nIt works once and expires in 10 minutes.\nIf you did not ask for it, you can ignore this email.", 'jlife-auth' ),
+					__( "Your 6-digit verification code is: %s\n\nIt works once and expires in 10 minutes.\nIf you did not ask for it, you can ignore this email.", 'jlife-auth' ),
 					$code
 				),
 			);
@@ -159,7 +269,7 @@ function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(
  */
 function jlife_auth_check_code( $email, $code ) {
 	$email   = jlife_auth_normalize_email( $email );
-	$invalid = new WP_Error( 'jlife_auth_code', __( 'That code is not valid. Please check it or ask for a new one.', 'jlife-auth' ) );
+	$invalid = new WP_Error( 'jlife_auth_code', __( 'That verification code is not valid. Please check it or ask for a new one.', 'jlife-auth' ) );
 	if ( '' === $email ) {
 		return $invalid;
 	}

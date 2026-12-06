@@ -187,6 +187,22 @@ function jlife_challenges_set_waiting_for_official( $user_id, $age_band = '' ) {
 }
 
 /**
+ * Those who chose "I'll start Dec 20" and have no enrollment, in any status, in
+ * a pilot on this site (`wp jlife pilot status`). Someone who joined a pilot is
+ * counted by their enrollment instead, also after leaving it.
+ *
+ * @return int[]
+ */
+function jlife_challenges_waiting_outside_pilot_ids() {
+	global $wpdb;
+	$t = jlife_challenges_table( 'campaigns' );
+	$e = jlife_challenges_table( 'enrollments' );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
+	$in_pilot = $wpdb->get_col( $wpdb->prepare( "SELECT e.user_id FROM {$e} e JOIN {$t} c ON c.id = e.campaign_id WHERE c.campaign_key LIKE %s", $wpdb->esc_like( JLIFE_CHALLENGES_PILOT_PREFIX ) . '%' ) );
+	return array_values( array_diff( jlife_challenges_waiting_for_official_ids(), array_map( 'intval', $in_pilot ) ) );
+}
+
+/**
  * The age band given with "I'll start Dec 20" on this site, or '' (no choice
  * here, or one recorded before the band was kept).
  *

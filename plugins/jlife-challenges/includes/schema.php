@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const JLIFE_CHALLENGES_DB_VERSION = '14';
+const JLIFE_CHALLENGES_DB_VERSION = '16';
 
 /**
  * Table name helper.
@@ -60,6 +60,7 @@ function jlife_challenges_install_tables() {
 			name VARCHAR(100) NOT NULL,
 			invite_hash CHAR(64) NOT NULL DEFAULT '',
 			invite_expires DATETIME NULL,
+			invite_secret VARCHAR(200) NULL DEFAULT NULL,
 			status VARCHAR(20) NOT NULL DEFAULT 'active',
 			started_by BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
 			created DATETIME NOT NULL,
@@ -380,9 +381,87 @@ function jlife_challenges_install_tables() {
 add_action( 'plugins_loaded', 'jlife_challenges_maybe_upgrade' );
 
 /**
+ * DB version 15 (#330): extend, never shorten. For every active group with a
+ * stored code that is still valid, the code's expiry moves to the end of its
+ * campaign (jlife_challenges_invite_expiry_for_campaign()) when that is later.
+ * A code is never rotated, and these are left alone: revoked codes (empty
+ * hash), expired codes (so nothing is revived), codes with no expiry, longer
+ * expiries, and disabled groups. Idempotent: a second run finds nothing to
+ * extend. One audit row with counts only (never a name or code), written only
+ * when something changed.
+ *
+ * Failure is reported, not swallowed: a failed SELECT or a failed UPDATE
+ * returns a WP_Error (after auditing any rows already extended), so the caller
+ * keeps the stored version and the next request runs it again. An UPDATE that
+ * matches no row is not a failure: the row changed after it was read (a reset,
+ * a revoke, a disabled group), and that newer state is left alone.
+ *
+ * @return array|WP_Error { examined: int, extended: int, skipped: int } Counts, or the failure.
+ */
+function jlife_challenges_upgrade_invite_expiry() {
+	global $wpdb;
+	$groups    = jlife_challenges_table( 'groups' );
+	$campaigns = jlife_challenges_table( 'campaigns' );
+	$now       = jlife_challenges_now_mysql();
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom tables; names from $wpdb->prefix.
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT g.id, g.invite_hash, g.invite_expires, c.end_date, c.timezone FROM {$groups} g INNER JOIN {$campaigns} c ON c.id = g.campaign_id WHERE g.status = 'active' AND g.invite_hash <> '' AND g.invite_expires IS NOT NULL AND g.invite_expires >= %s", $now ), ARRAY_A );
+	if ( ! is_array( $rows ) || '' !== (string) $wpdb->last_error ) {
+		return new WP_Error( 'jlife_upgrade_failed', 'Invite expiry upgrade: could not read groups.' );
+	}
+	$extended = 0;
+	$skipped  = 0;
+	$failed   = false;
+	foreach ( $rows as $row ) {
+		$end = jlife_challenges_invite_expiry_for_campaign( $row );
+		if ( null === $end || $end <= (string) $row['invite_expires'] ) {
+			continue;
+		}
+		// Only the row as it was read, and only while active: a code replaced, revoked or disabled meanwhile is left alone.
+		$done = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom table; the guarded write is the migration.
+			$groups,
+			array( 'invite_expires' => $end ),
+			array(
+				'id'             => (int) $row['id'],
+				'status'         => 'active',
+				'invite_hash'    => (string) $row['invite_hash'],
+				'invite_expires' => (string) $row['invite_expires'],
+			),
+			array( '%s' ),
+			array( '%d', '%s', '%s', '%s' )
+		);
+		if ( false === $done ) {
+			$failed = true;
+			break;
+		}
+		if ( $done > 0 ) {
+			++$extended;
+		} else {
+			++$skipped;
+		}
+	}
+	$counts = array(
+		'examined' => count( $rows ),
+		'extended' => $extended,
+		'skipped'  => $skipped,
+	);
+	if ( $extended > 0 || $failed ) {
+		jlife_challenges_audit( 0, 'invite_expiry_extended', 'system', 0, 0, $counts + array( 'failed' => $failed ? 1 : 0 ) );
+	}
+	if ( $failed ) {
+		return new WP_Error( 'jlife_upgrade_failed', 'Invite expiry upgrade: a write failed; it will run again.' );
+	}
+	return $counts;
+}
+
+/**
  * Upgrade an already-installed site on its first request after a deploy (the
  * activation hook doesn't run again). Sites without the version option are
  * left to activation.
+ *
+ * A data step that fails stops the upgrade before the tables and the stored
+ * version change, releases the lock and logs (no names, no codes), so the next
+ * request tries again; the steps are idempotent.
  */
 function jlife_challenges_maybe_upgrade() {
 	$installed = get_option( 'jlife_challenges_db_version' );
@@ -395,9 +474,20 @@ function jlife_challenges_maybe_upgrade() {
 		return;
 	}
 	update_option( 'jlife_challenges_upgrading', time(), false );
+	// v15 (#330) first: on failure nothing below runs, the version stays, and the next request tries again.
+	if ( version_compare( (string) $installed, '15', '<' ) ) {
+		$step = jlife_challenges_upgrade_invite_expiry();
+		if ( is_wp_error( $step ) ) {
+			delete_option( 'jlife_challenges_upgrading' );
+			error_log( 'jlife-challenges: upgrade to DB version ' . JLIFE_CHALLENGES_DB_VERSION . ' stopped: ' . $step->get_error_message() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operator signal; counts only.
+			return;
+		}
+	}
 	jlife_challenges_install_tables();
 	// A deploy may add a route (v5: /unsubscribe/); regenerate the rewrite rules on the next request.
 	delete_option( 'rewrite_rules' );
+	// v16 (#330 PR 2): groups.invite_secret, added by dbDelta above: a nullable encrypted copy of the current invite code (invite-secret.php). Existing rows stay NULL: their codes keep working through the unchanged hash, nothing rotates, and their starters get the one-time replacement prompt. Rollover groups can be backfilled from the codes file (`wp jlife group backfill-invites`). Runs for sites at v14 and v15 alike; a rerun changes nothing.
+	// v15 (#330): invite codes last until the campaign end. The step above extends still-valid codes of active groups to 23:59:59 of the campaign's end_date (its own timezone) only when that is later: never shortened, never rotated, and expired, revoked, disabled and no-expiry groups are not touched. No table or column changes. One audit row with counts only. Runs for sites at v13 and at v14 (#333 already deployed).
 	// v11 (#298 Slice 2): group_shares.content_hash and .edited (empty/NULL on existing rows, so nothing shows as edited until its content really changes; on such a row only a text change counts the first time, since its photo was never recorded) and the share_replies table are added by dbDelta above. Reply stays off until an organizer switches it on.
 	// v14 (#333): group_shares.starter, added by dbDelta above: 1 when the author was the active starter of that group when they shared. Existing rows default to 0 and are NOT backfilled (owner review): a historical same-day share by a starter stays an ordinary post, while released advance shares (advance = 1) keep showing as starter thoughts exactly as before.
 	// v13 (#305): soap_entries.carried_from / carried_untouched / carried_ticks, added by dbDelta above; 0/'' on every existing entry, so none counts as carried.

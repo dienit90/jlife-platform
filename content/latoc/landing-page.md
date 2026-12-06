@@ -113,8 +113,8 @@ A few honest sentences are enough. There is no right answer to perform.
 **Button 2:** Start a group -> `/join/?mode=start`
 *Small text:* For adults. Get an invite link to read together with friends, family or the people you mentor.
 
-**Button 3:** I have an invite code -> `/join/`
-*Small text:* Someone invited you? Enter their code to join their group.
+**Button 3:** I have an invitation code -> `/join/`
+*Small text:* Someone invited you? Enter their group invitation code (letters and numbers) to join.
 
 **Note under the buttons:** You can belong to up to three groups, for example one you lead and one with your friends. Sharing a reflection with a group is always your choice, one group at a time.
 

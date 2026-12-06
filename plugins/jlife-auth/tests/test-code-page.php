@@ -133,12 +133,12 @@ class Test_Code_Page extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Check your Spam or Junk folder and mark it “Not spam”.', $en );
 		$this->assertStringContainsString( "expires in {$minutes} minutes.", $en );
 		$this->assertStringContainsString( 'use the newest email.', $en );
-		$this->assertLessThan( strpos( $en, 'It usually arrives' ), strpos( $en, '6-digit code.' ), 'the hint follows the sent line' );
+		$this->assertLessThan( strpos( $en, 'It usually arrives' ), strpos( $en, '6-digit verification code.' ), 'the hint follows the sent line' );
 		$this->visit( 'vi' );
 		$vi = jlife_auth_code_form( 'a@example.test' );
 		$this->assertStringContainsString( 'Hãy xem thư mục Spam (Thư rác)', $vi );
 		$this->assertStringContainsString( "hết hạn sau {$minutes} phút.", $vi );
-		$this->assertStringContainsString( 'Gửi mã mới', $vi );
+		$this->assertStringContainsString( 'Gửi mã số mới', $vi );
 		$this->visit( 'en' );
 	}
 
@@ -163,7 +163,7 @@ class Test_Code_Page extends WP_UnitTestCase {
 		$this->visit( 'en' );
 		$page = $this->resend( 'jlife_auth_page_signin', array( 'email' => 'member@example.test' ) );
 		$this->assertCount( 1, $this->sent() );
-		$this->assertStringContainsString( 'We sent a new code.', $page );
+		$this->assertStringContainsString( 'We sent a new verification code.', $page );
 		$this->assertStringContainsString( 'It usually arrives within a minute.', $page );
 		$this->assertIsArray( jlife_auth_complete( 'member@example.test', $this->last_code() ) );
 	}
@@ -179,12 +179,12 @@ class Test_Code_Page extends WP_UnitTestCase {
 		reset_phpmailer_instance();
 		$this->visit( 'en' );
 		$page = $this->resend( 'jlife_auth_page_signin', array( 'email' => 'member@example.test' ) );
-		$this->assertStringContainsString( 'Too many code requests.', $page );
-		$this->assertStringNotContainsString( 'We sent a new code.', $page );
+		$this->assertStringContainsString( 'Too many verification code requests from this network or for this email.', $page );
+		$this->assertStringNotContainsString( 'We sent a new verification code.', $page );
 		$this->assertCount( 0, $this->sent() );
 		$this->visit( 'vi' );
 		$page = $this->resend( 'jlife_auth_page_signin', array( 'email' => 'member@example.test' ) );
-		$this->assertStringContainsString( 'Bạn đã xin mã quá nhiều lần.', $page );
+		$this->assertStringContainsString( 'đã xin mã số xác nhận quá nhiều lần.', $page );
 		$this->visit( 'en' );
 	}
 
@@ -217,7 +217,7 @@ class Test_Code_Page extends WP_UnitTestCase {
 		$this->visit( 'en' );
 		$page = $this->resend( 'jlife_auth_page_join', $fields );
 		$this->assertCount( 1, $this->sent() );
-		$this->assertStringContainsString( 'We sent a new code.', $page );
+		$this->assertStringContainsString( 'We sent a new verification code.', $page );
 		$this->assertStringContainsString( 'name="jl_join" value="1"', $page, 'a second resend still keeps them' );
 		$r = jlife_auth_complete( 'newcomer@example.test', $this->last_code() );
 		$this->assertSame( 'join', $r['purpose'] );
@@ -277,7 +277,7 @@ class Test_Code_Page extends WP_UnitTestCase {
 		$fields = array_diff_key( $_POST, array( 'step' => 1, 'code' => 1 ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- test fixture (the same details, resent).
 		$page   = $this->resend( 'jlife_auth_page_join', $fields );
 		$this->assertCount( 1, $this->sent(), 'the resend sends one code' );
-		$this->assertStringContainsString( 'We sent a new code.', $page );
+		$this->assertStringContainsString( 'We sent a new verification code.', $page );
 		$r = jlife_auth_complete( 'latecomer@example.test', $this->last_code() );
 		$this->assertSame( 'join', $r['purpose'], 'the new code still joins' );
 	}
@@ -289,8 +289,8 @@ class Test_Code_Page extends WP_UnitTestCase {
 		$this->visit( 'en' );
 		$page = $this->resend( 'jlife_auth_page_signin', array( 'email' => 'nobody@example.test' ) );
 		$this->assertCount( 0, $this->sent(), 'unknown address: no email' );
-		$this->assertStringContainsString( 'If nobody@example.test can sign in, we just sent it a 6-digit code.', $page );
-		$this->assertStringContainsString( 'We sent a new code.', $page );
+		$this->assertStringContainsString( 'If nobody@example.test can sign in, we just sent it a 6-digit verification code.', $page );
+		$this->assertStringContainsString( 'We sent a new verification code.', $page );
 		$admin = self::factory()->user->create(
 			array(
 				'role'       => 'administrator',
@@ -300,8 +300,8 @@ class Test_Code_Page extends WP_UnitTestCase {
 		$this->assertFalse( jlife_auth_email_code_allowed( $admin ) );
 		reset_phpmailer_instance();
 		$staff = $this->resend( 'jlife_auth_page_signin', array( 'email' => 'staff@example.test' ) );
-		$this->assertStringContainsString( 'If staff@example.test can sign in, we just sent it a 6-digit code.', $staff );
-		$this->assertStringContainsString( 'We sent a new code.', $staff );
+		$this->assertStringContainsString( 'If staff@example.test can sign in, we just sent it a 6-digit verification code.', $staff );
+		$this->assertStringContainsString( 'We sent a new verification code.', $staff );
 		$this->assertFalse( get_transient( jlife_auth_code_key( 'staff@example.test' ) ), 'no code is stored for staff' );
 	}
 }

@@ -513,7 +513,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'name="age_band"', $solo, 'the age band is still asked' );
 		$this->assertStringContainsString( 'name="first_name"', $solo );
 		$this->assertStringContainsString( esc_url( home_url( '/join/' ) ), $solo, 'a way back to the code path' );
-		$this->assertStringContainsString( 'I have an invite code', $solo );
+		$this->assertStringContainsString( 'I have an invitation code', $solo );
 	}
 
 	/**

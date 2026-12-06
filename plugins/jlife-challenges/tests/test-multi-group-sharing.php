@@ -460,7 +460,7 @@ class Test_Multi_Group_Sharing extends Jlife_Challenges_TestCase {
 		$this->assertStringNotContainsString( 'class="jl-chips"', $single, 'no picker for one group' );
 
 		$solo = jlife_challenges_group_body( jlife_challenges_group_view( $this->u['solo'] ) );
-		$this->assertStringContainsString( 'Have a code? Join a group', $solo );
+		$this->assertStringContainsString( 'Have an invitation code? Join a group', $solo );
 		$this->assertStringNotContainsString( '(to-one)', $solo );
 		$this->assertStringNotContainsString( 'Group One', $solo, 'no group names for a solo reader' );
 		$this->assertStringContainsString( 'name="jl_invite_code"', $solo, 'a signed-in code box' );
@@ -494,7 +494,7 @@ class Test_Multi_Group_Sharing extends Jlife_Challenges_TestCase {
 		$this->save( 'solo', $this->soap( 'solo-share' ), array() );
 		$solo = jlife_challenges_share_body( jlife_challenges_share_view( $this->u['solo'], 'd001' ) );
 		$this->assertStringNotContainsString( 'value="post-', $solo );
-		$this->assertStringContainsString( 'Have a code? Join a group', $solo );
+		$this->assertStringContainsString( 'Have an invitation code? Join a group', $solo );
 	}
 
 	/**

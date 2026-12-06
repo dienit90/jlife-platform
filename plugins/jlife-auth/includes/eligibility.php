@@ -100,7 +100,7 @@ function jlife_auth_send_staff_notice( $email, $payload = array() ) {
 			return array(
 				/* translators: %s: site name. */
 				sprintf( __( '%s: please use the staff sign-in', 'jlife-auth' ), $site ),
-				__( "Someone asked for a sign-in code for this address. This address belongs to a staff account, and staff accounts cannot sign in with an emailed code. No code was sent.\n\nPlease sign in on the site's staff login page with your password.\n\nTo take part in a reading campaign as a participant, join with a different email address.\n\nIf you did not ask for a code, you can ignore this email.", 'jlife-auth' ),
+				__( "Someone asked for a verification code for this address. This address belongs to a staff account, and staff accounts cannot sign in with an emailed code. No code was sent.\n\nPlease sign in on the site's staff login page with your password.\n\nTo take part in a reading campaign as a participant, join with a different email address.\n\nIf you did not ask for a code, you can ignore this email.", 'jlife-auth' ),
 			);
 		}
 	);
