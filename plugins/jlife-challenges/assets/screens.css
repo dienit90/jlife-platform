@@ -11,6 +11,7 @@ main{max-width:34rem;margin:0 auto;padding:1rem 1rem 3rem}
 .jl-nav a[aria-current=page]{color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
 h1{font-size:1.5rem;margin:.5rem 0}h2{font-size:1.25rem;margin:.25rem 0 .5rem}h3{font-size:1rem;margin:1rem 0 .4rem;color:var(--muted)}
 .jl-day{color:var(--muted);margin:.5rem 0 0;font-weight:600}
+.jl-member-count{font-size:.875em;font-weight:400;white-space:nowrap}
 .jl-daynav{display:grid;grid-template-columns:2.75rem minmax(0,1fr) 2.75rem;align-items:center;gap:.25rem;margin:.5rem 0 0}
 .jl-daynav .jl-day{margin:0;text-align:center;overflow-wrap:anywhere}
 .jl-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
