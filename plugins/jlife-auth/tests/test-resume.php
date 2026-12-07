@@ -917,10 +917,16 @@ class Test_Resume extends WP_UnitTestCase {
 		$old  = $this->ask();
 		$hook = 'pre_transient_' . jlife_auth_tries_key( get_transient( jlife_auth_code_key( 'linh@example.test' ) ) );
 		$new  = null;
-		$send = function ( $pre ) use ( &$send, &$new, $hook ) {
+		$send = function ( $pre ) use ( &$send, &$new, $old, $hook ) {
 			// Runs after the check has read the older record.
 			remove_filter( $hook, $send );
 			$new = $this->ask( 'Grace Beta' );
+			// The hardest case: both emails happen to carry the same six digits.
+			$key           = jlife_auth_code_key( 'linh@example.test' );
+			$state         = get_transient( $key );
+			$state['hash'] = jlife_auth_hash( 'otp|linh@example.test|' . $old['code'] );
+			set_transient( $key, $state, 60 );
+			$new['code'] = $old['code'];
 			return $pre;
 		};
 		add_filter( $hook, $send );

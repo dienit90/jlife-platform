@@ -426,11 +426,12 @@ function jlife_auth_send_code_mail( $email, $message ) {
  */
 function jlife_auth_claim_code( $key, $state ) {
 	if ( wp_using_ext_object_cache() ) {
-		return delete_transient( $key ); // Not in the options table: single use still holds.
+		return delete_transient( $key ); // Not in the options table: single use still holds, but a newer code saved at that instant is lost.
 	}
 	global $wpdb;
+	$unique = $state['resume'] ?? $state['hash']; // The email's own token: two emails can carry the same six digits. A record from before #323 has none.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the atomic claim; the cached copy is dropped below.
-	$claimed = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = '' WHERE option_name = %s AND option_value LIKE %s", '_transient_' . $key, '%' . $wpdb->esc_like( $state['hash'] ) . '%' ) );
+	$claimed = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = '' WHERE option_name = %s AND option_value LIKE %s", '_transient_' . $key, '%' . $wpdb->esc_like( $unique ) . '%' ) );
 	wp_cache_delete( '_transient_' . $key, 'options' );
 	return 1 === $claimed;
 }
