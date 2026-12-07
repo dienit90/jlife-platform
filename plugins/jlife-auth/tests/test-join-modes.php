@@ -474,6 +474,34 @@ class Test_Join_Modes extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Someone already enrolled keeps their reminder choice, whatever the form's box said:
+	 * none, off, or on in their own language.
+	 */
+	public function test_reminder_box_is_ignored_for_someone_already_enrolled() {
+		jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) );
+		$me = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
+		$this->assertSame( '', jlife_auth_test_confirm_join( $me ) );
+		$again = function ( $extra ) use ( $me ) {
+			delete_transient( 'jlife_auth_rl_' . substr( jlife_auth_hash( 'rl|email|reader@example.test' ), 0, 40 ) );
+			$this->assertTrue( jlife_auth_start_join( $this->input( $extra + array( 'reminders' => '1' ) ) ) );
+			return jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		};
+
+		$again( array( 'mode' => 'solo' ) );
+		$this->assertNull( jlife_challenges_reminder_pref( $me, $this->campaign ), 'no choice stays no choice' );
+
+		jlife_challenges_set_reminder( $me, $me, $this->campaign, true, 'vi' );
+		$again( array( 'mode' => 'solo' ) );
+		$this->assertSame( 'vi', jlife_challenges_reminder_pref( $me, $this->campaign )['locale'], 'on stays on, in their language' );
+
+		jlife_challenges_set_reminder( $me, $me, $this->campaign, false, 'vi' );
+		$this->assertTrue( $again( array( 'invite_code' => $this->groups['One']['invite_code'] ) )['pending'] );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $me ) );
+		$this->assertSame( array( (int) $this->groups['One']['id'] ), $this->groups_of( $me ) );
+		$this->assertFalse( jlife_challenges_reminder_is_on( jlife_challenges_reminder_pref( $me, $this->campaign ) ), 'off stays off after joining a group' );
+	}
+
+	/**
 	 * A solo reader who later enters a code joins that group; the enrollment is kept.
 	 */
 	public function test_solo_reader_joins_a_group_later_with_a_code() {

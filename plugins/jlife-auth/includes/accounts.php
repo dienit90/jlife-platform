@@ -534,6 +534,7 @@ function jlife_auth_do_join( $user_id, $payload ) {
 		}
 		return $out;
 	}
+	$enrolled = array_map( 'intval', array_column( jlife_challenges_user_enrollments( $user_id ), 'campaign_id' ) );
 	if ( 'solo' === $mode ) {
 		$joined = jlife_challenges_enroll_solo( $user_id, (int) ( $payload['campaign_id'] ?? 0 ), $payload['age_band'] );
 	} elseif ( 'start' === $mode ) {
@@ -563,9 +564,10 @@ function jlife_auth_do_join( $user_id, $payload ) {
 		$out['notice_code'] = $joined->get_error_code();
 	}
 	// The unticked "email me each morning's reading" box: only a ticked box opts in, in the language chosen on the form.
+	// Someone already enrolled in that campaign keeps the choice they have; they change it on Today or My Marathon.
 	if ( ! empty( $payload['reminders'] ) && function_exists( 'jlife_challenges_reminder_campaign_id' ) ) {
 		$campaign_id = jlife_challenges_reminder_campaign_id( $user_id );
-		if ( $campaign_id > 0 ) {
+		if ( $campaign_id > 0 && ! in_array( $campaign_id, $enrolled, true ) ) {
 			jlife_challenges_set_reminder( $user_id, $user_id, $campaign_id, true, (string) ( $payload['locale'] ?? '' ) );
 		}
 	}
