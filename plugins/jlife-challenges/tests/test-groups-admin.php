@@ -1156,7 +1156,7 @@ class Test_Groups_Admin extends Jlife_Challenges_TestCase {
 		$g1   = (int) $this->g['g1'];
 		$html = $this->page_html( $this->campaign, $g1 );
 		$this->assertStringContainsString( '<h3>Disable this group</h3>', $html );
-		$this->assertStringContainsString( 'Disabling stops the invitation code and closes the group feed to its members. Nothing is deleted, and you can enable it again.', $html );
+		$this->assertStringContainsString( 'Disabling stops the invitation code and closes the group feed to its members. Nothing is deleted, and you can enable it again only while its reading period is open.', $html );
 		$this->assertStringContainsString( '<input type="checkbox" name="jl_confirm" value="1" required>', $html, 'confirmation without JavaScript' );
 		$this->assertStringContainsString( 'name="jl_op" value="disable"', $html );
 		$this->assertStringContainsString( '>Disable group</button>', $html );
@@ -1334,26 +1334,33 @@ class Test_Groups_Admin extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * #158 in a closed campaign (#179): disabling still works (it only reduces
-	 * what members see), and enabling follows the existing function: it restores
-	 * the members' read access to the feed, but opens no write. The code still
-	 * cannot be used to join and nobody can share to the group.
+	 * #183 in a closed campaign (#179): disabling still works (it only reduces
+	 * what members see), and enabling is refused, so the group stays disabled,
+	 * nothing is audited and the feed stays closed.
 	 */
-	public function test_in_a_closed_campaign_disable_works_and_enable_opens_no_writes() {
-		$g1   = (int) $this->g['g1'];
-		$code = jlife_challenges_reset_invite( $this->u['organizer'], $g1 );
+	public function test_in_a_closed_campaign_disable_works_and_enable_is_refused() {
+		$g1 = (int) $this->g['g1'];
 		$this->post( 'a', array( $g1 ), 'before-close' );
 		$this->assertIsArray( jlife_challenges_close_campaign( $this->u['organizer'], $this->campaign ) );
 
 		$this->assertSame( 'group_disabled', $this->apply( 'disable', $this->fields( $g1 ) + array( 'confirm' => true ) )['code'] );
-		$this->assertFalse( jlife_challenges_can_read_feed( $this->u['b'], $g1 ) );
+		$this->assertSame( 'disabled', jlife_challenges_get_group( $g1 )['status'] );
+		$enabled = $this->audit_count( 'group_enabled' );
 
-		$this->assertSame( 'group_enabled', $this->apply( 'enable', $this->fields( $g1 ) )['code'] );
-		$this->assertStringContainsString( 'before-close', $this->feed_text( 'b', $g1 ), 'members can read what was shared' );
-		$this->assertWPError( jlife_challenges_join_with_code( $this->u['d'], $code, 'adult' ), 'nobody joins a closed campaign\'s group' );
-		$this->assertNotContains( $g1, $this->groups_of( 'd' ) );
-		$shared = jlife_challenges_save_and_share( $this->u['b'], $this->campaign, 'd001', $this->soap( 'after-close' ), array( $g1 ) );
-		$this->assertWPError( $shared, 'no new share in a closed campaign' );
-		$this->assertStringNotContainsString( 'after-close', $this->feed_text( 'a', $g1 ) );
+		$r = jlife_challenges_enable_group( $this->u['organizer'], $g1 );
+		$this->assertWPError( $r, 'the CLI function refuses' );
+		$this->assertSame( 'jlife_campaign_closed', $r->get_error_code() );
+		$this->assertSame( jlife_challenges_campaign_closed_error()->get_error_message(), $r->get_error_message() );
+		$this->assertSame( 'jlife_denied', jlife_challenges_enable_group( $this->u['a'], $g1 )->get_error_code(), 'a non-organizer gets the plain denial' );
+
+		$this->assertSame( 'enable_closed', $this->apply( 'enable', $this->fields( $g1 ) )['code'] );
+		$this->assertStringContainsString(
+			'notice-error"><p>Not enabled: this reading period has closed.</p>',
+			$this->page_html( $this->campaign, $g1, 'enable_closed' )
+		);
+
+		$this->assertSame( 'disabled', jlife_challenges_get_group( $g1 )['status'] );
+		$this->assertSame( $enabled, $this->audit_count( 'group_enabled' ), 'no audit row' );
+		$this->assertFalse( jlife_challenges_can_read_feed( $this->u['b'], $g1 ) );
 	}
 }
