@@ -440,6 +440,7 @@ return array(
 		'Group enabled. Its members can read its feed again, and its invitation code works again if it has not expired or been revoked.' => 'Đã bật lại nhóm. Các thành viên đọc được bảng tin của nhóm trở lại, và mã tự mời dùng lại được nếu chưa hết hạn hoặc chưa bị thu hồi.',
 		'Tick the box to confirm, then disable the group. Nothing was changed.' => 'Hãy đánh dấu ô để xác nhận, rồi tắt nhóm. Chưa có gì thay đổi.',
 		'Not enabled: someone in this group is already in the most groups they can join (%d). Move or remove them first.' => 'Chưa bật lại: có người trong nhóm này đã ở trong số nhóm tối đa họ được tham gia (%d). Hãy chuyển hoặc xóa họ khỏi nhóm trước.',
+		'Not enabled: this reading period has closed.' => 'Chưa bật lại: đợt đọc này đã kết thúc.',
 		'Disable this group' => 'Tắt nhóm này',
 		'Disabling stops the invitation code and closes the group feed to its members. Nothing is deleted, and you can enable it again.' => 'Tắt nhóm sẽ làm mã tự mời ngừng hoạt động và đóng bảng tin của nhóm đối với các thành viên. Không có gì bị xóa, và bạn có thể bật lại.',
 		'I understand: the invitation code stops working and members lose this group\'s feed.' => 'Tôi hiểu: mã tự mời sẽ ngừng hoạt động và các thành viên không còn đọc được bảng tin của nhóm này.',

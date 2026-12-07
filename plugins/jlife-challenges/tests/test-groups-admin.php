@@ -1355,7 +1355,7 @@ class Test_Groups_Admin extends Jlife_Challenges_TestCase {
 
 		$this->assertSame( 'enable_closed', $this->apply( 'enable', $this->fields( $g1 ) )['code'] );
 		$this->assertStringContainsString(
-			'notice-error"><p>' . esc_html( jlife_challenges_campaign_closed_error()->get_error_message() ) . '</p>',
+			'notice-error"><p>Not enabled: this reading period has closed.</p>',
 			$this->page_html( $this->campaign, $g1, 'enable_closed' )
 		);
 

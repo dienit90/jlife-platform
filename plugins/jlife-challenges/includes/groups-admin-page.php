@@ -417,7 +417,7 @@ function jlife_challenges_groups_admin_notice_text( $code ) {
 		'confirm_needed' => __( 'Tick the box to confirm, then disable the group. Nothing was changed.', 'jlife-challenges' ),
 		/* translators: %d: the most groups one person can be in. */
 		'enable_limit'   => sprintf( __( 'Not enabled: someone in this group is already in the most groups they can join (%d). Move or remove them first.', 'jlife-challenges' ), jlife_challenges_max_groups() ),
-		'enable_closed'  => jlife_challenges_campaign_closed_error()->get_error_message(),
+		'enable_closed'  => __( 'Not enabled: this reading period has closed.', 'jlife-challenges' ),
 		'limits_invalid' => __( 'Choose limits from the lists. A person cannot start more groups than they can be in. Nothing was changed.', 'jlife-challenges' ),
 		'failed'         => __( 'Something went wrong. Nothing was changed.', 'jlife-challenges' ),
 	);
