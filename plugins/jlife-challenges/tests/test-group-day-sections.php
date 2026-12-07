@@ -86,7 +86,7 @@ class Test_Group_Day_Sections extends Jlife_Challenges_TestCase {
 	public function test_empty_feed_keeps_the_message() {
 		$html = $this->body( 'a' );
 		$this->assertStringContainsString( 'Nothing shared with this group yet.', $html );
-		$this->assertStringNotContainsString( '<details', $html );
+		$this->assertStringNotContainsString( 'jl-day-group', $html ); // The group name above is a disclosure too (#372).
 	}
 
 	/**

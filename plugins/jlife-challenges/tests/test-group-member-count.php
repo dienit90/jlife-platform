@@ -1,6 +1,7 @@
 <?php
 /**
- * The member count beside the selected group's heading on My Group (#360).
+ * The selected group's name line on My Group: the member count (#360) and the
+ * invite icon after it (#372).
  *
  * @package jlife-challenges
  */
@@ -19,7 +20,7 @@ class Test_Group_Member_Count extends Jlife_Challenges_TestCase {
 	 */
 	private function heading( $user_id, $group_id ) {
 		$html = jlife_challenges_group_body( jlife_challenges_group_view( $user_id, $group_id ) );
-		return preg_match( '#<p class="jl-day">([^<]*) <span class="jl-member-count">([^<]*)</span></p>#', $html, $m ) ? $m[1] . ' ' . $m[2] : '';
+		return preg_match( '#<div class="jl-group-head"><details class="jl-group-name"><summary>([^<]*)</summary></details> <span class="jl-member-count">([^<]*)</span>#', $html, $m ) ? $m[1] . ' ' . $m[2] : '';
 	}
 
 	/**
@@ -127,6 +128,52 @@ class Test_Group_Member_Count extends Jlife_Challenges_TestCase {
 		}
 		$this->assertSame( 'Elsewhere (1 member)', $this->heading( $stranger, $elsewhere ) );
 		$this->assertSame( 'Group One (2 members)', $this->heading( $this->u['a'], $this->g['g1'] ) );
+	}
+
+	/**
+	 * The icon follows the count on the same line, links to the selected group's own invite section and has a
+	 * name for people who cannot see it (#372).
+	 */
+	public function test_invite_icon_follows_the_count_and_targets_the_selected_group() {
+		$a = $this->u['a'];
+		$this->assertIsInt( jlife_challenges_enroll( $this->u['organizer'], $a, $this->g['g2'] ) );
+		foreach ( array( 'g1', 'g2' ) as $key ) {
+			$id   = (int) $this->g[ $key ];
+			$html = jlife_challenges_group_body( jlife_challenges_group_view( $a, $id ) );
+			$this->assertMatchesRegularExpression( '#<span class="jl-member-count">[^<]*</span><a class="jl-invite-icon" href="\#jl-invite-group-' . $id . '" aria-label="Invite someone" title="Invite someone"><svg [^>]*aria-hidden="true" focusable="false">(<(circle|path) [^>]*/>)+</svg></a></div>#', $html );
+			$this->assertSame( 1, substr_count( $html, 'class="jl-invite-icon"' ) );
+			$this->assertSame( 1, substr_count( $html, 'id="jl-invite-group-' . $id . '"' ), 'the target is on the page' );
+			$this->assertSame( 1, substr_count( $html, 'class="jl-invite-target"' ) );
+		}
+	}
+
+	/**
+	 * A hostile or very long name is escaped and printed whole; truncation is only visual.
+	 */
+	public function test_group_name_is_escaped_and_never_shortened() {
+		global $wpdb;
+		$name = '"><img src=x onerror=alert(1)> & O\'Neil ' . str_repeat( 'Nhóm đọc Kinh Thánh ', 2 );
+		$wpdb->update( jlife_challenges_table( 'groups' ), array( 'name' => $name ), array( 'id' => (int) $this->g['g1'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- test fixture: stored past the input filter.
+		$html = jlife_challenges_group_body( jlife_challenges_group_view( $this->u['a'], $this->g['g1'] ) );
+		$this->assertStringNotContainsString( '<img src=x', $html );
+		$this->assertStringContainsString( '<summary>' . esc_html( $name ) . '</summary>', $html );
+	}
+
+	/**
+	 * The icon and the member's no-code line in Vietnamese.
+	 */
+	public function test_vietnamese_invite_labels() {
+		$force = static fn() => 'vi';
+		$dir   = static fn( $path, $domain ) => 'jlife-challenges' === $domain ? dirname( __DIR__ ) . '/languages/' : $path;
+		add_filter( 'determine_locale', $force, 99 );
+		add_filter( 'lang_dir_for_domain', $dir, 10, 2 );
+		unload_textdomain( 'jlife-challenges', true );
+		$html = jlife_challenges_group_body( jlife_challenges_group_view( $this->u['a'], $this->g['g1'] ) );
+		remove_filter( 'determine_locale', $force, 99 );
+		remove_filter( 'lang_dir_for_domain', $dir, 10 );
+		unload_textdomain( 'jlife-challenges', true );
+		$this->assertStringContainsString( 'aria-label="Mời thêm người" title="Mời thêm người"', $html );
+		$this->assertStringContainsString( 'Người lập nhóm hoặc ban tổ chức có thể giúp bạn.', $html );
 	}
 
 	/**
