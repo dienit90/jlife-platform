@@ -2,9 +2,10 @@
 /**
  * Persistent, recoverable group invitations (#330 PR 2, owner decision of
  * 2026-12-04, Option A): an encrypted copy of the invite code next to the
- * unchanged HMAC lookup hash, readable only by the active starter of the
- * selected active group. Access tests written before the code (CLAUDE.md:
- * access-matrix row first). Test data is fake (.test) only; the keys below
+ * unchanged HMAC lookup hash, readable by the active members of the selected
+ * active group (#372; the starter only until then), replaceable by the starter
+ * only. Access tests written before the code (CLAUDE.md: access-matrix row
+ * first). Test data is fake (.test) only; the keys below
  * are fixed test bytes, never a real key.
  *
  * @package jlife-challenges
@@ -254,28 +255,212 @@ class Test_Persistent_Invites extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * Members, non-members, outsiders, organizers, a starter who left and a disabled group's starter read nothing.
+	 * The columns that make up a group's invitation.
+	 *
+	 * @param int $group_id Group.
+	 * @return array
 	 */
-	public function test_nobody_else_can_read_it() {
+	private function invitation( $group_id ) {
+		return array_intersect_key( $this->group( $group_id ), array_flip( array( 'invite_hash', 'invite_secret', 'invite_expires' ) ) );
+	}
+
+	/**
+	 * Neither the member-level nor the starter-level reading gives this person anything.
+	 *
+	 * @param int    $user_id  Viewer.
+	 * @param int    $group_id Group.
+	 * @param string $why      Case.
+	 */
+	private function assert_no_code( $user_id, $group_id, $why ) {
+		$denied = array(
+			'state' => 'denied',
+			'code'  => '',
+		);
+		$this->assertSame( $denied, jlife_challenges_member_invite( $user_id, $group_id ), $why );
+		$this->assertSame( $denied, jlife_challenges_starter_invite( $user_id, $group_id ), $why );
+	}
+
+	/**
+	 * #372: someone who joined reads the starter's code, can bring another person into the same group with it,
+	 * and looking changes nothing.
+	 */
+	public function test_a_member_shares_the_same_code() {
+		$u = $this->adult();
+		$r = jlife_challenges_start_group( $u, 'Family' );
+		$m = $this->adult();
+		$this->assertIsInt( jlife_challenges_join_with_code( $m, $r['invite_code'], 'adult' ) );
+		$before = $this->group( $r['id'] );
+
+		$got = jlife_challenges_member_invite( $m, $r['id'] );
+		$this->assertSame( 'ok', $got['state'] );
+		$this->assertSame( $r['invite_code'], $got['code'] );
+		$this->assertNull( jlife_challenges_get_invite_for_starter( $m, $r['id'] ), 'a member is still not the starter' );
+
+		$page = jlife_challenges_group_body( jlife_challenges_group_view( $m, $r['id'] ) );
+		$this->assertStringContainsString( $r['invite_code'], $page );
+		$this->assertStringContainsString( 'id="jl-invite-group-' . $r['id'] . '"', $page );
+		$this->assertStringContainsString( 'href="#jl-invite-group-' . $r['id'] . '"', $page );
+		$this->assertStringContainsString( 'unless the group starter or an organizer makes a new one', $page );
+		$this->assertStringNotContainsString( 'until you make a new one', $page, 'a member cannot make one' );
+		$this->assertStringNotContainsString( 'confirm=reset', $page );
+		$starter = jlife_challenges_group_body( jlife_challenges_group_view( $u, $r['id'] ) );
+		$this->assertStringContainsString( 'until you make a new one', $starter );
+		$this->assertSame( $before, $this->group( $r['id'] ), 'viewing changed nothing' );
+
+		$invitation = $this->invitation( $r['id'] );
+		$friend     = $this->adult();
+		$this->assertIsInt( jlife_challenges_join_with_code( $friend, $got['code'], 'adult' ) );
+		$this->assertTrue( jlife_challenges_is_group_member( $friend, $r['id'] ) );
+		$this->assertSame( $r['invite_code'], jlife_challenges_member_invite( $friend, $r['id'] )['code'] );
+		$this->assertSame( $invitation, $this->invitation( $r['id'] ), 'hash, copy and expiry are unchanged' );
+	}
+
+	/**
+	 * Non-members, members of another group, organizers, signed-out visitors, an inactive enrollment, a disabled
+	 * group and former members read nothing.
+	 */
+	public function test_nobody_outside_the_group_can_read_it() {
+		global $wpdb;
 		$u = $this->adult();
 		$r = jlife_challenges_start_group( $u, 'Mine' );
 		$m = $this->adult();
 		$this->assertIsInt( jlife_challenges_join_with_code( $m, $r['invite_code'], 'adult' ) );
 
-		$this->assertNull( jlife_challenges_get_invite_for_starter( $m, $r['id'] ), 'member' );
-		$this->assertNull( jlife_challenges_get_invite_for_starter( $this->u['a'], $r['id'] ), 'non-member' );
-		$this->assertNull( jlife_challenges_get_invite_for_starter( $this->u['outsider'], $r['id'] ), 'not enrolled' );
-		$this->assertNull( jlife_challenges_get_invite_for_starter( $this->u['organizer'], $r['id'] ), 'organizer' );
-		$this->assertNull( jlife_challenges_get_invite_for_starter( 0, $r['id'] ), 'signed out' );
-		$this->assertNull( jlife_challenges_get_invite_for_starter( $u, $this->g['g1'] ), 'another group' );
+		$this->assert_no_code( $this->u['a'], $r['id'], 'member of another group' );
+		$this->assert_no_code( $this->adult(), $r['id'], 'enrolled, in no group' );
+		$this->assert_no_code( $this->u['outsider'], $r['id'], 'not enrolled' );
+		$this->assert_no_code( $this->u['organizer'], $r['id'], 'organizer who is not a member' );
+		$this->assert_no_code( 0, $r['id'], 'signed out' );
+		$this->assert_no_code( $m, $this->g['g1'], 'a group the member is not in' );
+		$this->assert_no_code( $m, 999999, 'unknown group' );
+
+		$where = array(
+			'campaign_id' => $this->campaign,
+			'user_id'     => $m,
+		);
+		$wpdb->update( jlife_challenges_table( 'enrollments' ), array( 'status' => 'withdrawn' ), $where );
+		$this->assert_no_code( $m, $r['id'], 'inactive enrollment' );
+		$wpdb->update( jlife_challenges_table( 'enrollments' ), array( 'status' => 'active' ), $where );
+		$this->assertSame( 'ok', jlife_challenges_member_invite( $m, $r['id'] )['state'] );
 
 		$this->assertTrue( jlife_challenges_set_group_status( $this->u['organizer'], $r['id'], 'disabled' ) );
-		$this->assertNull( jlife_challenges_get_invite_for_starter( $u, $r['id'] ), 'disabled group' );
+		$this->assert_no_code( $m, $r['id'], 'disabled group, member' );
+		$this->assert_no_code( $u, $r['id'], 'disabled group, starter' );
 		$this->assertTrue( jlife_challenges_set_group_status( $this->u['organizer'], $r['id'], 'active' ) );
 		$this->assertSame( $r['invite_code'], jlife_challenges_get_invite_for_starter( $u, $r['id'] ) );
 
 		$this->assertTrue( jlife_challenges_leave_group( $u, $r['id'] ) );
-		$this->assertNull( jlife_challenges_get_invite_for_starter( $u, $r['id'] ), 'starter who left' );
+		$this->assert_no_code( $u, $r['id'], 'starter who left' );
+		$this->assertSame( $r['invite_code'], jlife_challenges_member_invite( $m, $r['id'] )['code'], 'the remaining member still shares it' );
+		$this->assertTrue( jlife_challenges_leave_group( $m, $r['id'] ) );
+		$this->assert_no_code( $m, $r['id'], 'former member' );
+		$this->assertStringNotContainsString( $r['invite_code'], jlife_challenges_group_body( jlife_challenges_group_view( $m, $r['id'] ) ) );
+	}
+
+	/**
+	 * Two groups stay apart: each member reads and sees only their own group's code, also when asking for the other.
+	 */
+	public function test_two_groups_stay_separate() {
+		$u     = $this->adult();
+		$one   = jlife_challenges_start_group( $u, 'First' );
+		$two   = jlife_challenges_start_group( $u, 'Second' );
+		$m1    = $this->adult();
+		$m2    = $this->adult();
+		$both  = $this->adult();
+		$joins = array( array( $m1, $one ), array( $m2, $two ), array( $both, $one ), array( $both, $two ) );
+		foreach ( $joins as list( $who, $group ) ) {
+			$this->assertIsInt( jlife_challenges_join_with_code( $who, $group['invite_code'], 'adult' ) );
+		}
+		$this->assert_no_code( $m1, $two['id'], 'first group only' );
+		$this->assert_no_code( $m2, $one['id'], 'second group only' );
+		$page = jlife_challenges_group_body( jlife_challenges_group_view( $m1, $two['id'] ) );
+		$this->assertStringNotContainsString( $one['invite_code'], $page );
+		$this->assertStringNotContainsString( $two['invite_code'], $page );
+		$this->assertStringNotContainsString( 'jl-invite-icon', $page );
+
+		$pairs = array( array( $one, $two ), array( $two, $one ) );
+		foreach ( $pairs as list( $shown, $other ) ) {
+			$this->assertSame( $shown['invite_code'], jlife_challenges_member_invite( $both, $shown['id'] )['code'] );
+			$page = jlife_challenges_group_body( jlife_challenges_group_view( $both, $shown['id'] ) );
+			$this->assertStringContainsString( $shown['invite_code'], $page );
+			$this->assertStringNotContainsString( $other['invite_code'], $page );
+			$this->assertStringContainsString( 'href="#jl-invite-group-' . $shown['id'] . '"', $page );
+			$this->assertStringNotContainsString( 'jl-invite-group-' . $other['id'], $page );
+		}
+	}
+
+	/**
+	 * With nothing to share, a member gets one line saying who can help: no code, no replacement link, and
+	 * nothing changes. In every such state the starter keeps their own recovery link.
+	 */
+	public function test_member_sees_who_can_help_when_there_is_no_code() {
+		$u = $this->adult();
+		$r = jlife_challenges_start_group( $u, 'Ours' );
+		$m = $this->adult();
+		$this->assertIsInt( jlife_challenges_join_with_code( $m, $r['invite_code'], 'adult' ) );
+		$good = $this->invitation( $r['id'] );
+
+		$cases = array(
+			'legacy'      => array( 'invite_secret' => null ),
+			'unreadable'  => array( 'invite_secret' => 'v1:not-readable' ),
+			'mismatch'    => array( 'invite_hash' => hash_hmac( 'sha256', 'SALTGONE', 'rotated-test-salt' ) ),
+			'unavailable' => array(),
+			'expired'     => array( 'invite_expires' => '2026-12-19 00:00:00' ),
+			'none'        => array(
+				'invite_hash'    => '',
+				'invite_secret'  => null,
+				'invite_expires' => null,
+			),
+		);
+		foreach ( $cases as $state => $change ) {
+			if ( $change ) {
+				$this->set_group( $r['id'], $change );
+			}
+			$this->key = 'unavailable' === $state ? '' : self::test_key();
+			$before    = $this->group( $r['id'] );
+			$this->assertSame(
+				array(
+					'state' => $state,
+					'code'  => '',
+				),
+				jlife_challenges_member_invite( $m, $r['id'] ),
+				$state
+			);
+			$page = jlife_challenges_group_body( jlife_challenges_group_view( $m, $r['id'] ) );
+			$this->assertStringContainsString( 'The group starter or an organizer can help.', $page, $state );
+			$this->assertStringContainsString( 'href="#jl-invite-group-' . $r['id'] . '"', $page, $state );
+			$this->assertStringContainsString( 'id="jl-invite-group-' . $r['id'] . '"', $page, $state );
+			foreach ( array( $r['invite_code'], 'confirm=reset', 'Make a new', '/join/?code=', 'data-copy=', 'data-share-url=' ) as $absent ) {
+				$this->assertStringNotContainsString( $absent, $page, $state . ': ' . $absent );
+			}
+			$starter = jlife_challenges_group_body( jlife_challenges_group_view( $u, $r['id'] ) );
+			$this->assertStringContainsString( 'confirm=reset', $starter, $state );
+			$this->assertStringNotContainsString( 'organizer can help', $starter, $state );
+			$this->assertSame( $before, $this->group( $r['id'] ), $state . ': viewing changed nothing' );
+			$this->set_group( $r['id'], $good );
+			$this->key = self::test_key();
+		}
+	}
+
+	/**
+	 * Once the campaign takes no new members there is no section and no icon, for anyone.
+	 */
+	public function test_finished_campaign_has_no_invite_section_or_icon() {
+		$u = $this->adult();
+		$r = jlife_challenges_start_group( $u, 'Ours' );
+		$m = $this->adult();
+		$this->assertIsInt( jlife_challenges_join_with_code( $m, $r['invite_code'], 'adult' ) );
+		$this->set_now( '2027-05-01 18:00:00' );
+		foreach ( array( $u, $m ) as $who ) {
+			$this->assertSame( 'closed', jlife_challenges_member_invite( $who, $r['id'] )['state'] );
+			$view = jlife_challenges_group_view( $who, $r['id'] );
+			$this->assertSame( 'ok', $view['state'] );
+			$page = jlife_challenges_group_body( $view );
+			$this->assertStringContainsString( 'jl-member-count', $page );
+			$this->assertStringNotContainsString( 'jl-invite-icon', $page );
+			$this->assertStringNotContainsString( 'jl-invite-group-', $page );
+			$this->assertStringNotContainsString( $r['invite_code'], $page );
+		}
 	}
 
 	/**
@@ -549,6 +734,7 @@ class Test_Persistent_Invites extends Jlife_Challenges_TestCase {
 		$r = jlife_challenges_start_group( $u, 'Mine' );
 		$m = $this->adult();
 		jlife_challenges_join_with_code( $m, $r['invite_code'], 'adult' );
+		$before = $this->invitation( $r['id'] );
 		foreach ( array( $m, $this->u['a'], $this->u['organizer'] ) as $who ) {
 			$out = $this->manage_post(
 				$who,
@@ -560,10 +746,12 @@ class Test_Persistent_Invites extends Jlife_Challenges_TestCase {
 			);
 			$this->assertNotSame( '', $out['error'] );
 		}
+		$this->assertSame( $before, $this->invitation( $r['id'] ), 'the refused posts changed nothing' );
 		$this->assertSame( $r['invite_code'], jlife_challenges_get_invite_for_starter( $u, $r['id'] ) );
 		$member_page = jlife_challenges_group_body( jlife_challenges_group_view( $m, $r['id'] ) );
-		$this->assertStringNotContainsString( $r['invite_code'], $member_page, 'a member never sees the code' );
-		$this->assertStringNotContainsString( 'confirm=reset', $member_page );
+		$this->assertStringContainsString( $r['invite_code'], $member_page, 'a member can share it (#372)' );
+		$this->assertStringNotContainsString( 'confirm=reset', $member_page, 'but not replace it' );
+		$this->assertSame( '', jlife_challenges_started_groups_html( $m, $this->campaign ), 'nothing under Settings' );
 	}
 
 	/**

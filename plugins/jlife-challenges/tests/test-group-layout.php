@@ -24,8 +24,10 @@ class Test_Group_Layout extends Jlife_Challenges_TestCase {
 			$view              = jlife_challenges_group_view( $a, $this->g['g1'] );
 			$view['can_start'] = true; // Exercise the existing form renderer without changing permissions.
 			$view['role']      = 'starter';
+			$invite            = jlife_challenges_group_invite_html( $view );
 			$body              = jlife_challenges_group_body( $view, 'Join error', 'Synthetic joined group', array( 'notice' => 'Synthetic notice' ) );
 			$picker            = '';
+			$this->assertNotSame( '', $invite );
 			if ( $two_groups ) {
 				$picker = '<nav class="jl-chips" aria-label="Your groups">';
 				foreach ( $view['groups'] as $group ) {
@@ -35,10 +37,10 @@ class Test_Group_Layout extends Jlife_Challenges_TestCase {
 			}
 			$jumps    = count( $view['groups'] ) < jlife_challenges_max_groups() ? '<p class="jl-group-jumps"><a href="#jl-start-group">Start a group</a> · <a href="#jl-join-group">Join with an invitation code</a></p>' : '';
 			$expected = '<h1>My Group</h1>' . $jumps . '<p class="jl-ok" role="status">You joined Synthetic joined group. Entries you saved before joining stay private unless you share them.</p><p class="jl-err" role="alert">Synthetic notice</p>'
-				. $picker . '<p class="jl-day">' . esc_html( $view['group_name'] ) . ' <span class="jl-member-count">(' . ( (int) $this->g['g1'] === $view['group_id'] ? 2 : 1 ) . ' members)</span></p>'
+				. $picker . jlife_challenges_group_head_html( $view, true )
 				. '<p>What members chose to share from their daily reading. Only this group can see this. Points are personal and never shown here.</p>'
 				. jlife_challenges_group_days_html( $view['posts'] )
-				. jlife_challenges_group_controls( $view )
+				. jlife_challenges_group_controls( $view, $invite )
 				. jlife_challenges_join_prompt( 'Join error' ) . jlife_challenges_start_form();
 			$plain    = str_replace( array( '<div class="jl-group-layout"><div class="jl-group-main">', '</div><div class="jl-group-side">' ), '', substr( $body, 0, -12 ) );
 			// The start form generates a fresh anti-replay token on each render; compare everything except its random value.
@@ -50,7 +52,11 @@ class Test_Group_Layout extends Jlife_Challenges_TestCase {
 			$xpath = new DOMXPath( $dom );
 			$this->assertSame( 1, $xpath->query( '//div[@class="jl-group-main"]//div[@class="jl-group-feed"]' )->length );
 			$this->assertSame( $two_groups ? 1 : 0, $xpath->query( '//div[@class="jl-group-main"]//nav[@class="jl-chips"]' )->length );
-			$this->assertSame( 1, $xpath->query( '//div[@class="jl-group-main"]/p[@class="jl-day"]' )->length );
+			$line = array();
+			foreach ( $xpath->query( '//div[@class="jl-group-main"]/div[@class="jl-group-head"]/*' ) as $element ) {
+				$line[] = $element->nodeName; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+			}
+			$this->assertSame( array( 'details', 'span', 'a' ), $line, 'name, member count, invite icon' );
 			$this->assertSame( 1, $xpath->query( '//div[@class="jl-group-side"]/section[@class="jl-manage"]' )->length );
 			$this->assertSame( 2, $xpath->query( '//div[@class="jl-group-side"]//form' )->length );
 			$this->assertSame( 0, $xpath->query( '//div[@class="jl-group-main"]//form' )->length, 'own post has no report or reply form in this fixture' );
@@ -94,6 +100,25 @@ class Test_Group_Layout extends Jlife_Challenges_TestCase {
 		$view = jlife_challenges_group_view( $this->u['a'], $this->g['g1'] );
 		foreach ( array( 'leave', 'reset' ) as $what ) {
 			$this->assertStringNotContainsString( 'jl-group-layout', jlife_challenges_group_confirm( $view, $what ) );
+		}
+	}
+
+	/**
+	 * The name line (#372): only the name gives way, the icon is a 44px (2.75rem) target, and the line may wrap
+	 * rather than scroll sideways.
+	 */
+	public function test_group_name_line_css() {
+		$css = (string) file_get_contents( dirname( __DIR__ ) . '/assets/screens.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- own stylesheet.
+		foreach ( array(
+			'.jl-group-head{display:flex;flex-wrap:wrap;',
+			'.jl-group-name{flex:1 1 6rem;min-width:0;max-width:max-content}',
+			'text-overflow:ellipsis;white-space:nowrap;',
+			'.jl-group-name[open]>summary{overflow:visible;white-space:normal;overflow-wrap:anywhere}',
+			'.jl-group-head .jl-member-count{flex:none}',
+			'.jl-invite-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;',
+			'.jl-invite [data-share-url][hidden]{display:none}',
+		) as $rule ) {
+			$this->assertStringContainsString( $rule, $css );
 		}
 	}
 
