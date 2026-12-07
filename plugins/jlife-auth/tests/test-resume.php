@@ -896,4 +896,13 @@ class Test_Resume extends WP_UnitTestCase {
 		$this->expectException( WPDieException::class );
 		$this->request( 'signin', array(), $post );
 	}
+
+	/**
+	 * The consent page is long: what went wrong is said at the top, where the page reopens.
+	 */
+	public function test_a_consent_error_is_shown_at_the_top() {
+		wp_set_current_user( $this->returning() );
+		$html = jlife_auth_consent_body( 'Something to correct.' );
+		$this->assertLessThan( strpos( $html, '<ul>' ), strpos( $html, 'Something to correct.' ) );
+	}
 }
