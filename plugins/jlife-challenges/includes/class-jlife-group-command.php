@@ -79,7 +79,7 @@ class Jlife_Group_Command {
 	}
 
 	/**
-	 * Enable a disabled group (refused if a member would exceed the group limit).
+	 * Enable a disabled group (refused if its campaign is closed, or a member would exceed the group limit).
 	 *
 	 * ## OPTIONS
 	 *

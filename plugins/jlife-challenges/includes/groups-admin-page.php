@@ -140,7 +140,7 @@ function jlife_challenges_groups_admin_error_code( WP_Error $error ) {
  *
  * @param string $method 'GET' or 'POST' (only POST changes anything).
  * @param array  $fields Request fields.
- * @return array { code, group_id, reveal } where code is forbidden|bad_method|bad_op|bad_nonce|duplicate|bad_days|not_allowed|name_invalid|limit|already|same_group|confirm_needed|enable_limit|failed or the success code created|renamed|invite_reset|invite_revoked|member_added|member_removed|member_moved|group_disabled|group_enabled|limits_saved (or limits_invalid)|encourage_on|encourage_off|replies_on|replies_off.
+ * @return array { code, group_id, reveal } where code is forbidden|bad_method|bad_op|bad_nonce|duplicate|bad_days|not_allowed|name_invalid|limit|already|same_group|confirm_needed|enable_limit|enable_closed|failed or the success code created|renamed|invite_reset|invite_revoked|member_added|member_removed|member_moved|group_disabled|group_enabled|limits_saved (or limits_invalid)|encourage_on|encourage_off|replies_on|replies_off.
  */
 function jlife_challenges_groups_admin_apply( $method, array $fields ) {
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -233,6 +233,9 @@ function jlife_challenges_groups_admin_apply( $method, array $fields ) {
 		$r = jlife_challenges_enable_group( $actor, $group_id );
 		if ( is_wp_error( $r ) && 'jlife_group_limit' === $r->get_error_code() ) {
 			return jlife_challenges_groups_admin_result( 'enable_limit', $group_id );
+		}
+		if ( is_wp_error( $r ) && 'jlife_campaign_closed' === $r->get_error_code() ) {
+			return jlife_challenges_groups_admin_result( 'enable_closed', $group_id );
 		}
 	} elseif ( 'rename' === $op ) {
 		$r = jlife_challenges_rename_group( $actor, $group_id, $name );
@@ -414,6 +417,7 @@ function jlife_challenges_groups_admin_notice_text( $code ) {
 		'confirm_needed' => __( 'Tick the box to confirm, then disable the group. Nothing was changed.', 'jlife-challenges' ),
 		/* translators: %d: the most groups one person can be in. */
 		'enable_limit'   => sprintf( __( 'Not enabled: someone in this group is already in the most groups they can join (%d). Move or remove them first.', 'jlife-challenges' ), jlife_challenges_max_groups() ),
+		'enable_closed'  => jlife_challenges_campaign_closed_error()->get_error_message(),
 		'limits_invalid' => __( 'Choose limits from the lists. A person cannot start more groups than they can be in. Nothing was changed.', 'jlife-challenges' ),
 		'failed'         => __( 'Something went wrong. Nothing was changed.', 'jlife-challenges' ),
 	);
