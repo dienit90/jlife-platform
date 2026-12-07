@@ -126,21 +126,21 @@ class Test_Pilot_Campaign extends Jlife_Challenges_TestCase {
 		$this->enroll_pilot( 'outsider' );
 		$user = $this->u['outsider'];
 		wp_set_current_user( $user );
-		$old_post    = $_POST;
-		$old_request = $_REQUEST;
+		$old_post    = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- preserve the test request fixture.
+		$old_request = $_REQUEST; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- preserve the test request fixture.
 		try {
 			$this->set_now( '2026-12-04 07:59:59' ); // 14:59:59 in Vietnam.
 			$opened = jlife_challenges_day_view( $user );
 			$this->assertSame( 'd005', $opened['day_key'] );
 			$this->assertSame( $this->pilot, (int) $opened['campaign']['id'] );
-			$typed = $this->soap( 'pilot-boundary' );
-			$_POST = array(
+			$typed    = $this->soap( 'pilot-boundary' );
+			$_POST    = array(
 				'jl_action'   => 'submit',
 				'jl_day'      => 'd005',
 				'jl_text'     => wp_slash( $typed ),
 				'_jlife_soap' => wp_create_nonce( 'jlife_soap_d005' ),
 			);
-			$_REQUEST = $_POST;
+			$_REQUEST = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- copy the simulated POST containing a valid nonce.
 			$campaign = jlife_challenges_get_campaign( $this->pilot );
 			$points   = (int) $campaign['grace_days'] >= 1 ? 1 : 0;
 			foreach ( array( '2026-12-04 08:00:01', '2026-12-04 08:13:00' ) as $receipt ) {
