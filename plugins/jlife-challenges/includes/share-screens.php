@@ -405,7 +405,7 @@ function jlife_challenges_group_invite_html( $view ) {
 		'none'        => __( 'This group has no working invitation code right now. Make a new one to invite people.', 'jlife-challenges' ),
 		'expired'     => __( 'This group has no working invitation code right now. Make a new one to invite people.', 'jlife-challenges' ),
 	);
-	$base = add_query_arg( 'g', $gid, home_url( '/group/' ) );
+	$base  = add_query_arg( 'g', $gid, home_url( '/group/' ) );
 	return $open . $heading . '<p>' . esc_html( $texts[ $r['state'] ] ) . '</p>'
 		. '<a class="jl-button" href="' . esc_url( add_query_arg( 'confirm', 'reset', $base ) ) . '">' . esc_html__( 'Make a new invitation code', 'jlife-challenges' ) . '</a></div>';
 }
