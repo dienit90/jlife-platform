@@ -127,9 +127,10 @@ function jlife_auth_details_error( $first, $band, $mode ) {
  *
  * @param array  $input { email, first_name, invite_code, group_name, age_band (adult|minor), locale, mode (invite|solo|start|wait), reminders (truthy = the unticked-by-default box was ticked) }.
  * @param string $ip    Requester IP.
+ * @param bool   $once  As jlife_auth_request_code().
  * @return true|WP_Error
  */
-function jlife_auth_start_join( $input, $ip = '' ) {
+function jlife_auth_start_join( $input, $ip = '', $once = false ) {
 	$first = sanitize_text_field( (string) ( $input['first_name'] ?? '' ) );
 	$band  = (string) ( $input['age_band'] ?? '' );
 	$loc   = (string) ( $input['locale'] ?? 'en_US' );
@@ -181,7 +182,8 @@ function jlife_auth_start_join( $input, $ip = '' ) {
 			// The box is only offered in saved Live mode (#189); a crafted post outside it opts in nobody.
 			'reminders'   => ( 'wait' !== $mode && jlife_auth_reminder_optin_offered() && ! empty( $input['reminders'] ) ) ? 1 : 0,
 		),
-		$ip
+		$ip,
+		$once
 	);
 }
 
@@ -435,9 +437,7 @@ function jlife_auth_claim_pending_join( $user_id, $shown ) {
  * @param int $user_id Signed-in participant.
  */
 function jlife_auth_lock_confirm( $user_id ) {
-	global $wpdb;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- a database lock, not data.
-	$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', 'jlife_auth_' . substr( jlife_auth_hash( 'confirm|' . $wpdb->prefix . '|' . (int) $user_id ), 0, 40 ) ) );
+	jlife_auth_lock( 'confirm|' . (int) $user_id );
 }
 
 /**

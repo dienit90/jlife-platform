@@ -340,11 +340,22 @@ function jlife_auth_code_field() {
  * Switch a form's buttons off once it is sent, so a double tap does not send it
  * twice; back on when the page is shown again from history.
  *
+ * With `$sending` (the sign-in and join forms, whose button has no name to post)
+ * the button is off at once and shows that text, and comes back after 15 seconds
+ * if the page is still there. A language button changes nothing then.
+ *
+ * @param string $sending Text while sending, or ''.
  * @return string
  */
-function jlife_auth_send_once_script() {
-	return '<script>document.querySelectorAll("form").forEach(function(f){function off(v){f.querySelectorAll("button").forEach(function(b){b.disabled=v;});}'
-		. 'f.addEventListener("submit",function(){setTimeout(function(){off(true);},0);});window.addEventListener("pageshow",function(){off(false);});});</script>';
+function jlife_auth_send_once_script( $sending = '' ) {
+	return '<script>(function(t){var lang=false;'
+		// A click always comes before the submit it causes, also for Enter and for the language field.
+		. 'document.addEventListener("click",function(e){lang=!!(t&&e.target.closest&&e.target.closest("button[name=jl_relang]"));});'
+		. 'document.querySelectorAll("form").forEach(function(f){var timer,all=f.querySelectorAll("button");'
+		. 'if(t){all.forEach(function(b){b.jlText=b.textContent;b.setAttribute("aria-live","polite");});}'
+		. 'function off(v){clearTimeout(timer);all.forEach(function(b){b.disabled=v;var s=v?t:b.jlText;if(t&&b.textContent!==s){b.textContent=s;}});}'
+		. 'f.addEventListener("submit",function(){if(!t){setTimeout(function(){off(true);},0);}else if(!lang){off(true);timer=setTimeout(function(){off(false);},15000);}});'
+		. 'window.addEventListener("pageshow",function(){off(false);});});})(' . wp_json_encode( $sending, JSON_HEX_TAG ) . ');</script>';
 }
 
 /**
@@ -637,7 +648,7 @@ function jlife_auth_page_signin() {
 	if ( 'request' === $step ) {
 		check_admin_referer( 'jlife_auth_signin', '_jlife_auth' );
 		$email = sanitize_email( $email );
-		$sent  = jlife_auth_request_code( $email, 'signin', array( 'redirect_to' => jlife_auth_redirect_target() ), jlife_auth_ip() );
+		$sent  = jlife_auth_request_code( $email, 'signin', array( 'redirect_to' => jlife_auth_redirect_target() ), jlife_auth_ip(), true );
 		if ( ! is_wp_error( $sent ) ) {
 			jlife_auth_send_page( __( 'Sign in', 'jlife-auth' ), jlife_auth_code_form( jlife_auth_normalize_email( $email ) ) );
 		}
@@ -662,7 +673,7 @@ function jlife_auth_signin_body( $error = '', $email = '' ) {
 		. '<input type="hidden" name="jl_lang" value="' . esc_attr( 0 === strpos( determine_locale(), 'vi' ) ? 'vi' : 'en' ) . '">'
 		. '<label for="jl-email">' . esc_html__( 'Email', 'jlife-auth' ) . '</label>'
 		. '<input id="jl-email" type="email" name="email" value="' . esc_attr( $email ) . '" autocomplete="email" required autofocus>'
-		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>'
+		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>' . jlife_auth_send_once_script( __( 'Sending…', 'jlife-auth' ) )
 		. '<p><a href="' . esc_url( jlife_auth_keep_lang( home_url( '/join/' ) ) ) . '">' . esc_html__( 'New here? Join with a group invitation code, read on your own, or start a group.', 'jlife-auth' ) . '</a></p>';
 }
 
@@ -746,7 +757,7 @@ function jlife_auth_join_form( $mode, $input, $error = '' ) {
 		. '<small id="jl-lang-note">' . esc_html__( 'This is the language of this app and of your emails.', 'jlife-auth' ) . '</small>'
 		. ( 'wait' === $mode || ! jlife_auth_reminder_optin_offered() ? '' : '<label><input type="checkbox" name="reminders" value="1"' . checked( '' !== (string) $in['reminders'], true, false ) . '> ' . esc_html__( 'Email me each morning\'s reading', 'jlife-auth' ) . '</label>'
 		. '<small>' . esc_html__( 'Optional. We write in the language you chose above. You can turn it off at any time.', 'jlife-auth' ) . '</small>' )
-		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>'
+		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>' . jlife_auth_send_once_script( __( 'Sending…', 'jlife-auth' ) )
 		// With JavaScript, choosing a language in the field also switches this page at once (it presses the language button); without it, the page follows after the next step.
 		. '<script>(function(){var s=document.getElementById("jl-lang");if(s){s.addEventListener("change",function(){var b=document.querySelector(\'button[name=jl_relang][value="\'+(s.value==="vi"?"vi":"en")+\'"]\');if(b){b.click();}});}})();</script>'
 		. $swap
@@ -1139,7 +1150,7 @@ function jlife_auth_page_join() {
 			// Only a language button: show the form again as typed; the language field follows the page. Nothing is sent or saved.
 			$in['locale'] = jlife_auth_default_form_locale();
 		} else {
-			$sent = jlife_auth_start_join( $in, jlife_auth_ip() );
+			$sent = jlife_auth_start_join( $in, jlife_auth_ip(), true );
 			if ( ! is_wp_error( $sent ) ) {
 				jlife_auth_send_page( __( 'Join', 'jlife-auth' ), jlife_auth_code_form( jlife_auth_normalize_email( $in['email'] ), '', $in ) );
 			}
