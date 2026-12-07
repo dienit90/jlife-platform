@@ -53,7 +53,7 @@ function jlife_auth_redirect_target() {
 }
 
 /**
- * An address on this site, or the home page when it is empty or elsewhere.
+ * An address on this site, or the home page when it is empty, elsewhere or over 2,000 characters.
  *
  * @param string $raw Address.
  * @return string
@@ -62,7 +62,7 @@ function jlife_auth_local_url( $raw ) {
 	// wp_validate_redirect() accepts '' as a valid (relative) location, so an
 	// empty target must fall back explicitly or the redirect goes nowhere.
 	$target = '' === $raw ? '' : wp_validate_redirect( $raw, '' );
-	return '' === $target ? home_url( '/' ) : $target;
+	return '' === $target || strlen( $target ) > 2000 ? home_url( '/' ) : $target;
 }
 
 /**
@@ -1386,12 +1386,15 @@ function jlife_auth_consent_body( $error = '', $pending = null, $typed = array()
 	// A link to the full privacy summary, only when that page is published (#65).
 	$privacy = function_exists( 'jlife_challenges_help_page_url' ) ? jlife_challenges_help_page_url( 'privacy' ) : '';
 	$summary = '' === $privacy ? '' : '<p><a href="' . esc_url( $privacy ) . '">' . esc_html__( 'Read the full privacy summary', 'jlife-auth' ) . '</a></p>';
-	$parts   = $pending ? jlife_auth_pending_join_parts( $pending, $typed ) : array(
+	// With no saved join, accepting starts the Marathon only for someone enrolled or waiting for Dec 20.
+	$me    = get_current_user_id();
+	$in    = function_exists( 'jlife_challenges_user_enrollments' ) && ( jlife_challenges_user_enrollments( $me ) || jlife_challenges_is_waiting_for_official( $me ) );
+	$parts = $pending ? jlife_auth_pending_join_parts( $pending, $typed ) : array(
 		'line'   => '',
 		'fields' => '',
-		'button' => __( 'Start the Marathon', 'jlife-auth' ),
+		'button' => $in ? __( 'Start the Marathon', 'jlife-auth' ) : __( 'Continue', 'jlife-auth' ),
 	);
-	$skip    = $pending && 'solo' !== $pending['mode'] ? $parts['skip'] : ''; // Solo has no group to leave out.
+	$skip  = $pending && 'solo' !== $pending['mode'] ? $parts['skip'] : ''; // Solo has no group to leave out.
 
 	return '<h1>' . esc_html__( 'Before you start', 'jlife-auth' ) . '</h1>' . $parts['line'] . '<ul>' . $list . '</ul>' . $summary
 		. jlife_auth_box( $error )

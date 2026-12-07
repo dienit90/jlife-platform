@@ -162,7 +162,9 @@ class Test_Vietnamese extends WP_UnitTestCase {
 		$consent = jlife_auth_consent_body();
 		$this->assertStringContainsString( 'Trước khi bắt đầu', $consent );
 		$this->assertStringContainsString( 'riêng tư', $consent );
-		$this->assertStringContainsString( 'Bắt đầu Marathon', $consent );
+		$this->assertStringContainsString( '>Tiếp tục</button>', $consent, 'not enrolled: nothing starts yet' );
+		jlife_challenges_set_waiting_for_official( get_current_user_id(), 'adult' );
+		$this->assertStringContainsString( '>Bắt đầu Marathon</button>', jlife_auth_consent_body() );
 		$this->assertStringNotContainsString( 'Before you start', $consent );
 		$this->assertStringContainsString( 'cầu nguyện', $consent, 'sharing includes the Prayer part' );
 		$this->assertStringNotContainsString( 'những phần bạn đã chọn', $consent );

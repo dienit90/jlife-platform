@@ -573,6 +573,44 @@ class Test_Resume extends WP_UnitTestCase {
 	}
 
 	/**
+	 * If the choice cannot be saved, nothing is joined without the tap; the person is only signed in.
+	 */
+	public function test_a_failed_save_joins_nothing() {
+		add_filter(
+			'query',
+			static fn( $sql ) => preg_match( '/^\s*(INSERT|UPDATE)\b.*_transient_(timeout_)?jlife_auth_pending_join_/s', $sql ) ? 'SELECT 0' : $sql
+		);
+		foreach ( array( 'invite', 'solo', 'start' ) as $mode ) {
+			$email = "{$mode}@example.test";
+			$r     = jlife_auth_complete( $email, $this->ask_mode( $mode, array( 'email' => $email ) )['code'] );
+			$this->assertTrue( $r['pending'], $mode );
+			wp_cache_flush();
+			$this->assertNull( jlife_auth_pending_join( $r['user_id'] ), "{$mode}: the save failed" );
+			$this->assertSame( array(), jlife_challenges_user_enrollments( $r['user_id'] ), $mode );
+			$this->assertSame( array(), $this->groups_of( $r['user_id'] ), $mode );
+		}
+	}
+
+	/**
+	 * With no saved join, the consent button promises the Marathon only to someone enrolled or waiting for Dec 20.
+	 */
+	public function test_the_consent_button_without_a_saved_join() {
+		$this->enter( $this->ask_mode( 'solo' ) );
+		$me = get_current_user_id();
+		delete_transient( jlife_auth_pending_join_key( $me ) ); // An hour later.
+		$page = $this->request( 'consent' );
+		$this->assertStringContainsString( '>Continue</button>', $page );
+		$this->assertStringNotContainsString( 'Start the Marathon', $page );
+
+		jlife_challenges_set_waiting_for_official( $me, 'adult' );
+		$this->assertStringContainsString( '>Start the Marathon</button>', $this->request( 'consent' ), 'waiting' );
+		$other = self::factory()->user->create();
+		jlife_challenges_enroll_solo( $other, $this->campaign, 'adult' );
+		wp_set_current_user( $other );
+		$this->assertStringContainsString( '>Start the Marathon</button>', $this->request( 'consent' ), 'enrolled' );
+	}
+
+	/**
 	 * If the per-person lock cannot be had, a form sent again still makes nothing twice.
 	 */
 	public function test_without_the_lock_nothing_is_made_twice() {
@@ -717,11 +755,14 @@ class Test_Resume extends WP_UnitTestCase {
 	}
 
 	/**
-	 * An address on another site is never followed, not even one that got into the stored record.
+	 * An address on another site is never followed, not even one that got into the stored record. A very long one is not kept.
 	 */
 	public function test_sign_in_never_returns_to_another_site() {
 		$this->returning();
 		$this->assertSame( '-> ' . home_url( '/' ), $this->enter( $this->ask_signin( 'https://evil.test/x' ) ) );
+		$this->ask_signin( home_url( '/share/?x=' . str_repeat( 'a', 2000 ) ) );
+		$this->assertSame( home_url( '/' ), get_transient( jlife_auth_code_key( 'linh@example.test' ) )['payload']['redirect_to'], 'too long to keep' );
+		delete_transient( 'jlife_auth_rl_' . substr( jlife_auth_hash( 'rl|email|linh@example.test' ), 0, 40 ) );
 		foreach ( array( array( 'redirect_to' => 'https://evil.test/x' ), array( 'redirect_to' => '//evil.test' ), array() ) as $i => $payload ) {
 			jlife_auth_request_code( 'linh@example.test', 'signin', $payload );
 			$this->assertSame( '-> ' . home_url( '/' ), $this->enter( $this->mail() ), "case {$i}" );

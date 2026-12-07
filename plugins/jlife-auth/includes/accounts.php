@@ -258,36 +258,41 @@ function jlife_auth_complete( $email, $code, $token = '' ) {
 		) : new WP_Error( 'jlife_auth_code', __( 'That verification code is not valid. Please check it or ask for a new one.', 'jlife-auth' ) );
 	}
 
-	$payload = (array) $checked['payload'];
-	$mode    = jlife_auth_join_mode( (string) ( $payload['mode'] ?? '' ) );
-	$group   = null;
+	$payload  = (array) $checked['payload'];
+	$mode     = jlife_auth_join_mode( (string) ( $payload['mode'] ?? '' ) );
+	$group    = null;
+	$campaign = null;
 	if ( 'invite' === $mode ) {
 		$group = jlife_challenges_joinable_group_for_invite( (string) $payload['invite_code'] );
 		if ( ! $group ) {
 			// Replaced or expired since the form was sent: refused before an account is made.
 			return new WP_Error( 'jlife_invite_invalid', __( 'That group invitation code is not valid. Please ask your group for a new one.', 'jlife-auth' ) );
 		}
-	} elseif ( 'wait' !== $mode && ! jlife_challenges_open_campaign() ) {
-		return new WP_Error( 'jlife_auth_no_campaign', __( 'There is no Marathon open to join right now. Please try again later.', 'jlife-auth' ) );
+	} elseif ( 'wait' !== $mode ) {
+		$campaign = jlife_challenges_open_campaign();
+		if ( ! $campaign ) {
+			return new WP_Error( 'jlife_auth_no_campaign', __( 'There is no Marathon open to join right now. Please try again later.', 'jlife-auth' ) );
+		}
+		$payload['campaign_id'] = (int) $campaign['id'];
 	}
 	$user_id = $user ? (int) $user->ID : jlife_auth_create_participant( $email, $payload );
 	if ( is_wp_error( $user_id ) ) {
 		return $user_id;
 	}
 	delete_transient( jlife_auth_pending_join_key( $user_id ) ); // The newest choice replaces one that was never confirmed.
-	$minor = 'start' === $mode && 'minor' === jlife_auth_stored_age_band( $user_id );
-	if ( 'wait' !== $mode && ! $minor ) {
+	$minor   = 'start' === $mode && 'minor' === jlife_auth_stored_age_band( $user_id );
+	$already = ( $group && jlife_auth_is_in_group( $user_id, $group ) )
+		|| ( 'solo' === $mode && $campaign && jlife_challenges_active_enrollment( (int) $campaign['id'], $user_id ) );
+	if ( 'wait' !== $mode && ! $minor && ! $already ) {
+		// Even if the save fails, nothing is joined without the confirmation.
 		jlife_auth_save_pending_join( $user_id, $payload, $group );
-		if ( jlife_auth_pending_join( $user_id ) ) { // Not when they are already in the group or, for solo, the campaign.
-			return array(
-				'user_id'     => $user_id,
-				'purpose'     => 'join',
-				'notice'      => '',
-				'notice_code' => '',
-				'pending'     => true,
-			);
-		}
-		delete_transient( jlife_auth_pending_join_key( $user_id ) );
+		return array(
+			'user_id'     => $user_id,
+			'purpose'     => 'join',
+			'notice'      => '',
+			'notice_code' => '',
+			'pending'     => true,
+		);
 	}
 	// Messages from the join work are written in the person's own language (D13): their account's, else the one chosen on the form.
 	$chosen = $user ? (string) get_user_meta( $user_id, 'locale', true ) : (string) ( $payload['locale'] ?? '' );
