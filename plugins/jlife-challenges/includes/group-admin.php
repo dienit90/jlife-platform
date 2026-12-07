@@ -92,8 +92,8 @@ function jlife_challenges_disable_group( $actor, $group_id ) {
 }
 
 /**
- * Enable a disabled group. Refused if that would put any member over the
- * group limit. Organizers only.
+ * Enable a disabled group. Refused if the group's campaign is closed (#183), or
+ * if that would put any member over the group limit. Organizers only.
  *
  * @param int $actor    Organizer.
  * @param int $group_id Group.
@@ -104,7 +104,8 @@ function jlife_challenges_enable_group( $actor, $group_id ) {
 }
 
 /**
- * Set a group's status to active or disabled (audited).
+ * Set a group's status to active or disabled (audited). A group in a closed
+ * campaign can be disabled but not enabled again (#183).
  *
  * @param int    $actor    Organizer.
  * @param int    $group_id Group.
@@ -118,6 +119,9 @@ function jlife_challenges_set_group_status( $actor, $group_id, $status ) {
 	}
 	if ( $status === $group['status'] ) {
 		return true;
+	}
+	if ( 'active' === $status && ! jlife_challenges_campaign_accepts_writes( (int) $group['campaign_id'] ) ) {
+		return jlife_challenges_campaign_closed_error(); // #183: enabling would reopen the feed of a closed campaign.
 	}
 	if ( 'disabled' === $status ) {
 		jlife_challenges_release_due_shares( (int) $group_id ); // #209: shares whose day has opened go out first; the rest are withdrawn below.

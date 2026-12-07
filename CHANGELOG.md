@@ -8,6 +8,9 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 
 ## Unreleased
 
+### Changed
+- **A group in a closed campaign can no longer be enabled** (#183, owner decision 2026-11-23). Enable on J-Life → Groups and `wp jlife group enable` show the closed-reading-period refusal and change nothing; Disable still works, and open campaigns are unchanged.
+
 ### Added
 - **Group members can invite others to their group** (#372, owner decision of 2026-12-07, revising the starter-only retrieval of #330). Every active member sees the group's current invitation on My Group, behind the same gate as the group feed, with a person-plus icon after the name and member count that opens the phone's share sheet or goes to the code and link; long group names truncate and open on tap. Sharing never creates or replaces a code, and replacing one stays with the starter. With no shareable code, members are told who can help. `screens.css` is now `?v=39`, `invite.js` `?v=3`; the How it works seed copy changed, so live help pages need a hand update; Vietnamese strings are a DRAFT for native-speaker review.
 - **A double tap on "Send verification code" sends one email** (#323). The button shows "Sending…", and the same form sent again within 30 seconds sends and counts nothing. "Send a new code" always sends. The Vietnamese "Đang gửi…" is a DRAFT.
