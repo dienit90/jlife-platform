@@ -826,6 +826,233 @@ class Test_Resume extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The sign-in form and each way in on the join form.
+	 *
+	 * @return array[]
+	 */
+	public function data_first_forms() {
+		return array(
+			'sign in' => array( 'signin', '' ),
+			'invite'  => array( 'join', 'invite' ),
+			'solo'    => array( 'join', 'solo' ),
+			'start'   => array( 'join', 'start' ),
+			'wait'    => array( 'join', 'wait' ),
+		);
+	}
+
+	/**
+	 * Send the sign-in or join form.
+	 *
+	 * @param string $path signin|join.
+	 * @param string $mode Way in, for a join.
+	 * @param array  $over Fields to change.
+	 * @return string As request().
+	 */
+	private function first_form( $path, $mode = '', $over = array() ) {
+		wp_set_current_user( 0 );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.50';
+		$post                   = $over + array(
+			'step'        => 'request',
+			'email'       => 'linh@example.test',
+			'_jlife_auth' => wp_create_nonce( 'jlife_auth_' . $path ),
+		);
+		if ( 'wait' === $mode ) {
+			global $wpdb;
+			$wpdb->update( jlife_challenges_table( 'campaigns' ), array( 'campaign_key' => JLIFE_CHALLENGES_PILOT_PREFIX . 'x' ), array( 'id' => $this->campaign ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- test fixture: "I'll start Dec 20" is offered in the pilot only.
+		}
+		if ( 'join' === $path ) {
+			$post += array(
+				'mode'        => $mode,
+				'first_name'  => 'Linh',
+				'age_band'    => 'adult',
+				'locale'      => 'en_US',
+				'invite_code' => 'invite' === $mode ? $this->groups['Grace Alpha']['invite_code'] : '',
+				'group_name'  => 'start' === $mode ? 'New Group' : '',
+			);
+		}
+		return $this->request( $path, array(), $post );
+	}
+
+	/**
+	 * How many emails were sent.
+	 *
+	 * @return int
+	 */
+	private function mails() {
+		return count( tests_retrieve_phpmailer_instance()->mock_sent );
+	}
+
+	/**
+	 * Requests counted against a limit.
+	 *
+	 * @param string $bucket Bucket.
+	 * @return int
+	 */
+	private function counted( $bucket ) {
+		$state = get_transient( 'jlife_auth_rl_' . substr( jlife_auth_hash( 'rl|' . $bucket ), 0, 40 ) );
+		return $state ? $state['count'] : 0;
+	}
+
+	/**
+	 * A double tap: one email, counted once, the same page, and the first code and link work.
+	 * The same form sends again after 30 seconds, and right after the code was used.
+	 *
+	 * @dataProvider data_first_forms
+	 *
+	 * @param string $path signin|join.
+	 * @param string $mode Way in, for a join.
+	 */
+	public function test_a_form_sent_twice_sends_one_code( $path, $mode ) {
+		$this->returning();
+		$page = $this->first_form( $path, $mode );
+		$mail = $this->mail();
+		$this->assertSame( $page, $this->first_form( $path, $mode ) );
+		$this->assertSame( $page, $this->first_form( $path, $mode, array( 'email' => 'Linh@Example.test' ) ) );
+		$this->assertSame( 1, $this->mails() );
+		$this->assertSame( 1, $this->counted( 'email|linh@example.test' ) );
+		$this->assertSame( 1, $this->counted( 'ip|203.0.113.50' ) );
+		$this->assertSame( 'live', jlife_auth_resume_lookup( $mail['token'] )['status'] );
+
+		$key = jlife_auth_asked_key( 'linh@example.test' );
+		$this->assertEqualsWithDelta( time() + 30, get_option( "_transient_timeout_{$key}" ), 2, 'a repeat does not make it longer' );
+		update_option( "_transient_timeout_{$key}", time() - 1 );
+		$this->first_form( $path, $mode );
+		$this->assertSame( 2, $this->mails(), '30 seconds later' );
+
+		$this->enter( $this->mail() );
+		$this->assertGreaterThan( 0, get_current_user_id() );
+		$this->first_form( $path, $mode );
+		$this->assertSame( 3, $this->mails(), 'right after the code was used' );
+	}
+
+	/**
+	 * Anything different sends: another name, way in, language or page to return to; also going back to the first details.
+	 */
+	public function test_changed_details_send_again() {
+		$this->returning();
+		$forms = array(
+			array( 'join', 'invite' ),
+			array( 'join', 'invite', array( 'first_name' => 'Mai' ) ),
+			array( 'join', 'invite', array( 'locale' => 'vi' ) ),
+			array( 'join', 'solo' ),
+			array( 'signin' ),
+			array( 'signin', '', array( 'redirect_to' => home_url( '/group/' ) ) ),
+			array( 'signin', '', array( 'jl_lang' => 'vi' ) ),
+			array( 'join', 'invite' ),
+		);
+		foreach ( $forms as $i => $form ) {
+			$this->first_form( ...$form );
+			$this->assertSame( $i + 1, $this->mails(), "form {$i}" );
+			delete_transient( 'jlife_auth_rl_' . substr( jlife_auth_hash( 'rl|email|linh@example.test' ), 0, 40 ) );
+		}
+		$this->assertStringStartsWith( '-> ', $this->enter( $this->mail() ) );
+	}
+
+	/**
+	 * "Send a new code" always sends, from the code page and from the link, also when the first email failed. The newest code wins.
+	 *
+	 * @dataProvider data_first_forms
+	 *
+	 * @param string $path signin|join.
+	 * @param string $mode Way in, for a join.
+	 */
+	public function test_send_a_new_code_is_never_a_repeat( $path, $mode ) {
+		$this->returning();
+		$fail = static fn() => false;
+		$log  = ini_set( 'error_log', '/dev/null' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- the failed send is logged; keep it out of the test output.
+		add_filter( 'pre_wp_mail', $fail );
+		$page = $this->first_form( $path, $mode );
+		remove_filter( 'pre_wp_mail', $fail );
+		ini_set( 'error_log', $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- restored.
+		$this->first_form( $path, $mode );
+		$this->assertSame( 0, $this->mails(), 'the form itself does not retry at once' );
+
+		$this->assertStringContainsString( 'We sent a new verification code.', $this->send_form( $path, $page, array(), 'resend' ) );
+		$old = $this->mail();
+		$this->first_form( $path, $mode );
+		$this->assertSame( 1, $this->mails(), 'the form again right after a new code' );
+		$this->send_form( 'signin', $this->request( 'signin', array( 'resume' => $old['token'] ) ), array(), 'resend' );
+		$this->assertSame( 2, $this->mails() );
+		$this->assertSame( 3, $this->counted( 'email|linh@example.test' ) );
+		$this->assertSame( 'older', jlife_auth_resume_lookup( $old['token'] )['status'] );
+		$this->assertStringNotContainsString( 'This link no longer works.', $this->enter( $this->mail() ) );
+		$this->assertGreaterThan( 0, get_current_user_id() );
+	}
+
+	/**
+	 * Repeats and the limit answer the same with an account, without one and for staff; staff get one notice.
+	 * A refused request does not count as the last one.
+	 */
+	public function test_repeats_do_not_show_who_has_an_account() {
+		$this->returning();
+		self::factory()->user->create(
+			array(
+				'role'       => 'editor',
+				'user_email' => 'staff@example.test',
+			)
+		);
+		$seen = array();
+		foreach ( array( 'linh@example.test', 'staff@example.test', 'nobody@example.test' ) as $email ) {
+			$before = $this->mails();
+			$pages  = array();
+			foreach ( array( '/a/', '/a/', '/b/', '/c/', '/c/', '/d/', '/d/', '/c/' ) as $i => $back ) {
+				$form    = array(
+					'email'       => $email,
+					'redirect_to' => home_url( $back ),
+				);
+				$pages[] = str_replace( $email, 'EMAIL', $this->first_form( 'signin', '', $form ) );
+				if ( 1 === $i ) {
+					$this->assertSame( 'nobody@example.test' === $email ? 0 : 1, $this->mails() - $before, $email );
+				}
+			}
+			$this->assertSame( 'nobody@example.test' === $email ? 0 : 3, $this->mails() - $before, $email );
+			foreach ( $pages as $i => $page ) {
+				$refused = in_array( $i, array( 5, 6 ), true ); // The second /d/ too: the first was refused, so it is no repeat.
+				$this->assertSame( $refused ? 1 : 0, substr_count( $page, 'Too many verification code requests' ), "{$email} {$i}" );
+			}
+			$seen[] = $pages;
+		}
+		$this->assertSame( $seen[0], $seen[1] );
+		$this->assertSame( $seen[0], $seen[2] );
+	}
+
+	/**
+	 * Without the database lock a code is still sent, and the lock is free again before the email goes out.
+	 */
+	public function test_the_request_lock() {
+		$this->returning();
+		$log   = array();
+		$watch = static function ( $sql ) use ( &$log ) {
+			if ( preg_match( '/(GET|RELEASE)_LOCK/', $sql, $m ) ) {
+				$log[] = $m[1];
+				return 'SELECT 0';
+			}
+			return $sql;
+		};
+		$mail  = static function ( $args ) use ( &$log ) {
+			$log[] = 'mail';
+			return $args;
+		};
+		add_filter( 'query', $watch );
+		add_filter( 'wp_mail', $mail );
+		$this->first_form( 'signin' );
+		$this->first_form( 'signin' );
+		$this->assertSame( array( 'GET', 'RELEASE', 'mail', 'GET', 'RELEASE' ), $log );
+	}
+
+	/**
+	 * The sign-in and join forms say "Sending…" in the page's language; the code page keeps its quiet script.
+	 */
+	public function test_first_forms_show_sending() {
+		$this->assertStringContainsString( '(' . wp_json_encode( 'Sending…' ) . ');</script>', $this->request( 'signin' ) );
+		$lang = 'vi';
+		foreach ( array( 'invite', 'solo', 'start', 'wait' ) as $mode ) {
+			$this->assertStringContainsString( '(' . wp_json_encode( 'Đang gửi…' ) . ');</script>', $this->request( 'join', compact( 'mode', 'lang' ) ), $mode );
+		}
+		$this->assertStringContainsString( '("");</script>', $this->first_form( 'signin' ) );
+	}
+
+	/**
 	 * Two submissions of the right code at once: one wins. A wrong guess that lands late does not bring the code back.
 	 */
 	public function test_a_code_is_claimed_once() {

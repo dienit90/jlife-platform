@@ -26,6 +26,7 @@ const JLIFE_AUTH_IP_LIMIT        = 30; // Codes per IP per window (see jlife_aut
 const JLIFE_AUTH_IP_LIMIT_MAX    = 200; // Highest override honored.
 const JLIFE_AUTH_IP_LIMIT_OPTION = 'jlife_auth_ip_limit_override';
 const JLIFE_AUTH_IP_WINDOW       = 3600; // 1 hour.
+const JLIFE_AUTH_REPEAT_WINDOW   = 30; // Seconds in which the same form sent again sends nothing (a double tap).
 const JLIFE_AUTH_PURPOSES        = array( 'signin', 'join' );
 const JLIFE_AUTH_CODE_KEY_PREFIX = 'jlife_auth_code_';
 
@@ -265,6 +266,72 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 }
 
 /**
+ * Wait up to 5 seconds for a database lock. It ends with the request, or with
+ * jlife_auth_unlock(). Callers must stay correct without it: it may time out, or
+ * the host may not allow it.
+ *
+ * @param string $what What is locked, on this site.
+ * @return string Lock name.
+ */
+function jlife_auth_lock( $what ) {
+	global $wpdb;
+	$name = 'jlife_auth_' . substr( jlife_auth_hash( 'lock|' . $wpdb->prefix . '|' . $what ), 0, 40 );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- a database lock, not data.
+	$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $name ) );
+	return $name;
+}
+
+/**
+ * Free a lock before the request ends. Does nothing if this request never got it.
+ *
+ * @param string $name From jlife_auth_lock().
+ */
+function jlife_auth_unlock( $name ) {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- a database lock, not data.
+	$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
+}
+
+/**
+ * Transient key for the last code request accepted for an address. It holds only
+ * a keyed hash of what was asked, and is set whether or not there is an account.
+ *
+ * @param string $email Normalized email.
+ * @return string
+ */
+function jlife_auth_asked_key( $email ) {
+	return 'jlife_auth_asked_' . substr( jlife_auth_hash( 'asked|' . $email ), 0, 40 );
+}
+
+/**
+ * Count a code request against the limits, unless it only repeats the last one.
+ * One request at a time per address, so two taps at once cannot both pass.
+ * Without the lock the request goes on as usual: at worst a second email, within
+ * the limits.
+ *
+ * @param string $email Normalized email.
+ * @param string $asked Keyed hash of what is asked.
+ * @param string $ip    Requester IP, or ''.
+ * @param bool   $once  Is a repeat within JLIFE_AUTH_REPEAT_WINDOW to be skipped.
+ * @return string ok|repeat|limited
+ */
+function jlife_auth_admit_request( $email, $asked, $ip, $once ) {
+	$lock = jlife_auth_lock( 'request|' . $email );
+	$key  = jlife_auth_asked_key( $email );
+	if ( $once && hash_equals( $asked, (string) get_transient( $key ) ) ) {
+		jlife_auth_unlock( $lock );
+		return 'repeat';
+	}
+	$email_ok = jlife_auth_rate_ok( 'email|' . $email, JLIFE_AUTH_EMAIL_LIMIT, JLIFE_AUTH_EMAIL_WINDOW );
+	$ip_ok    = '' === $ip || jlife_auth_rate_ok( 'ip|' . $ip, jlife_auth_ip_limit(), JLIFE_AUTH_IP_WINDOW );
+	if ( $email_ok && $ip_ok ) {
+		set_transient( $key, $asked, JLIFE_AUTH_REPEAT_WINDOW );
+	}
+	jlife_auth_unlock( $lock );
+	return $email_ok && $ip_ok ? 'ok' : 'limited';
+}
+
+/**
  * Request a sign-in or join code.
  *
  * For 'signin', a code is emailed only if the address has an account; the
@@ -275,9 +342,10 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
  * @param string $purpose signin|join.
  * @param array  $payload Join details (first_name, invite_code, age_band, locale).
  * @param string $ip      Requester IP (for rate limiting).
+ * @param bool   $once    True for the sign-in and join forms: the same request again within 30 seconds (a double tap) sends and counts nothing. "Send a new code" always sends.
  * @return true|WP_Error  WP_Error only for a malformed address or rate limiting.
  */
-function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(), $ip = '' ) {
+function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(), $ip = '', $once = false ) {
 	$email = jlife_auth_normalize_email( $email );
 	if ( '' === $email ) {
 		return new WP_Error( 'jlife_auth_email', __( 'Please enter a valid email address.', 'jlife-auth' ) );
@@ -285,9 +353,13 @@ function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(
 	if ( ! in_array( $purpose, JLIFE_AUTH_PURPOSES, true ) ) {
 		return new WP_Error( 'jlife_auth_purpose', 'Unknown purpose.' );
 	}
-	$email_ok = jlife_auth_rate_ok( 'email|' . $email, JLIFE_AUTH_EMAIL_LIMIT, JLIFE_AUTH_EMAIL_WINDOW );
-	$ip_ok    = '' === $ip || jlife_auth_rate_ok( 'ip|' . $ip, jlife_auth_ip_limit(), JLIFE_AUTH_IP_WINDOW );
-	if ( ! $email_ok || ! $ip_ok ) {
+	// Before the account lookup, so the answer never depends on it. The page's language counts: it is a sign-in email's language.
+	$asked    = jlife_auth_hash( 'asked|' . wp_json_encode( array( $email, $purpose, $payload, determine_locale() ) ) );
+	$admitted = jlife_auth_admit_request( $email, $asked, $ip, $once );
+	if ( 'repeat' === $admitted ) {
+		return true;
+	}
+	if ( 'limited' === $admitted ) {
 		return new WP_Error( 'jlife_auth_slow_down', __( 'Too many verification code requests from this network or for this email. Please wait up to an hour, or try again on mobile data.', 'jlife-auth' ) );
 	}
 	$existing = get_user_by( 'email', $email );
@@ -470,6 +542,7 @@ function jlife_auth_check_code( $email, $code, $token = '' ) {
 		return $invalid;
 	}
 	delete_transient( jlife_auth_resume_key( (string) ( $state['resume'] ?? '' ) ) );
+	delete_transient( jlife_auth_asked_key( $email ) ); // Signing out and in again at once sends a new code.
 	return array(
 		'purpose' => $state['purpose'],
 		'payload' => $state['payload'],
