@@ -1,5 +1,5 @@
 {
-	"_comment": "Starting copy for the three participant pages (#65): How it works, Rules, Privacy. Seeded ONCE, as DRAFTS, by `wp jlife help-pages seed` (includes/help-pages.php); after that the owner edits the live pages in wp-admin and nothing here is ever applied again. The wording is the OWNER's lane: every page opens with a DRAFT notice to delete once approved. Block types: h2 [text, optional anchor id], p [text], ul [items]. In text, **double asterisks** make bold. The two languages must have the same block types in the same order. Contact details are placeholders: the owner fills them in wp-admin. No real contact details here (CLAUDE.md, PRD §21).",
+	"_comment": "Starting copy for the three participant pages (#65): How it works, Rules, Privacy. Seeded ONCE, as DRAFTS, by `wp jlife help-pages seed` (includes/help-pages.php); after that the owner edits the live pages in wp-admin and nothing here is ever applied again. The wording is the OWNER's lane: every page opens with a DRAFT notice to delete once approved. Block types: h2 [text, optional anchor id], p [text], ul [items]. In text, **double asterisks** make bold. The two languages must have the same block types in the same order. Contact details are placeholders: the owner fills them in wp-admin. No real contact details here (CLAUDE.md, PRD §21). TEMPORARY: the help paragraph on practice-period invitations (December 13) must be revisited after the move to the official Marathon (#183, #377).",
 	"help": {
 		"en": {
 			"title": "How the Bible Marathon works",
@@ -40,7 +40,7 @@
 					"Choose how to send the invitation, such as a text message or email. If no sharing menu opens, copy the link or the code and send it yourself.",
 					"Your friend opens the link and follows the steps to join."
 				]],
-				["p", "Send the invitation only to people you want in that group. Anyone who has it can join."],
+				["p", "Send the invitation only to people you want in that group. Anyone who has it and meets the participation requirements on the Rules page can join."],
 				["p", "**If My Group cannot show your invitation:** the one sent earlier still works, so look for it in your messages. If you cannot find it, the person who started the group can tap **Make a new invitation code** on My Group. The old link and code then stop working, but everyone already in the group stays in it."],
 				["p", "Practice-period invitations work through December 13. Organizers will let groups know how to invite people to the 104-day Marathon."],
 				["h2", "If you started a group: reading ahead"],
@@ -112,7 +112,7 @@
 					"Chọn cách gửi lời mời, chẳng hạn tin nhắn hoặc email. Nếu bảng chia sẻ không mở ra, hãy sao chép liên kết hoặc mã rồi tự gửi.",
 					"Người được mời mở liên kết và làm theo các bước để tham gia."
 				]],
-				["p", "Chỉ gửi lời mời cho những người bạn muốn mời vào nhóm đó. Ai có lời mời cũng có thể tham gia."],
+				["p", "Chỉ gửi lời mời cho những người bạn muốn mời vào nhóm đó. Ai có lời mời và đáp ứng điều kiện tham gia trong trang Quy định đều có thể tham gia."],
 				["p", "**Nếu Nhóm của tôi không hiển thị được lời mời:** lời mời đã gửi trước đây vẫn dùng được, nên hãy tìm lại trong tin nhắn của bạn. Nếu không tìm thấy, người lập nhóm có thể nhấn **Tạo mã tự mời mới** trong Nhóm của tôi. Khi đó liên kết và mã cũ sẽ ngừng dùng được, nhưng những người đã ở trong nhóm vẫn ở lại nhóm."],
 				["p", "Lời mời trong giai đoạn thực hành dùng được đến hết ngày 13 tháng 12. Ban tổ chức sẽ thông báo cho các nhóm cách mời người tham gia Marathon 104 ngày."],
 				["h2", "Nếu bạn đã lập nhóm: đọc trước"],
