@@ -763,7 +763,7 @@ function jlife_challenges_groups_admin_status_html( array $group, $base ) {
 	$gid = (int) $group['id'];
 	if ( 'active' === $group['status'] ) {
 		return '<h3>' . esc_html__( 'Disable this group', 'jlife-challenges' ) . '</h3>'
-			. '<p>' . esc_html__( 'Disabling stops the invitation code and closes the group feed to its members. Nothing is deleted, and you can enable it again.', 'jlife-challenges' ) . '</p>'
+			. '<p>' . esc_html__( 'Disabling stops the invitation code and closes the group feed to its members. Nothing is deleted, and you can enable it again only while its reading period is open.', 'jlife-challenges' ) . '</p>'
 			. jlife_challenges_groups_admin_form(
 				$base,
 				'disable',

@@ -1156,7 +1156,7 @@ class Test_Groups_Admin extends Jlife_Challenges_TestCase {
 		$g1   = (int) $this->g['g1'];
 		$html = $this->page_html( $this->campaign, $g1 );
 		$this->assertStringContainsString( '<h3>Disable this group</h3>', $html );
-		$this->assertStringContainsString( 'Disabling stops the invitation code and closes the group feed to its members. Nothing is deleted, and you can enable it again.', $html );
+		$this->assertStringContainsString( 'Disabling stops the invitation code and closes the group feed to its members. Nothing is deleted, and you can enable it again only while its reading period is open.', $html );
 		$this->assertStringContainsString( '<input type="checkbox" name="jl_confirm" value="1" required>', $html, 'confirmation without JavaScript' );
 		$this->assertStringContainsString( 'name="jl_op" value="disable"', $html );
 		$this->assertStringContainsString( '>Disable group</button>', $html );
