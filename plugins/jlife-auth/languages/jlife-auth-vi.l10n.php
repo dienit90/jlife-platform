@@ -55,6 +55,7 @@ return array(
 		'Please tick the box to continue.' => 'Vui lòng đánh dấu vào ô để tiếp tục.',
 		'Read on my own' => 'Đọc một mình',
 		'Read the Bible Marathon on my own' => 'Đọc Marathon Kinh Thánh một mình',
+		'Sending…' => 'Đang gửi…',
 		'Send verification code' => 'Gửi mã số xác nhận',
 		'Share the invitation code or the link with the people you want to invite.' => 'Hãy gửi mã tự mời nhóm hoặc liên kết này cho những người bạn muốn mời.',
 		'Sign in' => 'Đăng nhập',

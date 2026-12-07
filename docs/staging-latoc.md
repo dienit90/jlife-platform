@@ -295,7 +295,8 @@ all draw on it, as does any other site sending through the same Brevo account.
   opted-in people use about 100 a day. A send that fails is tried up to 4 times.
   Dry run sends nothing; Test sends only to the listed inboxes. They start at
   06:00 Pacific, so they can draw on the quota before daytime sign-ups.
-- **Codes:** one email per request, including each **Send a new code**. A request
+- **Codes:** one email per request, including each **Send a new code**. The same
+  form sent again within 30 seconds (a double tap) sends nothing. A request
   to sign in with an address that has no account sends nothing. Participants stay
   signed in on a device (180 days), so most codes should come from new people and
   new devices.
