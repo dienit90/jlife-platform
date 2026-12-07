@@ -401,6 +401,60 @@ class Test_Resume extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The consent form (new person) and the /join/ form (returning person).
+	 *
+	 * @return array[]
+	 */
+	public function data_confirm_forms() {
+		return array(
+			'new'       => array( 'consent', 'agree' ),
+			'returning' => array( 'join', 'confirm' ),
+		);
+	}
+
+	/**
+	 * Two taps at once: the second one also ends in My Group, whether it loses the
+	 * claim itself or arrives while the first is still joining.
+	 *
+	 * @dataProvider data_confirm_forms
+	 *
+	 * @param string $path Page.
+	 * @param string $step The form's step.
+	 */
+	public function test_overlapping_taps_both_open_the_group( $path, $step ) {
+		if ( 'join' === $path ) {
+			$this->returning();
+		}
+		$this->enter( $this->ask( 'Grace Alpha' ) );
+		$me   = get_current_user_id();
+		$key  = jlife_auth_pending_join_key( $me );
+		$page = $this->request( $path );
+		$this->assertStringContainsString( 'b.disabled=v', $page, 'the form is sent once' );
+		$first = static function () use ( &$first, $key, $me ) {
+			remove_action( "delete_transient_{$key}", $first );
+			jlife_auth_test_confirm_join( $me );
+		};
+		add_action( "delete_transient_{$key}", $first );
+		$this->assertSame( $this->my_group( 'Grace Alpha' ), $this->send_form( $path, $page, array( 'agree' => '1' ), $step ), 'lost the claim' );
+		$this->assertSame( array( 'Grace Alpha' ), $this->groups_of( $me ) );
+
+		jlife_auth_complete( 'linh@example.test', $this->ask( 'Grace Beta' )['code'] );
+		$page  = $this->request( $path );
+		$taken = jlife_auth_claim_pending_join( $me, jlife_auth_pending_join( $me )['id'] );
+		$looks = 0;
+		$slow  = static function ( $sql ) use ( &$slow, &$looks, $me, $taken ) {
+			if ( false !== strpos( $sql, 'm.enrollment_id, m.group_id' ) && 2 === ++$looks ) {
+				remove_filter( 'query', $slow );
+				jlife_auth_make_pending_join( $me, $taken ); // The first tap finishes while the second waits.
+			}
+			return $sql;
+		};
+		add_filter( 'query', $slow );
+		$this->assertSame( $this->my_group( 'Grace Beta' ), $this->send_form( $path, $page, array( 'agree' => '1' ), $step ), 'the first tap was still joining' );
+		$this->assertSame( array( 'Grace Alpha', 'Grace Beta' ), $this->groups_of( $me ) );
+	}
+
+	/**
 	 * Rules are checked when the join is made: the group limit, and the stored age band over the form's.
 	 */
 	public function test_rules_are_checked_at_the_join() {

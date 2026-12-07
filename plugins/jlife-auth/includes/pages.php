@@ -315,13 +315,13 @@ function jlife_auth_code_field() {
 }
 
 /**
- * Switch a code page's buttons off once its form is sent, so a double tap does
- * not send it twice; back on when the page is shown again from history.
+ * Switch a form's buttons off once it is sent, so a double tap does not send it
+ * twice; back on when the page is shown again from history.
  *
  * @return string
  */
 function jlife_auth_send_once_script() {
-	return '<script>document.querySelectorAll("#jl-form,#jl-resend").forEach(function(f){function off(v){f.querySelectorAll("button").forEach(function(b){b.disabled=v;});}'
+	return '<script>document.querySelectorAll("form").forEach(function(f){function off(v){f.querySelectorAll("button").forEach(function(b){b.disabled=v;});}'
 		. 'f.addEventListener("submit",function(){setTimeout(function(){off(true);},0);});window.addEventListener("pageshow",function(){off(false);});});</script>';
 }
 
@@ -922,7 +922,7 @@ function jlife_auth_signed_in_join_form( $mode, $user_id, $in, $error = '', $pen
 		. '<form method="post" id="jl-form" novalidate>' . wp_nonce_field( 'jlife_auth_join_' . $step, '_jlife_auth', true, false )
 		. '<input type="hidden" name="step" value="' . $step . '"><input type="hidden" name="mode" value="' . esc_attr( $mode ) . '">'
 		. $fields
-		. '<button type="submit">' . esc_html( $button ) . '</button>' . $skip . '</form>';
+		. '<button type="submit">' . esc_html( $button ) . '</button>' . $skip . '</form>' . ( $pending ? jlife_auth_send_once_script() : '' );
 }
 
 /**
@@ -1198,8 +1198,15 @@ function jlife_auth_finish_pending_join( $user_id, $pending ) {
  * @return string Message for the page, which then shows how things stand now.
  */
 function jlife_auth_unclaimed_join( $user_id, $shown ) {
-	$group = jlife_challenges_get_group( (int) $shown );
-	if ( $group && ! jlife_auth_needs_consent( $user_id ) && jlife_auth_is_in_group( $user_id, $group ) ) {
+	$group  = jlife_challenges_get_group( (int) $shown );
+	$member = $group && jlife_auth_is_in_group( $user_id, $group );
+	// No saved join at all: the first tap may have taken it and still be joining. Give it up to a second.
+	$taken = $group && false === get_transient( jlife_auth_pending_join_key( $user_id ) );
+	for ( $i = 0; $i < 5 && $taken && ! $member; $i++ ) {
+		usleep( 200000 );
+		$member = jlife_auth_is_in_group( $user_id, $group );
+	}
+	if ( $member ) {
 		wp_safe_redirect( jlife_auth_group_url( (int) $group['id'] ) );
 		exit;
 	}
@@ -1288,7 +1295,7 @@ function jlife_auth_consent_body( $error = '', $pending = null ) {
 		. '<form method="post">' . wp_nonce_field( 'jlife_auth_consent', '_jlife_auth', true, false )
 		. '<input type="hidden" name="step" value="agree">' . $field . '<input type="hidden" name="redirect_to" value="' . esc_attr( jlife_auth_redirect_target() ) . '">'
 		. '<label><input type="checkbox" name="agree" value="1" required> ' . esc_html__( 'I am 13 or older, and I agree to take part on these terms.', 'jlife-auth' ) . '</label>'
-		. '<button type="submit">' . esc_html( $pending ? __( 'Join the group', 'jlife-auth' ) : __( 'Start the Marathon', 'jlife-auth' ) ) . '</button>' . $skip . '</form>';
+		. '<button type="submit">' . esc_html( $pending ? __( 'Join the group', 'jlife-auth' ) : __( 'Start the Marathon', 'jlife-auth' ) ) . '</button>' . $skip . '</form>' . jlife_auth_send_once_script();
 }
 
 add_action( 'template_redirect', 'jlife_auth_route' );

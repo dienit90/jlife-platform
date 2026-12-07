@@ -368,7 +368,11 @@ function jlife_auth_pending_join( $user_id ) {
  */
 function jlife_auth_claim_pending_join( $user_id, $shown ) {
 	$pending = jlife_auth_pending_join( $user_id );
-	if ( ! $pending || ! hash_equals( $pending['id'], (string) $shown ) || ! delete_transient( jlife_auth_pending_join_key( $user_id ) ) ) {
+	if ( ! $pending || ! hash_equals( $pending['id'], (string) $shown ) ) {
+		return null;
+	}
+	if ( ! delete_transient( jlife_auth_pending_join_key( $user_id ) ) ) {
+		wp_cache_delete( '_transient_' . jlife_auth_pending_join_key( $user_id ), 'options' ); // Another request took it: forget the copy read above.
 		return null;
 	}
 	return $pending;
