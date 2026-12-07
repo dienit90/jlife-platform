@@ -464,7 +464,7 @@ function jlife_challenges_handle_left_reply_post( $user_id ) {
  * A stored UTC time in the site's date and time format, with an explicit offset.
  * The site timezone is a display fallback, not the participant's scoring zone.
  *
- * @param string $utc MySQL DATETIME in UTC.
+ * @param mixed $utc MySQL DATETIME in UTC; non-string values are rejected.
  * @return string
  */
 function jlife_challenges_feed_time( $utc ) {
