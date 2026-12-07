@@ -242,30 +242,6 @@ function jlife_auth_box( $text, $kind = 'jl-err' ) {
 }
 
 /**
- * The join details of a code that is waiting, as the join form's fields, so a
- * "Send a new code" from a join keeps them. Empty for a sign-in (or nothing waiting).
- *
- * @param string $email Normalized email.
- * @return array
- */
-function jlife_auth_pending_join_fields( $email ) {
-	$state = '' === $email ? false : get_transient( jlife_auth_code_key( jlife_auth_normalize_email( $email ) ) );
-	if ( ! is_array( $state ) || 'join' !== ( $state['purpose'] ?? '' ) || ! is_array( $state['payload'] ?? null ) ) {
-		return array();
-	}
-	$p = $state['payload'];
-	return array(
-		'mode'        => (string) ( $p['mode'] ?? '' ),
-		'invite_code' => (string) ( $p['invite_code'] ?? '' ),
-		'group_name'  => (string) ( $p['group_name'] ?? '' ),
-		'first_name'  => (string) ( $p['first_name'] ?? '' ),
-		'age_band'    => (string) ( $p['age_band'] ?? '' ),
-		'locale'      => (string) ( $p['locale'] ?? '' ),
-		'reminders'   => ! empty( $p['reminders'] ) ? '1' : '',
-	);
-}
-
-/**
  * The join keys carried between the code page, its forms and the join work.
  *
  * @return string[]
@@ -332,14 +308,11 @@ function jlife_auth_resend_form( $email, $join ) {
  *
  * @param string $email  Email the code went to.
  * @param string $error  Error message.
- * @param array  $join   Join form fields to keep for "Send a new code" (else read from the waiting code).
+ * @param array  $join   Join form fields this request sent, to keep for "Send a new code"; empty for a sign-in.
  * @param string $notice Status line, e.g. after a resend.
  * @return string
  */
 function jlife_auth_code_form( $email, $error = '', $join = array(), $notice = '' ) {
-	if ( empty( $join ) ) {
-		$join = jlife_auth_pending_join_fields( $email );
-	}
 	return '<h1>' . esc_html__( 'Check your email', 'jlife-auth' ) . '</h1>'
 		/* translators: %s: email address. */
 		. '<p>' . esc_html( sprintf( __( 'If %s can sign in, we just sent it a 6-digit verification code.', 'jlife-auth' ), $email ) ) . '</p>'
@@ -955,7 +928,7 @@ function jlife_auth_page_join() {
 		} else {
 			$sent = jlife_auth_start_join( $in, jlife_auth_ip() );
 			if ( ! is_wp_error( $sent ) ) {
-				jlife_auth_send_page( __( 'Join', 'jlife-auth' ), jlife_auth_code_form( jlife_auth_normalize_email( $in['email'] ) ) );
+				jlife_auth_send_page( __( 'Join', 'jlife-auth' ), jlife_auth_code_form( jlife_auth_normalize_email( $in['email'] ), '', $in ) );
 			}
 			$error = $sent->get_error_message();
 		}
