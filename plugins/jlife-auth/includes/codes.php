@@ -7,7 +7,9 @@
  * - Requests are rate-limited per email address and per IP address.
  * - No account enumeration: requesting a code answers the same way whether
  *   or not the address belongs to an account.
- * - The email contains the code only, never a sign-in link.
+ * - The email has a "Continue signing in" button (#323). It only reopens the
+ *   code screen, in any browser, for 60 minutes: it never signs anyone in, and
+ *   opening it changes nothing. The code is always required.
  * - Codes are for participant accounts only (see eligibility.php).
  *
  * @package jlife-auth
@@ -16,6 +18,7 @@
 defined( 'ABSPATH' ) || exit;
 
 const JLIFE_AUTH_CODE_TTL        = 600; // 10 minutes.
+const JLIFE_AUTH_RESUME_TTL      = 3600; // 60 minutes: the email's button, and the details behind it.
 const JLIFE_AUTH_MAX_ATTEMPTS    = 5;
 const JLIFE_AUTH_EMAIL_LIMIT     = 3; // Codes per email per window.
 const JLIFE_AUTH_EMAIL_WINDOW    = 900; // 15 minutes.
@@ -55,6 +58,79 @@ function jlife_auth_hash( $value ) {
  */
 function jlife_auth_code_key( $email ) {
 	return JLIFE_AUTH_CODE_KEY_PREFIX . substr( jlife_auth_hash( 'code|' . $email ), 0, 40 );
+}
+
+/**
+ * Keyed hash of a resume token. Only this is stored, never the token.
+ *
+ * @param string $token Token from the email's button.
+ * @return string
+ */
+function jlife_auth_resume_hash( $token ) {
+	return jlife_auth_hash( 'resume|' . $token );
+}
+
+/**
+ * Transient key that leads from a resume token to the email address.
+ *
+ * @param string $hash jlife_auth_resume_hash().
+ * @return string
+ */
+function jlife_auth_resume_key( $hash ) {
+	return 'jlife_auth_resume_' . substr( $hash, 0, 40 );
+}
+
+/**
+ * Transient key for one code's wrong guesses. Kept apart from the code itself,
+ * so a wrong guess that lands late can never bring a used code back.
+ *
+ * @param array $state Pending record.
+ * @return string
+ */
+function jlife_auth_tries_key( $state ) {
+	return 'jlife_auth_tries_' . substr( jlife_auth_hash( 'tries|' . ( $state['resume'] ?? $state['hash'] ) ), 0, 40 );
+}
+
+/**
+ * Can this pending record's code still be entered (not expired, not guessed out)?
+ *
+ * @param array $state Pending record.
+ * @return bool
+ */
+function jlife_auth_code_is_live( $state ) {
+	return $state['expires'] >= time() && (int) get_transient( jlife_auth_tries_key( $state ) ) < JLIFE_AUTH_MAX_ATTEMPTS;
+}
+
+/**
+ * What a resume link leads to. Reads only. A link works only with the code of
+ * its own email, and the newest email wins.
+ *
+ * @param string $token Token from the address or form.
+ * @return array { status: live|expired|older|gone, email: string, state: array } `expired` means the code is, not the link.
+ */
+function jlife_auth_resume_lookup( $token ) {
+	$out = array(
+		'status' => 'gone',
+		'email'  => '',
+		'state'  => array(),
+	);
+	if ( 1 !== preg_match( '/^[a-f0-9]{64}$/', (string) $token ) ) {
+		return $out;
+	}
+	$hash  = jlife_auth_resume_hash( $token );
+	$email = get_transient( jlife_auth_resume_key( $hash ) );
+	$state = is_string( $email ) ? get_transient( jlife_auth_code_key( $email ) ) : false;
+	if ( ! is_array( $state ) ) {
+		return $out;
+	}
+	$out['email'] = $email;
+	if ( ! hash_equals( (string) ( $state['resume'] ?? '' ), $hash ) ) {
+		$out['status'] = 'older';
+		return $out;
+	}
+	$out['state']  = $state;
+	$out['status'] = jlife_auth_code_is_live( $state ) ? 'live' : 'expired';
+	return $out;
 }
 
 /**
@@ -224,35 +300,30 @@ function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(
 		return true;
 	}
 
-	$code = sprintf( '%06d', random_int( 0, 999999 ) );
+	$code   = sprintf( '%06d', random_int( 0, 999999 ) );
+	$token  = bin2hex( random_bytes( 32 ) );
+	$resume = jlife_auth_resume_hash( $token );
 	set_transient(
 		jlife_auth_code_key( $email ),
 		array(
-			'hash'     => jlife_auth_hash( 'otp|' . $email . '|' . $code ),
-			'expires'  => time() + JLIFE_AUTH_CODE_TTL,
-			'attempts' => 0,
-			'purpose'  => $purpose,
-			'payload'  => $payload,
+			'hash'    => jlife_auth_hash( 'otp|' . $email . '|' . $code ),
+			'expires' => time() + JLIFE_AUTH_CODE_TTL,
+			'resume'  => $resume,
+			'purpose' => $purpose,
+			'payload' => $payload,
 		),
-		JLIFE_AUTH_CODE_TTL
+		JLIFE_AUTH_RESUME_TTL
 	);
+	set_transient( jlife_auth_resume_key( $resume ), $email, JLIFE_AUTH_RESUME_TTL );
 
 	// The email is in the language the person chose on the form (D13), else the page's.
-	list( $subject, $body ) = jlife_auth_in_locale(
+	$message = jlife_auth_in_locale(
 		(string) ( $payload['locale'] ?? '' ),
-		static function () use ( $code ) {
-			return array(
-				/* translators: %s: site name. */
-				sprintf( __( 'Your %s verification code', 'jlife-auth' ), wp_specialchars_decode( apply_filters( 'jlife_auth_email_site_name', get_bloginfo( 'name' ) ), ENT_QUOTES ) ),
-				sprintf(
-					/* translators: %s: 6-digit code. */
-					__( "Your 6-digit verification code is: %s\n\nIt works once and expires in 10 minutes.\nIf you did not ask for it, you can ignore this email.", 'jlife-auth' ),
-					$code
-				),
-			);
+		static function () use ( $code, $token, $purpose, $payload ) {
+			return jlife_auth_code_message( $code, $token, 'join' === $purpose ? jlife_auth_join_mode( (string) ( $payload['mode'] ?? '' ) ) : 'signin' );
 		}
 	);
-	if ( ! wp_mail( $email, $subject, $body ) ) {
+	if ( ! jlife_auth_send_code_mail( $email, $message ) ) {
 		// The participant sees the same answer either way (no enumeration);
 		// organizers find delivery problems in the server log.
 		error_log( 'jlife-auth: sign-in code email could not be sent.' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operational signal, no personal data.
@@ -261,13 +332,100 @@ function jlife_auth_request_code( $email, $purpose = 'signin', $payload = array(
 }
 
 /**
- * Check a code. Single use; void after too many wrong guesses or expiry.
+ * The site's name as emails and the code page give it (LATOC).
+ *
+ * @return string Plain text.
+ */
+function jlife_auth_site_name() {
+	return wp_specialchars_decode( apply_filters( 'jlife_auth_email_site_name', get_bloginfo( 'name' ) ), ENT_QUOTES );
+}
+
+/**
+ * The code email, in the language in effect. Its first line says what the code
+ * is for. Nothing the requester typed (a name, a group name) is ever in it,
+ * because the requester may not be the person who owns the address.
+ *
+ * @param string $code  6-digit code.
+ * @param string $token Resume token.
+ * @param string $kind  signin|invite|solo|start|wait.
+ * @return array { subject, text, html }
+ */
+function jlife_auth_code_message( $code, $token, $kind ) {
+	$site  = jlife_auth_site_name();
+	$kinds = array(
+		/* translators: %s: site name. */
+		'signin' => __( "You're signing in to %s.", 'jlife-auth' ),
+		/* translators: %s: site name. */
+		'invite' => __( "You're joining a group on %s.", 'jlife-auth' ),
+		/* translators: %s: site name. */
+		'solo'   => __( "You're joining %s to read on your own.", 'jlife-auth' ),
+		/* translators: %s: site name. */
+		'start'  => __( "You're starting a group on %s.", 'jlife-auth' ),
+		/* translators: %s: site name. */
+		'wait'   => __( "You're signing up on %s to start Dec 20.", 'jlife-auth' ),
+	);
+	$vi    = 0 === strpos( determine_locale(), 'vi' );
+	$url   = add_query_arg(
+		array(
+			'resume' => $token,
+			'lang'   => $vi ? 'vi' : 'en',
+		),
+		home_url( '/signin/' )
+	);
+	$what  = sprintf( $kinds[ $kind ], $site );
+	$label = __( 'Your 6-digit verification code:', 'jlife-auth' );
+	$tap   = __( 'Copy the code, then tap:', 'jlife-auth' );
+	/* translators: %s: site name. */
+	$button = sprintf( __( 'Continue signing in to %s', 'jlife-auth' ), $site );
+	$once   = sprintf(
+		/* translators: %d: minutes the code lasts. */
+		__( 'The code works once and expires in %d minutes. If you have more than one email, use the newest.', 'jlife-auth' ),
+		(int) ( JLIFE_AUTH_CODE_TTL / MINUTE_IN_SECONDS )
+	);
+	$ignore = __( "Didn't ask for this? Ignore this email and don't share the code.", 'jlife-auth' );
+	return array(
+		/* translators: %s: site name. */
+		'subject' => sprintf( __( 'Your %s verification code', 'jlife-auth' ), $site ),
+		'text'    => "{$what}\n\n{$label} {$code}\n\n{$tap}\n{$button}:\n{$url}\n\n{$once}\n{$ignore}\n",
+		'html'    => '<!doctype html><html lang="' . ( $vi ? 'vi' : 'en' ) . '"><body style="margin:0;padding:20px;font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#222">' . "\n"
+			. '<p>' . esc_html( $what ) . "</p>\n"
+			. '<p>' . esc_html( $label ) . '<br><strong style="font-size:28px;letter-spacing:4px">' . esc_html( $code ) . "</strong></p>\n"
+			. '<p>' . esc_html( $tap ) . "</p>\n"
+			. '<p><a href="' . esc_url( $url ) . '" style="display:inline-block;padding:14px 20px;border-radius:8px;background:#2b5cab;color:#fff;text-decoration:none;font-weight:bold">' . esc_html( $button ) . "</a></p>\n"
+			. '<p>' . esc_html( $once ) . '<br>' . esc_html( $ignore ) . "</p>\n</body></html>",
+	);
+}
+
+/**
+ * Send the code email as HTML with a plain-text part, like the reminders.
+ *
+ * @param string $email   Recipient.
+ * @param array  $message jlife_auth_code_message().
+ * @return bool
+ */
+function jlife_auth_send_code_mail( $email, $message ) {
+	$alt = static function ( $mailer ) use ( $message ) {
+		$mailer->AltBody = $message['text']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer's property.
+	};
+	add_action( 'phpmailer_init', $alt, 5 );
+	try {
+		return wp_mail( $email, $message['subject'], $message['html'], array( 'Content-Type: text/html; charset=UTF-8' ) );
+	} finally {
+		remove_action( 'phpmailer_init', $alt, 5 );
+	}
+}
+
+/**
+ * Check a code. Single use; void after too many wrong guesses or expiry. The
+ * record of an unusable code is kept, so its email's button can still offer a
+ * new one.
  *
  * @param string $email Email address.
  * @param string $code  Code as typed.
+ * @param string $token Resume token, when the code was entered from the email's button: only that email's code counts.
  * @return array|WP_Error { purpose, payload } on success.
  */
-function jlife_auth_check_code( $email, $code ) {
+function jlife_auth_check_code( $email, $code, $token = '' ) {
 	$email   = jlife_auth_normalize_email( $email );
 	$invalid = new WP_Error( 'jlife_auth_code', __( 'That verification code is not valid. Please check it or ask for a new one.', 'jlife-auth' ) );
 	if ( '' === $email ) {
@@ -275,17 +433,23 @@ function jlife_auth_check_code( $email, $code ) {
 	}
 	$key   = jlife_auth_code_key( $email );
 	$state = get_transient( $key );
-	if ( ! is_array( $state ) || $state['expires'] < time() || $state['attempts'] >= JLIFE_AUTH_MAX_ATTEMPTS ) {
-		delete_transient( $key );
+	if ( ! is_array( $state ) || ! jlife_auth_code_is_live( $state ) ) {
 		return $invalid;
+	}
+	if ( '' !== $token && ! hash_equals( (string) ( $state['resume'] ?? '' ), jlife_auth_resume_hash( $token ) ) ) {
+		return $invalid; // A newer email was sent; this is not a guess at its code.
 	}
 	$code = preg_replace( '/\D/', '', (string) $code );
 	if ( ! hash_equals( $state['hash'], jlife_auth_hash( 'otp|' . $email . '|' . $code ) ) ) {
-		++$state['attempts'];
-		set_transient( $key, $state, max( 1, $state['expires'] - time() ) );
+		$tries = jlife_auth_tries_key( $state );
+		set_transient( $tries, (int) get_transient( $tries ) + 1, JLIFE_AUTH_CODE_TTL );
 		return $invalid;
 	}
-	delete_transient( $key );
+	// The claim: only one request's delete succeeds, so two at once never both use the code.
+	if ( ! delete_transient( $key ) ) {
+		return $invalid;
+	}
+	delete_transient( jlife_auth_resume_key( (string) ( $state['resume'] ?? '' ) ) );
 	return array(
 		'purpose' => $state['purpose'],
 		'payload' => $state['payload'],

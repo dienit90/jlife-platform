@@ -98,7 +98,7 @@ class Test_Start_Mode extends WP_UnitTestCase {
 	}
 
 	/**
-	 * An adult starts a group from /join: after the emailed code they are signed up as its starter, with a code to share.
+	 * An adult starts a group from /join: after the emailed code and the confirm step they are signed up as its starter, with a code to share.
 	 */
 	public function test_an_adult_starts_a_group_from_join() {
 		$this->assertSame( 'start', jlife_auth_join_mode( 'start' ) );
@@ -106,13 +106,17 @@ class Test_Start_Mode extends WP_UnitTestCase {
 		$r = jlife_auth_complete( 'starter@example.test', $this->last_code() );
 		$this->assertSame( 'join', $r['purpose'] );
 		$this->assertSame( '', $r['notice'] );
-		$this->assertSame( 'Friday friends', $r['started']['name'] );
-		$this->assertMatchesRegularExpression( '/^[A-Z2-9]{8}$/', $r['started']['invite_code'] );
+		$this->assertSame( array(), jlife_challenges_user_enrollments( $r['user_id'] ), 'nothing is made before they confirm' );
+		$done    = jlife_auth_test_make_join( $r['user_id'] );
+		$started = $done['started'];
+		$this->assertSame( '', $done['notice'] );
+		$this->assertSame( 'Friday friends', $started['name'] );
+		$this->assertMatchesRegularExpression( '/^[A-Z2-9]{8}$/', $started['invite_code'] );
 
-		$this->assertSame( array( (int) $r['started']['id'] ), $this->groups_of( $r['user_id'] ) );
-		$this->assertTrue( jlife_challenges_is_group_starter( $r['user_id'], $r['started']['id'] ) );
+		$this->assertSame( array( (int) $started['id'] ), $this->groups_of( $r['user_id'] ) );
+		$this->assertTrue( jlife_challenges_is_group_starter( $r['user_id'], $started['id'] ) );
 		$this->assertSame( 'adult', jlife_challenges_get_enrollment( $this->campaign, $r['user_id'] )['age_band'] );
-		$this->assertSame( (int) $r['started']['id'], (int) jlife_challenges_group_for_invite( $r['started']['invite_code'] )['id'] );
+		$this->assertSame( (int) $started['id'], (int) jlife_challenges_group_for_invite( $started['invite_code'] )['id'] );
 	}
 
 	/**
@@ -141,10 +145,28 @@ class Test_Start_Mode extends WP_UnitTestCase {
 		$this->assertTrue( jlife_auth_start_join( $this->input( array( 'email' => 'teen@example.test' ) ) ), 'the form claims adult' );
 		$r = jlife_auth_complete( 'teen@example.test', $this->last_code() );
 		$this->assertSame( $minor, $r['user_id'], 'they can still sign in' );
-		$this->assertArrayNotHasKey( 'started', $r );
-		$this->assertNotSame( '', $r['notice'], 'and are told they cannot start a group' );
+		$this->assertNull( jlife_auth_pending_join( $minor ), 'nothing is saved to confirm' );
+		$this->assertStringContainsString( 'Only adults (18 or older) can start a group.', $r['notice'], 'and are told they cannot start a group' );
 		$this->assertSame( array(), $this->groups_of( $minor ) );
 		$this->assertSame( 'minor', jlife_challenges_get_enrollment( $this->campaign, $minor )['age_band'], 'the stored age band is untouched' );
+	}
+
+	/**
+	 * A minor with no enrollment now (removed, or waiting for Dec 20) is refused too, and is not enrolled by trying.
+	 */
+	public function test_a_stored_minor_is_not_enrolled_by_trying_to_start() {
+		$minor = self::factory()->user->create(
+			array(
+				'role'       => 'subscriber',
+				'user_email' => 'teen@example.test',
+			)
+		);
+		jlife_challenges_set_waiting_for_official( $minor, 'minor' );
+		jlife_auth_start_join( $this->input( array( 'email' => 'teen@example.test' ) ) );
+		$r = jlife_auth_complete( 'teen@example.test', $this->last_code() );
+		$this->assertSame( 'jlife_minor_cannot_start', $r['notice_code'] );
+		$this->assertNull( jlife_auth_pending_join( $minor ) );
+		$this->assertSame( array(), jlife_challenges_user_enrollments( $minor ) );
 	}
 
 	/**
@@ -185,8 +207,9 @@ class Test_Start_Mode extends WP_UnitTestCase {
 		$this->assertTrue( jlife_auth_start_join( $this->input( array( 'email' => 'full@example.test' ) ) ) );
 		$r = jlife_auth_complete( 'full@example.test', $this->last_code() );
 		$this->assertSame( $user, $r['user_id'] );
-		$this->assertNotSame( '', $r['notice'] );
-		$this->assertArrayNotHasKey( 'started', $r );
+		$done = jlife_auth_test_make_join( $user );
+		$this->assertNotSame( '', $done['notice'] );
+		$this->assertNull( $done['started'] );
 		$this->assertCount( 3, $this->groups_of( $user ) );
 		$this->assertSame( $before, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . jlife_challenges_table( 'groups' ) ) ); // phpcs:ignore WordPress.DB
 	}
@@ -208,6 +231,7 @@ class Test_Start_Mode extends WP_UnitTestCase {
 		);
 		jlife_auth_start_join( $input + array( 'invite_code' => $groups['One']['invite_code'] ) );
 		$user = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
+		$this->assertSame( '', jlife_auth_test_confirm_join( $user ) );
 
 		// Already a member.
 		jlife_auth_start_join( $input + array( 'invite_code' => $groups['One']['invite_code'] ) );
@@ -222,8 +246,9 @@ class Test_Start_Mode extends WP_UnitTestCase {
 		jlife_challenges_join_with_code( $user, $groups['Two']['invite_code'], 'adult' );
 		jlife_challenges_join_with_code( $user, $groups['Three']['invite_code'], 'adult' );
 		jlife_auth_start_join( $input + array( 'invite_code' => $groups['Four']['invite_code'] ) );
-		$full = jlife_auth_complete( 'reader@example.test', $this->last_code() );
-		$this->assertSame( 'jlife_group_limit', $full['notice_code'] );
+		jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$full = array( 'notice' => jlife_auth_test_confirm_join( $user ) );
+		$this->assertSame( jlife_challenges_group_limit_error()->get_error_message(), $full['notice'] );
 		$this->assertStringContainsString( esc_html( $full['notice'] ), jlife_auth_join_result_html( $full, home_url( '/today/' ) ) );
 	}
 
@@ -232,7 +257,7 @@ class Test_Start_Mode extends WP_UnitTestCase {
 	 */
 	public function test_the_started_group_page_shows_the_code_and_link() {
 		jlife_auth_start_join( $this->input() );
-		$r    = jlife_auth_complete( 'starter@example.test', $this->last_code() );
+		$r    = jlife_auth_test_make_join( jlife_auth_complete( 'starter@example.test', $this->last_code() )['user_id'] );
 		$html = jlife_auth_join_result_html( $r, home_url( '/consent/' ) );
 		$code = $r['started']['invite_code'];
 		$this->assertStringContainsString( $code, $html );

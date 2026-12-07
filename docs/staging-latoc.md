@@ -302,6 +302,15 @@ all draw on it, as does any other site sending through the same Brevo account.
 - **Rule of thumb:** 300 minus the opted-in count is roughly what is left for
   codes. At 200 opted in, that is about 100. Allow more than one code per sign-up.
 
+**"Continue signing in" button (#323):** the code email is HTML with a plain-text
+part, and its button holds a token that lasts 60 minutes and cannot sign anyone in
+without the code. The host's access log and Brevo (which may rewrite links) can
+see it. On QA, a link that opens in a different browser asks for the site password
+again; that is not part of the real journey. Solo, start and invitation sign-ups are
+made only when the person confirms after the code, so someone who stops at the
+consent page has an account but no enrollment. The confirm step uses the database's
+`GET_LOCK`; if the host does not allow it, joins still happen only once.
+
 **Per-IP code limit (#323 D2):** 30 per hour; 3 per email per 15 minutes. Raise
 it **only on an event day** (many people signing up on one Wi-Fi), after checking
 the day's remaining quota in Brevo. Run on the server (`wp` means the WP-CLI call

@@ -116,7 +116,7 @@ class Test_Signin extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The email carries a 6-digit code and no sign-in link; storage holds only a hash.
+	 * The email carries a 6-digit code; storage holds only a hash.
 	 */
 	public function test_code_email_and_storage() {
 		self::factory()->user->create( array( 'user_email' => 'member@example.test' ) );
@@ -125,8 +125,7 @@ class Test_Signin extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '/^\d{6}$/', $code );
 		$sent = $this->sent();
 		$body = end( $sent )['body'];
-		$this->assertStringNotContainsString( 'http', $body, 'no sign-in link in the email' );
-		$this->assertStringContainsString( 'Your 6-digit verification code is: ' . $code, $body, 'the email names the verification code' );
+		$this->assertStringContainsString( 'Your 6-digit verification code: ' . $code, $body, 'the email names the verification code' );
 		$this->assertStringEndsWith( ' verification code', end( $sent )['subject'] );
 		$stored = get_transient( jlife_auth_code_key( 'member@example.test' ) );
 		$this->assertStringNotContainsString( $code, wp_json_encode( $stored ), 'only a hash is stored' );
@@ -379,12 +378,13 @@ class Test_Signin extends WP_UnitTestCase {
 		$this->assertSame( 'Linh', $user->first_name );
 		$this->assertSame( array( 'subscriber' ), $user->roles );
 		$this->assertSame( 'vi', get_user_meta( $r['user_id'], 'locale', true ) );
-		$e = jlife_challenges_get_enrollment( $this->campaign, $r['user_id'] );
-		$this->assertSame( 'minor', $e['age_band'] );
 		$this->assertTrue( jlife_auth_needs_consent( $r['user_id'] ) );
+		$this->assertNull( jlife_challenges_get_enrollment( $this->campaign, $r['user_id'] ), 'not enrolled before consent' );
 
 		jlife_auth_record_consent( $r['user_id'] );
 		$this->assertFalse( jlife_auth_needs_consent( $r['user_id'] ) );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
+		$this->assertSame( 'minor', jlife_challenges_get_enrollment( $this->campaign, $r['user_id'] )['age_band'] );
 		$this->assertSame( JLIFE_AUTH_CONSENT_VERSION, jlife_challenges_get_enrollment( $this->campaign, $r['user_id'] )['consent_version'] );
 	}
 
@@ -406,6 +406,7 @@ class Test_Signin extends WP_UnitTestCase {
 		jlife_auth_start_join( $this->join_input() );
 		$r = jlife_auth_complete( 'newcomer@example.test', $this->last_code() );
 		$this->assertSame( $uid, $r['user_id'] );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $uid ) );
 		jlife_auth_start_join( $this->join_input() );
 		$again = jlife_auth_complete( 'newcomer@example.test', $this->last_code() );
 		$this->assertSame( $uid, $again['user_id'] );
