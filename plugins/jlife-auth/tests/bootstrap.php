@@ -31,3 +31,15 @@ tests_add_filter(
 );
 
 require "{$_tests_dir}/includes/bootstrap.php";
+
+/**
+ * Confirm a person's saved invitation join, as the consent and /join/ forms do.
+ *
+ * @param int $user_id Participant.
+ * @return string|null Why they are not in the group, '' when they are, null when nothing was saved.
+ */
+function jlife_auth_test_confirm_join( $user_id ) {
+	$pending = jlife_auth_pending_join( $user_id );
+	$pending = $pending ? jlife_auth_claim_pending_join( $user_id, $pending['id'] ) : null;
+	return $pending ? jlife_auth_make_pending_join( $user_id, $pending ) : null;
+}

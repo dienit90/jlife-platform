@@ -714,7 +714,7 @@ class Test_Vietnamese extends WP_UnitTestCase {
 			)
 		);
 		$sent = tests_retrieve_phpmailer_instance()->mock_sent;
-		$this->assertStringContainsString( 'Mã số xác nhận gồm 6 chữ số của bạn là', end( $sent )['body'] );
+		$this->assertStringContainsString( 'Mã số xác nhận gồm 6 chữ số của bạn:', end( $sent )['body'] );
 		$this->assertStringContainsString( 'Mã số xác nhận', end( $sent )['subject'] );
 		$this->assertSame( 'en_US', determine_locale(), 'the page language is put back' );
 	}

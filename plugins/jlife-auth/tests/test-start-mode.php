@@ -208,6 +208,7 @@ class Test_Start_Mode extends WP_UnitTestCase {
 		);
 		jlife_auth_start_join( $input + array( 'invite_code' => $groups['One']['invite_code'] ) );
 		$user = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
+		$this->assertSame( '', jlife_auth_test_confirm_join( $user ) );
 
 		// Already a member.
 		jlife_auth_start_join( $input + array( 'invite_code' => $groups['One']['invite_code'] ) );
@@ -222,8 +223,9 @@ class Test_Start_Mode extends WP_UnitTestCase {
 		jlife_challenges_join_with_code( $user, $groups['Two']['invite_code'], 'adult' );
 		jlife_challenges_join_with_code( $user, $groups['Three']['invite_code'], 'adult' );
 		jlife_auth_start_join( $input + array( 'invite_code' => $groups['Four']['invite_code'] ) );
-		$full = jlife_auth_complete( 'reader@example.test', $this->last_code() );
-		$this->assertSame( 'jlife_group_limit', $full['notice_code'] );
+		jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$full = array( 'notice' => jlife_auth_test_confirm_join( $user ) );
+		$this->assertSame( jlife_challenges_group_limit_error()->get_error_message(), $full['notice'] );
 		$this->assertStringContainsString( esc_html( $full['notice'] ), jlife_auth_join_result_html( $full, home_url( '/today/' ) ) );
 	}
 

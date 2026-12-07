@@ -191,6 +191,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 		$this->assertSame( 'jlife_invite_invalid', jlife_auth_start_join( $this->input( array( 'invite_code' => 'WRONG123' ) ) )->get_error_code() );
 		$this->assertTrue( jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['One']['invite_code'] ) ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
 		$this->assertSame( array( (int) $this->groups['One']['id'] ), $this->groups_of( $r['user_id'] ) );
 	}
 
@@ -332,10 +333,12 @@ class Test_Join_Modes extends WP_UnitTestCase {
 		remove_filter( 'determine_locale', $force, 99 );
 		jlife_auth_refresh_translations();
 
-		// Someone enrolled only in the Marathon is not consenting to the pilot.
+		// Someone joining or enrolled only in the Marathon is not consenting to the pilot.
 		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['One']['invite_code'] ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
 		wp_set_current_user( $r['user_id'] );
+		$this->assertStringNotContainsString( $en, html_entity_decode( jlife_auth_consent_body( '', jlife_auth_pending_join( $r['user_id'] ) ), ENT_QUOTES ), 'about to join a Marathon group' );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
 		$this->assertStringNotContainsString( $en, $text(), 'enrolled in the Marathon only' );
 		remove_filter( 'jlife_challenges_now', $now );
 	}
@@ -442,6 +445,8 @@ class Test_Join_Modes extends WP_UnitTestCase {
 			)
 		);
 		$a = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
+		$this->assertNull( jlife_challenges_reminder_pref( $a, $this->campaign ), 'no choice is stored before the join is confirmed' );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $a ) );
 		$this->assertSame( 'en_US', jlife_challenges_reminder_pref( $a, $this->campaign )['locale'] );
 
 		jlife_auth_start_join(
@@ -469,7 +474,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['Two']['invite_code'] ) ) );
 		$again = jlife_auth_complete( 'reader@example.test', $this->last_code() );
 		$this->assertSame( $solo, $again['user_id'] );
-		$this->assertSame( '', $again['notice'] );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $solo ) );
 		$this->assertSame( array( (int) $this->groups['Two']['id'] ), $this->groups_of( $solo ) );
 		$this->assertSame( $e1['id'], jlife_challenges_get_enrollment( $this->campaign, $solo )['id'], 'one enrollment' );
 	}
@@ -482,17 +487,18 @@ class Test_Join_Modes extends WP_UnitTestCase {
 		update_option( 'jlife_challenges_max_groups', 3 ); // Written for 3; the site default is 4 (#284).
 		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['One']['invite_code'] ) ) );
 		$user = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
+		$this->assertSame( '', jlife_auth_test_confirm_join( $user ) );
 
 		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['Two']['invite_code'] ) ) );
-		$second = jlife_auth_complete( 'reader@example.test', $this->last_code() );
-		$this->assertSame( '', $second['notice'] );
+		jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $user ) );
 		$this->assertIsInt( jlife_challenges_join_with_code( $user, $this->groups['Three']['invite_code'], 'adult' ) );
 		$this->assertCount( 3, $this->groups_of( $user ) );
 
 		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['Four']['invite_code'] ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
 		$this->assertSame( $user, $r['user_id'], 'still signed in as themselves' );
-		$this->assertNotSame( '', $r['notice'], 'tells them they are already in 3 groups' );
+		$this->assertSame( jlife_challenges_group_limit_error()->get_error_message(), jlife_auth_test_confirm_join( $user ), 'tells them they are already in 3 groups' );
 		$this->assertCount( 3, $this->groups_of( $user ) );
 		$this->assertNotContains( (int) $this->groups['Four']['id'], $this->groups_of( $user ) );
 	}

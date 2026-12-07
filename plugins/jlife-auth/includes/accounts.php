@@ -12,6 +12,8 @@
  *   join (D19). Under-13s cannot join.
  * - Language (English / Tiếng Việt) is chosen at join and stored as the
  *   user's WordPress locale (D13).
+ * - An invitation join waits, saved for the signed-in person, until they
+ *   confirm the group they are shown (#323); see jlife_auth_pending_join().
  * - Consent is accepted once per wording version (D15) and recorded on the
  *   user and on each active enrollment.
  *
@@ -44,6 +46,11 @@ function jlife_auth_join_mode( $raw ) {
 }
 
 /**
+ * How long an invitation join waits for the person to confirm it, in seconds.
+ */
+const JLIFE_AUTH_PENDING_JOIN_TTL = 3600;
+
+/**
  * Is "I'll start Dec 20" offered right now (#178)? Only while the pilot is what
  * new people join: the join rule's pick is the pilot campaign. Before it and
  * after Dec 14 everyone joins the one campaign that is open, so there is
@@ -60,18 +67,23 @@ function jlife_auth_wait_offered() {
 }
 
 /**
- * Is this consent for the pilot (#186)? The campaign is the person's current one;
- * for someone not enrolled anywhere, the one new people join.
+ * Is this consent for the pilot (#186)? The campaign is the one of the group the
+ * person is about to join, else their current one; for someone not enrolled
+ * anywhere, the one new people join.
  *
- * @param int $user_id Participant (0 = nobody).
+ * @param int $user_id     Participant (0 = nobody).
+ * @param int $campaign_id Campaign of the group being joined, or 0.
  * @return bool
  */
-function jlife_auth_consent_is_for_pilot( $user_id ) {
+function jlife_auth_consent_is_for_pilot( $user_id, $campaign_id = 0 ) {
 	if ( ! function_exists( 'jlife_challenges_participant_campaign' ) || ! function_exists( 'jlife_challenges_is_pilot_campaign' ) ) {
 		return false;
 	}
 	$current  = jlife_challenges_participant_campaign( $user_id );
 	$campaign = $current ? $current['campaign'] : jlife_challenges_open_campaign();
+	if ( $campaign_id > 0 ) {
+		$campaign = jlife_challenges_get_campaign( $campaign_id );
+	}
 	return $campaign && jlife_challenges_is_pilot_campaign( $campaign );
 }
 
@@ -200,12 +212,16 @@ function jlife_auth_create_participant( $email, $payload ) {
  * Finish sign-in or join after the code is checked. Does not set cookies
  * (see jlife_auth_log_in) so it can be tested directly.
  *
+ * An invitation join is only saved here (`pending`): the person first sees which
+ * group it is, because someone else may have typed their address into the form.
+ *
  * @param string $email Email address.
  * @param string $code  Code as typed.
- * @return array|WP_Error { user_id, purpose, notice, notice_code, started?, waiting? } `waiting` is true after "I'll start Dec 20"; `started` is { id, invite_code, name } when a group was just started; `notice` explains a join that did not happen (the person is still signed in).
+ * @param string $token Resume token, when the code was entered from the email's button.
+ * @return array|WP_Error { user_id, purpose, notice, notice_code, pending?, group_id?, started?, waiting? } `group_id` is the invitation's group when the person is already in it; `waiting` is true after "I'll start Dec 20"; `started` is { id, invite_code, name } when a group was just started; `notice` explains a join that did not happen (the person is still signed in).
  */
-function jlife_auth_complete( $email, $code ) {
-	$checked = jlife_auth_check_code( $email, $code );
+function jlife_auth_complete( $email, $code, $token = '' ) {
+	$checked = jlife_auth_check_code( $email, $code, $token );
 	if ( is_wp_error( $checked ) ) {
 		return $checked;
 	}
@@ -226,9 +242,27 @@ function jlife_auth_complete( $email, $code ) {
 	}
 
 	$payload = (array) $checked['payload'];
+	$group   = null;
+	if ( 'invite' === jlife_auth_join_mode( (string) ( $payload['mode'] ?? '' ) ) ) {
+		$group = jlife_challenges_joinable_group_for_invite( (string) $payload['invite_code'] );
+		if ( ! $group ) {
+			// Replaced or expired since the form was sent: refused before an account is made.
+			return new WP_Error( 'jlife_invite_invalid', __( 'That group invitation code is not valid. Please ask your group for a new one.', 'jlife-auth' ) );
+		}
+	}
 	$user_id = $user ? (int) $user->ID : jlife_auth_create_participant( $email, $payload );
 	if ( is_wp_error( $user_id ) ) {
 		return $user_id;
+	}
+	if ( $group && ! jlife_auth_is_in_group( $user_id, $group ) ) {
+		jlife_auth_save_pending_join( $user_id, $payload, $group );
+		return array(
+			'user_id'     => $user_id,
+			'purpose'     => 'join',
+			'notice'      => '',
+			'notice_code' => '',
+			'pending'     => true,
+		);
 	}
 	// Messages from the join work are written in the person's own language (D13): their account's, else the one chosen on the form.
 	$chosen = $user ? (string) get_user_meta( $user_id, 'locale', true ) : (string) ( $payload['locale'] ?? '' );
@@ -247,6 +281,9 @@ function jlife_auth_complete( $email, $code ) {
 		'notice'      => $done['notice'],
 		'notice_code' => $done['notice_code'],
 	);
+	if ( $group ) {
+		$result['group_id'] = (int) $group['id'];
+	}
 	if ( $done['started'] ) {
 		$result['started'] = $done['started'];
 	}
@@ -254,6 +291,108 @@ function jlife_auth_complete( $email, $code ) {
 		$result['waiting'] = true;
 	}
 	return $result;
+}
+
+/**
+ * Is the person an active member of this group?
+ *
+ * @param int   $user_id Participant.
+ * @param array $group   Group row.
+ * @return bool
+ */
+function jlife_auth_is_in_group( $user_id, $group ) {
+	$ids = array_column( jlife_challenges_active_memberships( (int) $group['campaign_id'], $user_id ), 'group_id' );
+	return in_array( (int) $group['id'], array_map( 'intval', $ids ), true );
+}
+
+/**
+ * Transient key for a person's saved invitation join.
+ *
+ * @param int $user_id Participant.
+ * @return string
+ */
+function jlife_auth_pending_join_key( $user_id ) {
+	return 'jlife_auth_pending_join_' . (int) $user_id;
+}
+
+/**
+ * Save an invitation join until the person confirms it. A newer one replaces it.
+ *
+ * @param int   $user_id Participant whose email was just verified.
+ * @param array $payload Join details from the code request.
+ * @param array $group   Group row the invitation opens.
+ */
+function jlife_auth_save_pending_join( $user_id, $payload, $group ) {
+	set_transient(
+		jlife_auth_pending_join_key( $user_id ),
+		array(
+			// The group and a random part: a form carries this, so it can only confirm what it showed.
+			'id'       => (int) $group['id'] . '-' . bin2hex( random_bytes( 16 ) ),
+			'group_id' => (int) $group['id'],
+			'payload'  => $payload,
+		),
+		JLIFE_AUTH_PENDING_JOIN_TTL
+	);
+}
+
+/**
+ * The person's saved invitation join, while its invitation still opens that
+ * group and they are not in it yet.
+ *
+ * @param int $user_id Signed-in participant.
+ * @return array|null { id: string, payload: array, group: array }
+ */
+function jlife_auth_pending_join( $user_id ) {
+	$saved = $user_id > 0 && jlife_auth_email_code_allowed( $user_id ) ? get_transient( jlife_auth_pending_join_key( $user_id ) ) : false;
+	if ( ! is_array( $saved ) ) {
+		return null;
+	}
+	$group = jlife_challenges_joinable_group_for_invite( (string) $saved['payload']['invite_code'] );
+	if ( ! $group || (int) $group['id'] !== $saved['group_id'] || jlife_auth_is_in_group( $user_id, $group ) ) {
+		return null;
+	}
+	return array(
+		'id'      => $saved['id'],
+		'payload' => $saved['payload'],
+		'group'   => $group,
+	);
+}
+
+/**
+ * Take the saved join a form showed, to make it or to drop it. Only one request
+ * can; anything replaced, used or expired since the form was shown gives null.
+ *
+ * @param int    $user_id Signed-in participant.
+ * @param string $shown   The `id` the form carried.
+ * @return array|null As jlife_auth_pending_join().
+ */
+function jlife_auth_claim_pending_join( $user_id, $shown ) {
+	$pending = jlife_auth_pending_join( $user_id );
+	if ( ! $pending || ! hash_equals( $pending['id'], (string) $shown ) || ! delete_transient( jlife_auth_pending_join_key( $user_id ) ) ) {
+		return null;
+	}
+	return $pending;
+}
+
+/**
+ * Make a confirmed join. Every rule is checked again by the join itself, and a
+ * stored age band wins over the one typed on the form.
+ *
+ * @param int   $user_id Signed-in participant.
+ * @param array $pending jlife_auth_claim_pending_join().
+ * @return string Why the person is not in the group, or '' when they are.
+ */
+function jlife_auth_make_pending_join( $user_id, $pending ) {
+	$payload = $pending['payload'];
+	$band    = jlife_auth_stored_age_band( $user_id );
+	if ( '' !== $band ) {
+		$payload['age_band'] = $band;
+	}
+	$done = jlife_auth_do_join( $user_id, $payload );
+	if ( is_wp_error( $done['error'] ) ) {
+		return $done['error']->get_error_message();
+	}
+	return 'jlife_already_enrolled' === $done['notice_code'] ? '' : $done['notice'];
 }
 
 /**
