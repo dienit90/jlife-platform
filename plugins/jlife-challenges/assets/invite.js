@@ -47,21 +47,26 @@
 				try {
 					p = navigator.share(data);
 				} catch (e) {
-					failed();
+					failed(e);
 					return;
 				}
 				if (p && p.catch) {
 					p.catch(function (err) {
-						if (!err || err.name !== 'AbortError') { failed(); }
+						if (!err || err.name !== 'AbortError') { failed(err); }
 					});
 				}
 			};
 			shareBtn.hidden = false;
 			shareBtn.addEventListener('click', function () { share(showCopy); });
 			if (icon) {
+				var tapped = 0;
 				icon.addEventListener('click', function (event) {
 					event.preventDefault();
-					share(function () {
+					/* A double tap: the sheet is already opening, so leave the page where it is. */
+					var again = Date.now() - tapped < 1500;
+					tapped = Date.now();
+					share(function (err) {
+						if (again && err && err.name === 'InvalidStateError') { return; }
 						showCopy();
 						goToSection();
 					});

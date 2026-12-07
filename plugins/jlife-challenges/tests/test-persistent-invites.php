@@ -755,6 +755,26 @@ class Test_Persistent_Invites extends Jlife_Challenges_TestCase {
 	}
 
 	/**
+	 * A member opening ?g=ID&confirm=reset gets their ordinary My Group page, not the replacement confirm page,
+	 * and the code stays as it was.
+	 */
+	public function test_a_member_gets_no_reset_confirm_page() {
+		$u = $this->adult();
+		$r = jlife_challenges_start_group( $u, 'Mine' );
+		$m = $this->adult();
+		$this->assertIsInt( jlife_challenges_join_with_code( $m, $r['invite_code'], 'adult' ) );
+		$before = $this->invitation( $r['id'] );
+
+		$view = jlife_challenges_group_view( $m, $r['id'] );
+		$this->assertFalse( jlife_challenges_group_wants_confirm( $view, 'reset' ) );
+		$this->assertTrue( jlife_challenges_group_wants_confirm( $view, 'leave' ), 'leaving stays open to members' );
+		$this->assertStringNotContainsString( 'name="jl_reset_token"', jlife_challenges_group_body( $view ) );
+		$this->assertTrue( jlife_challenges_group_wants_confirm( jlife_challenges_group_view( $u, $r['id'] ), 'reset' ), 'the starter does' );
+		$this->assertFalse( jlife_challenges_group_wants_confirm( jlife_challenges_group_view( $this->u['a'], $r['id'] ), 'reset' ), 'not their group' );
+		$this->assertSame( $before, $this->invitation( $r['id'] ) );
+	}
+
+	/**
 	 * Key absent: the confirmed reset still shows the code once (no redirect), and a reload does not rotate again.
 	 */
 	public function test_key_absent_reset_shows_once_and_reload_does_not_rotate() {

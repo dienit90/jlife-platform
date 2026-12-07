@@ -900,6 +900,19 @@ function jlife_challenges_handle_manage_post( $user_id ) {
 }
 
 /**
+ * Does /group?confirm=... get an "are you sure" page? Leaving: any member.
+ * A new invitation code: the group's starter only (#372 changed who can share
+ * a code, not who can replace it).
+ *
+ * @param array  $view    Group view.
+ * @param string $confirm The requested confirmation.
+ * @return bool
+ */
+function jlife_challenges_group_wants_confirm( $view, $confirm ) {
+	return 'ok' === $view['state'] && ( 'leave' === $confirm || ( 'reset' === $confirm && 'starter' === $view['role'] ) );
+}
+
+/**
  * /group, or /group?g=ID for one of several groups.
  */
 function jlife_challenges_screen_group() {
@@ -941,7 +954,7 @@ function jlife_challenges_screen_group() {
 		}
 		unset( $post );
 	}
-	if ( 'ok' === $view['state'] && ( 'leave' === $confirm || ( 'reset' === $confirm && 'starter' === $view['role'] ) ) ) {
+	if ( jlife_challenges_group_wants_confirm( $view, $confirm ) ) {
 		jlife_challenges_send_page( __( 'My Group', 'jlife-challenges' ), jlife_challenges_group_confirm( $view, $confirm ), 'group' );
 	}
 	$starting = isset( $_POST['jl_group_action'] ) && 'start' === sanitize_key( wp_unslash( $_POST['jl_group_action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the nonce was checked in the handler above.
