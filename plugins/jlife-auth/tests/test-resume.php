@@ -834,11 +834,14 @@ class Test_Resume extends WP_UnitTestCase {
 		$mail  = $this->mail();
 		$key   = jlife_auth_code_key( 'linh@example.test' );
 		$inner = null;
-		$race  = static function () use ( &$race, &$inner, $key, $mail ) {
-			remove_action( "delete_transient_{$key}", $race );
+		$hook  = 'pre_transient_' . jlife_auth_tries_key( get_transient( $key ) );
+		$race  = static function ( $pre ) use ( &$race, &$inner, $hook, $mail ) {
+			// Runs after the outer check has read the record.
+			remove_filter( $hook, $race );
 			$inner = jlife_auth_check_code( 'linh@example.test', $mail['code'] );
+			return $pre;
 		};
-		add_action( "delete_transient_{$key}", $race );
+		add_filter( $hook, $race );
 		$outer = jlife_auth_check_code( 'linh@example.test', $mail['code'] );
 		$this->assertIsArray( $inner );
 		$this->assertWPError( $outer );
@@ -904,5 +907,55 @@ class Test_Resume extends WP_UnitTestCase {
 		wp_set_current_user( $this->returning() );
 		$html = jlife_auth_consent_body( 'Something to correct.' );
 		$this->assertLessThan( strpos( $html, '<ul>' ), strpos( $html, 'Something to correct.' ) );
+	}
+
+	/**
+	 * A new code is sent while the older one is being checked: the older one is refused and
+	 * the newest works.
+	 */
+	public function test_a_code_replaced_while_it_is_checked_is_refused() {
+		$old  = $this->ask();
+		$hook = 'pre_transient_' . jlife_auth_tries_key( get_transient( jlife_auth_code_key( 'linh@example.test' ) ) );
+		$new  = null;
+		$send = function ( $pre ) use ( &$send, &$new, $old, $hook ) {
+			// Runs after the check has read the older record.
+			remove_filter( $hook, $send );
+			$new = $this->ask( 'Grace Beta' );
+			// The hardest case: both emails happen to carry the same six digits.
+			$key           = jlife_auth_code_key( 'linh@example.test' );
+			$state         = get_transient( $key );
+			$state['hash'] = jlife_auth_hash( 'otp|linh@example.test|' . $old['code'] );
+			set_transient( $key, $state, 60 );
+			$new['code'] = $old['code'];
+			return $pre;
+		};
+		add_filter( $hook, $send );
+		$this->assertWPError( jlife_auth_complete( 'linh@example.test', $old['code'] ) );
+		$this->assertFalse( get_user_by( 'email', 'linh@example.test' ) );
+		$this->assertSame( 'live', jlife_auth_resume_lookup( $new['token'] )['status'] );
+		$done = jlife_auth_complete( 'linh@example.test', $new['code'], $new['token'] );
+		$this->assertSame( 'Grace Beta', jlife_auth_pending_join( $done['user_id'] )['group']['name'] );
+	}
+
+	/**
+	 * The older code is used just before a new one is saved, by a request that had already
+	 * read the older record: the new code still works.
+	 */
+	public function test_a_new_code_is_kept_when_the_older_one_was_just_used() {
+		$old = $this->ask();
+		$key = jlife_auth_code_key( 'linh@example.test' );
+		$use = function ( $value ) use ( &$use, $old, $key ) {
+			remove_filter( "pre_set_transient_{$key}", $use );
+			$read = get_option( "_transient_{$key}" );
+			$this->assertIsArray( jlife_auth_complete( 'linh@example.test', $old['code'] ) );
+			wp_cache_set( "_transient_{$key}", $read, 'options' ); // What the new-code request had read.
+			return $value;
+		};
+		add_filter( "pre_set_transient_{$key}", $use );
+		$new = $this->ask( 'Grace Beta' );
+		wp_cache_delete( "_transient_{$key}", 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+		$this->assertSame( 'live', jlife_auth_resume_lookup( $new['token'] )['status'] );
+		$this->assertIsArray( jlife_auth_complete( 'linh@example.test', $new['code'], $new['token'] ) );
 	}
 }

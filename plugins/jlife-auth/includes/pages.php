@@ -1396,9 +1396,11 @@ function jlife_auth_consent_body( $error = '', $pending = null, $typed = array()
 	);
 	$skip  = $pending && 'solo' !== $pending['mode'] ? $parts['skip'] : ''; // Solo has no group to leave out.
 
-	return '<h1>' . esc_html__( 'Before you start', 'jlife-auth' ) . '</h1>' . jlife_auth_box( $error ) . $parts['line'] . '<ul>' . $list . '</ul>' . $summary
+	// Name and age come before the terms, next to what they are for and to any message about them.
+	return '<h1>' . esc_html__( 'Before you start', 'jlife-auth' ) . '</h1>' . jlife_auth_box( $error ) . $parts['line']
 		. '<form method="post">' . wp_nonce_field( 'jlife_auth_consent', '_jlife_auth', true, false )
 		. '<input type="hidden" name="step" value="agree">' . $parts['fields'] . '<input type="hidden" name="redirect_to" value="' . esc_attr( jlife_auth_redirect_target() ) . '">'
+		. '<ul>' . $list . '</ul>' . $summary
 		. '<label><input type="checkbox" name="agree" value="1"' . checked( ! empty( $typed['agree'] ), true, false ) . ' required> ' . esc_html__( 'I am 13 or older, and I agree to take part on these terms.', 'jlife-auth' ) . '</label>'
 		. '<button type="submit">' . esc_html( $parts['button'] ) . '</button>' . $skip . '</form>' . jlife_auth_send_once_script();
 }
