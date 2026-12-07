@@ -617,7 +617,7 @@ class Test_Join_Signed_In extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'name="email"', $page );
 		$this->assertStringNotContainsString( 'value="signed_in"', $page );
 
-		// The form's journey, unchanged: an emailed code, then the enrollment with no group.
+		// The form's journey: an emailed code, the confirm step, then the enrollment with no group.
 		$this->assertTrue(
 			jlife_auth_start_join(
 				array(
@@ -631,6 +631,7 @@ class Test_Join_Signed_In extends WP_UnitTestCase {
 		);
 		$r = jlife_auth_complete( 'linh@example.test', $this->last_code() );
 		$this->assertSame( $me, $r['user_id'] );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $me ) );
 		$this->assertSame( 'active', jlife_challenges_get_enrollment( $this->pilot, $me )['status'] );
 		$this->assertSame( array(), $this->groups_of( $me ) );
 	}
@@ -698,6 +699,7 @@ class Test_Join_Signed_In extends WP_UnitTestCase {
 			)
 		);
 		jlife_auth_complete( 'linh@example.test', $this->last_code() );
+		$this->assertNull( jlife_auth_pending_join( $me ), 'already enrolled: nothing to confirm' );
 		$this->assertCount( 1, jlife_challenges_user_enrollments( $me ) );
 		$this->assertSame( 'minor', jlife_challenges_get_enrollment( $this->pilot, $me )['age_band'], 'an active enrollment keeps its band' );
 	}

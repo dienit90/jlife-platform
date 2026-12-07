@@ -106,12 +106,14 @@ class Test_Join_Modes extends WP_UnitTestCase {
 	}
 
 	/**
-	 * "Read on my own" needs no code: the account and a group-less enrollment are made after the emailed code.
+	 * "Read on my own" needs no code: the account and a group-less enrollment are made after the emailed code and the confirm step.
 	 */
 	public function test_solo_join_needs_no_invite_code() {
 		$this->assertTrue( jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
 		$this->assertSame( 'join', $r['purpose'] );
+		$this->assertNull( jlife_challenges_get_enrollment( $this->campaign, $r['user_id'] ), 'not enrolled before they confirm' );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
 
 		$e = jlife_challenges_get_enrollment( $this->campaign, $r['user_id'] );
 		$this->assertSame( 'active', $e['status'] );
@@ -136,10 +138,11 @@ class Test_Join_Modes extends WP_UnitTestCase {
 			)
 		);
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
-		$this->assertSame( 'minor', jlife_challenges_get_enrollment( $this->campaign, $r['user_id'] )['age_band'] );
 		$this->assertTrue( jlife_auth_needs_consent( $r['user_id'] ) );
 		jlife_auth_record_consent( $r['user_id'] );
 		$this->assertFalse( jlife_auth_needs_consent( $r['user_id'] ) );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
+		$this->assertSame( 'minor', jlife_challenges_get_enrollment( $this->campaign, $r['user_id'] )['age_band'] );
 		$this->assertSame( JLIFE_AUTH_CONSENT_VERSION, jlife_challenges_get_enrollment( $this->campaign, $r['user_id'] )['consent_version'] );
 	}
 
@@ -191,6 +194,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 		$this->assertSame( 'jlife_invite_invalid', jlife_auth_start_join( $this->input( array( 'invite_code' => 'WRONG123' ) ) )->get_error_code() );
 		$this->assertTrue( jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['One']['invite_code'] ) ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
 		$this->assertSame( array( (int) $this->groups['One']['id'] ), $this->groups_of( $r['user_id'] ) );
 	}
 
@@ -209,6 +213,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 			)
 		);
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
 		$this->assertSame( array(), $this->groups_of( $r['user_id'] ) );
 	}
 
@@ -230,6 +235,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 	public function test_older_consent_version_is_asked_again() {
 		jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
 		jlife_auth_record_consent( $r['user_id'] );
 		$this->assertFalse( jlife_auth_needs_consent( $r['user_id'] ) );
 
@@ -266,6 +272,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 		};
 		jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
 		jlife_auth_record_consent( $r['user_id'] );
 		$this->assertSame( 0, $count( 'consent_superseded' ), 'a first acceptance writes none' );
 
@@ -332,10 +339,12 @@ class Test_Join_Modes extends WP_UnitTestCase {
 		remove_filter( 'determine_locale', $force, 99 );
 		jlife_auth_refresh_translations();
 
-		// Someone enrolled only in the Marathon is not consenting to the pilot.
+		// Someone joining or enrolled only in the Marathon is not consenting to the pilot.
 		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['One']['invite_code'] ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
 		wp_set_current_user( $r['user_id'] );
+		$this->assertStringNotContainsString( $en, html_entity_decode( jlife_auth_consent_body( '', jlife_auth_pending_join( $r['user_id'] ) ), ENT_QUOTES ), 'about to join a Marathon group' );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
 		$this->assertStringNotContainsString( $en, $text(), 'enrolled in the Marathon only' );
 		remove_filter( 'jlife_challenges_now', $now );
 	}
@@ -390,6 +399,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 				)
 			);
 			$id = jlife_auth_complete( $email, $this->last_code() )['user_id'];
+			$this->assertSame( '', jlife_auth_test_confirm_join( $id ) );
 			jlife_auth_record_consent( $id );
 			$pref = jlife_challenges_reminder_pref( $id, $this->campaign );
 			if ( $live ) {
@@ -407,6 +417,7 @@ class Test_Join_Modes extends WP_UnitTestCase {
 	public function test_join_reminder_box_opts_in_only_when_ticked() {
 		jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) );
 		$plain = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
+		$this->assertSame( '', jlife_auth_test_confirm_join( $plain ) );
 		$this->assertNull( jlife_challenges_reminder_pref( $plain, $this->campaign ), 'unticked: no row' );
 		$this->assertSame( array(), jlife_challenges_reminder_recipients( $this->campaign ) );
 
@@ -421,7 +432,8 @@ class Test_Join_Modes extends WP_UnitTestCase {
 			)
 		);
 		$ticked = jlife_auth_complete( 'ticked@example.test', $this->last_code() )['user_id'];
-		$pref   = jlife_challenges_reminder_pref( $ticked, $this->campaign );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $ticked ) );
+		$pref = jlife_challenges_reminder_pref( $ticked, $this->campaign );
 		$this->assertNotEmpty( $pref['opted_in'] );
 		$this->assertSame( 'vi', $pref['locale'] );
 		$this->assertSame( array(), jlife_challenges_reminder_recipients( $this->campaign ), 'not before the consent step' );
@@ -442,6 +454,8 @@ class Test_Join_Modes extends WP_UnitTestCase {
 			)
 		);
 		$a = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
+		$this->assertNull( jlife_challenges_reminder_pref( $a, $this->campaign ), 'no choice is stored before the join is confirmed' );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $a ) );
 		$this->assertSame( 'en_US', jlife_challenges_reminder_pref( $a, $this->campaign )['locale'] );
 
 		jlife_auth_start_join(
@@ -455,7 +469,36 @@ class Test_Join_Modes extends WP_UnitTestCase {
 			)
 		);
 		$b = jlife_auth_complete( 'starter@example.test', $this->last_code() )['user_id'];
+		$this->assertSame( '', jlife_auth_test_confirm_join( $b ) );
 		$this->assertTrue( jlife_challenges_reminder_is_on( jlife_challenges_reminder_pref( $b, $this->campaign ) ) );
+	}
+
+	/**
+	 * Someone already enrolled keeps their reminder choice, whatever the form's box said:
+	 * none, off, or on in their own language.
+	 */
+	public function test_reminder_box_is_ignored_for_someone_already_enrolled() {
+		jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) );
+		$me = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
+		$this->assertSame( '', jlife_auth_test_confirm_join( $me ) );
+		$again = function ( $extra ) use ( $me ) {
+			delete_transient( 'jlife_auth_rl_' . substr( jlife_auth_hash( 'rl|email|reader@example.test' ), 0, 40 ) );
+			$this->assertTrue( jlife_auth_start_join( $this->input( $extra + array( 'reminders' => '1' ) ) ) );
+			return jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		};
+
+		$again( array( 'mode' => 'solo' ) );
+		$this->assertNull( jlife_challenges_reminder_pref( $me, $this->campaign ), 'no choice stays no choice' );
+
+		jlife_challenges_set_reminder( $me, $me, $this->campaign, true, 'vi' );
+		$again( array( 'mode' => 'solo' ) );
+		$this->assertSame( 'vi', jlife_challenges_reminder_pref( $me, $this->campaign )['locale'], 'on stays on, in their language' );
+
+		jlife_challenges_set_reminder( $me, $me, $this->campaign, false, 'vi' );
+		$this->assertTrue( $again( array( 'invite_code' => $this->groups['One']['invite_code'] ) )['pending'] );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $me ) );
+		$this->assertSame( array( (int) $this->groups['One']['id'] ), $this->groups_of( $me ) );
+		$this->assertFalse( jlife_challenges_reminder_is_on( jlife_challenges_reminder_pref( $me, $this->campaign ) ), 'off stays off after joining a group' );
 	}
 
 	/**
@@ -464,12 +507,13 @@ class Test_Join_Modes extends WP_UnitTestCase {
 	public function test_solo_reader_joins_a_group_later_with_a_code() {
 		jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) );
 		$solo = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
-		$e1   = jlife_challenges_get_enrollment( $this->campaign, $solo );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $solo ) );
+		$e1 = jlife_challenges_get_enrollment( $this->campaign, $solo );
 
 		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['Two']['invite_code'] ) ) );
 		$again = jlife_auth_complete( 'reader@example.test', $this->last_code() );
 		$this->assertSame( $solo, $again['user_id'] );
-		$this->assertSame( '', $again['notice'] );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $solo ) );
 		$this->assertSame( array( (int) $this->groups['Two']['id'] ), $this->groups_of( $solo ) );
 		$this->assertSame( $e1['id'], jlife_challenges_get_enrollment( $this->campaign, $solo )['id'], 'one enrollment' );
 	}
@@ -482,17 +526,18 @@ class Test_Join_Modes extends WP_UnitTestCase {
 		update_option( 'jlife_challenges_max_groups', 3 ); // Written for 3; the site default is 4 (#284).
 		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['One']['invite_code'] ) ) );
 		$user = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
+		$this->assertSame( '', jlife_auth_test_confirm_join( $user ) );
 
 		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['Two']['invite_code'] ) ) );
-		$second = jlife_auth_complete( 'reader@example.test', $this->last_code() );
-		$this->assertSame( '', $second['notice'] );
+		jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $user ) );
 		$this->assertIsInt( jlife_challenges_join_with_code( $user, $this->groups['Three']['invite_code'], 'adult' ) );
 		$this->assertCount( 3, $this->groups_of( $user ) );
 
 		jlife_auth_start_join( $this->input( array( 'invite_code' => $this->groups['Four']['invite_code'] ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
 		$this->assertSame( $user, $r['user_id'], 'still signed in as themselves' );
-		$this->assertNotSame( '', $r['notice'], 'tells them they are already in 3 groups' );
+		$this->assertSame( jlife_challenges_group_limit_error()->get_error_message(), jlife_auth_test_confirm_join( $user ), 'tells them they are already in 3 groups' );
 		$this->assertCount( 3, $this->groups_of( $user ) );
 		$this->assertNotContains( (int) $this->groups['Four']['id'], $this->groups_of( $user ) );
 	}

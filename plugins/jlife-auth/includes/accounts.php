@@ -12,6 +12,8 @@
  *   join (D19). Under-13s cannot join.
  * - Language (English / Tiếng Việt) is chosen at join and stored as the
  *   user's WordPress locale (D13).
+ * - Each of the three waits, saved for the signed-in person, until they confirm
+ *   what they are shown (#323); see jlife_auth_pending_join().
  * - Consent is accepted once per wording version (D15) and recorded on the
  *   user and on each active enrollment.
  *
@@ -44,6 +46,11 @@ function jlife_auth_join_mode( $raw ) {
 }
 
 /**
+ * How long a join waits for the person to confirm it, in seconds.
+ */
+const JLIFE_AUTH_PENDING_JOIN_TTL = 3600;
+
+/**
  * Is "I'll start Dec 20" offered right now (#178)? Only while the pilot is what
  * new people join: the join rule's pick is the pilot campaign. Before it and
  * after Dec 14 everyone joins the one campaign that is open, so there is
@@ -60,18 +67,23 @@ function jlife_auth_wait_offered() {
 }
 
 /**
- * Is this consent for the pilot (#186)? The campaign is the person's current one;
- * for someone not enrolled anywhere, the one new people join.
+ * Is this consent for the pilot (#186)? The campaign is the one the person is
+ * about to join, else their current one; for someone not enrolled
+ * anywhere, the one new people join.
  *
- * @param int $user_id Participant (0 = nobody).
+ * @param int $user_id     Participant (0 = nobody).
+ * @param int $campaign_id Campaign being joined, or 0.
  * @return bool
  */
-function jlife_auth_consent_is_for_pilot( $user_id ) {
+function jlife_auth_consent_is_for_pilot( $user_id, $campaign_id = 0 ) {
 	if ( ! function_exists( 'jlife_challenges_participant_campaign' ) || ! function_exists( 'jlife_challenges_is_pilot_campaign' ) ) {
 		return false;
 	}
 	$current  = jlife_challenges_participant_campaign( $user_id );
 	$campaign = $current ? $current['campaign'] : jlife_challenges_open_campaign();
+	if ( $campaign_id > 0 ) {
+		$campaign = jlife_challenges_get_campaign( $campaign_id );
+	}
 	return $campaign && jlife_challenges_is_pilot_campaign( $campaign );
 }
 
@@ -90,23 +102,43 @@ const JLIFE_AUTH_SOFT_JOIN_ERRORS = array(
 );
 
 /**
- * Validate join details and send a join code.
+ * What is wrong with a person's name and age for a way in, if anything.
  *
- * @param array  $input { email, first_name, invite_code, group_name, age_band (adult|minor), locale, mode (invite|solo|start|wait), reminders (truthy = the unticked-by-default box was ticked) }.
- * @param string $ip    Requester IP.
- * @return true|WP_Error
+ * @param string $first First name.
+ * @param string $band  Age band.
+ * @param string $mode  invite|solo|start|wait.
+ * @return WP_Error|null
  */
-function jlife_auth_start_join( $input, $ip = '' ) {
-	$first = sanitize_text_field( (string) ( $input['first_name'] ?? '' ) );
-	$band  = (string) ( $input['age_band'] ?? '' );
-	$loc   = (string) ( $input['locale'] ?? 'en_US' );
-	$code  = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) ( $input['invite_code'] ?? '' ) ) );
-	$mode  = jlife_auth_join_mode( (string) ( $input['mode'] ?? '' ) );
+function jlife_auth_details_error( $first, $band, $mode ) {
 	if ( '' === $first ) {
 		return new WP_Error( 'jlife_auth_name', __( 'Please enter your first name.', 'jlife-auth' ) );
 	}
 	if ( ! in_array( $band, array( 'adult', 'minor' ), true ) ) {
 		return new WP_Error( 'jlife_auth_age', __( 'Please choose your age group. J-Life is for ages 13 and up.', 'jlife-auth' ) );
+	}
+	if ( 'start' === $mode && 'adult' !== $band ) {
+		return new WP_Error( 'jlife_auth_minor_cannot_start', __( 'Only adults (18 or older) can start a group. You can join a group with an invitation code, or read on your own.', 'jlife-auth' ) );
+	}
+	return null;
+}
+
+/**
+ * Validate join details and send a join code.
+ *
+ * @param array  $input { email, first_name, invite_code, group_name, age_band (adult|minor), locale, mode (invite|solo|start|wait), reminders (truthy = the unticked-by-default box was ticked) }.
+ * @param string $ip    Requester IP.
+ * @param bool   $once  As jlife_auth_request_code().
+ * @return true|WP_Error
+ */
+function jlife_auth_start_join( $input, $ip = '', $once = false ) {
+	$first = sanitize_text_field( (string) ( $input['first_name'] ?? '' ) );
+	$band  = (string) ( $input['age_band'] ?? '' );
+	$loc   = (string) ( $input['locale'] ?? 'en_US' );
+	$code  = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) ( $input['invite_code'] ?? '' ) ) );
+	$mode  = jlife_auth_join_mode( (string) ( $input['mode'] ?? '' ) );
+	$wrong = jlife_auth_details_error( $first, $band, $mode ); // The age is checked again, on the stored band, when a group is made.
+	if ( $wrong ) {
+		return $wrong;
 	}
 	if ( ! array_key_exists( $loc, JLIFE_AUTH_LOCALES ) ) {
 		$loc = 'en_US';
@@ -129,10 +161,6 @@ function jlife_auth_start_join( $input, $ip = '' ) {
 			return new WP_Error( 'jlife_auth_wait_closed', __( 'That choice is no longer offered. You can join the Marathon now instead.', 'jlife-auth' ) );
 		}
 	} elseif ( 'start' === $mode ) {
-		// Adults only. This is checked again, on the stored age band, when the group is made.
-		if ( 'adult' !== $band ) {
-			return new WP_Error( 'jlife_auth_minor_cannot_start', __( 'Only adults (18 or older) can start a group. You can join a group with an invitation code, or read on your own.', 'jlife-auth' ) );
-		}
 		$group_name = jlife_challenges_clean_group_name( (string) ( $input['group_name'] ?? '' ) );
 		if ( is_wp_error( $group_name ) ) {
 			return $group_name;
@@ -154,7 +182,8 @@ function jlife_auth_start_join( $input, $ip = '' ) {
 			// The box is only offered in saved Live mode (#189); a crafted post outside it opts in nobody.
 			'reminders'   => ( 'wait' !== $mode && jlife_auth_reminder_optin_offered() && ! empty( $input['reminders'] ) ) ? 1 : 0,
 		),
-		$ip
+		$ip,
+		$once
 	);
 }
 
@@ -200,12 +229,17 @@ function jlife_auth_create_participant( $email, $payload ) {
  * Finish sign-in or join after the code is checked. Does not set cookies
  * (see jlife_auth_log_in) so it can be tested directly.
  *
+ * An invitation, solo or start join is only saved here (`pending`): the person
+ * first sees what it is, because someone else may have typed their address into
+ * the form.
+ *
  * @param string $email Email address.
  * @param string $code  Code as typed.
- * @return array|WP_Error { user_id, purpose, notice, notice_code, started?, waiting? } `waiting` is true after "I'll start Dec 20"; `started` is { id, invite_code, name } when a group was just started; `notice` explains a join that did not happen (the person is still signed in).
+ * @param string $token Resume token, when the code was entered from the email's button.
+ * @return array|WP_Error { user_id, purpose, notice, notice_code, redirect_to?, pending?, group_id?, waiting? } `redirect_to` is where a sign-in was going (validate it before use); `group_id` is the invitation's group when the person is already in it; `waiting` is true after "I'll start Dec 20"; `notice` explains a join that did not happen (the person is still signed in).
  */
-function jlife_auth_complete( $email, $code ) {
-	$checked = jlife_auth_check_code( $email, $code );
+function jlife_auth_complete( $email, $code, $token = '' ) {
+	$checked = jlife_auth_check_code( $email, $code, $token );
 	if ( is_wp_error( $checked ) ) {
 		return $checked;
 	}
@@ -222,20 +256,56 @@ function jlife_auth_complete( $email, $code ) {
 			'purpose'     => 'signin',
 			'notice'      => '',
 			'notice_code' => '',
+			'redirect_to' => (string) ( $checked['payload']['redirect_to'] ?? '' ),
 		) : new WP_Error( 'jlife_auth_code', __( 'That verification code is not valid. Please check it or ask for a new one.', 'jlife-auth' ) );
 	}
 
-	$payload = (array) $checked['payload'];
+	$payload  = (array) $checked['payload'];
+	$mode     = jlife_auth_join_mode( (string) ( $payload['mode'] ?? '' ) );
+	$group    = null;
+	$campaign = null;
+	if ( 'invite' === $mode ) {
+		$group = jlife_challenges_joinable_group_for_invite( (string) $payload['invite_code'] );
+		if ( ! $group ) {
+			// Replaced or expired since the form was sent: refused before an account is made.
+			return new WP_Error( 'jlife_invite_invalid', __( 'That group invitation code is not valid. Please ask your group for a new one.', 'jlife-auth' ) );
+		}
+	} elseif ( 'wait' !== $mode ) {
+		$campaign = jlife_challenges_open_campaign();
+		if ( ! $campaign ) {
+			return new WP_Error( 'jlife_auth_no_campaign', __( 'There is no Marathon open to join right now. Please try again later.', 'jlife-auth' ) );
+		}
+		$payload['campaign_id'] = (int) $campaign['id'];
+	}
 	$user_id = $user ? (int) $user->ID : jlife_auth_create_participant( $email, $payload );
 	if ( is_wp_error( $user_id ) ) {
 		return $user_id;
+	}
+	delete_transient( jlife_auth_pending_join_key( $user_id ) ); // The newest choice replaces one that was never confirmed.
+	$minor   = 'start' === $mode && 'minor' === jlife_auth_stored_age_band( $user_id );
+	$already = ( $group && jlife_auth_is_in_group( $user_id, $group ) )
+		|| ( 'solo' === $mode && $campaign && jlife_challenges_active_enrollment( (int) $campaign['id'], $user_id ) );
+	if ( 'wait' !== $mode && ! $minor && ! $already ) {
+		// Even if the save fails, nothing is joined without the confirmation.
+		jlife_auth_save_pending_join( $user_id, $payload, $group );
+		return array(
+			'user_id'     => $user_id,
+			'purpose'     => 'join',
+			'notice'      => '',
+			'notice_code' => '',
+			'pending'     => true,
+		);
 	}
 	// Messages from the join work are written in the person's own language (D13): their account's, else the one chosen on the form.
 	$chosen = $user ? (string) get_user_meta( $user_id, 'locale', true ) : (string) ( $payload['locale'] ?? '' );
 	$done   = jlife_auth_in_locale(
 		$chosen,
-		static function () use ( $user_id, $payload ) {
-			return jlife_auth_do_join( $user_id, $payload );
+		static function () use ( $user_id, $payload, $minor ) {
+			return $minor ? array(
+				'error'       => null,
+				'notice'      => jlife_auth_details_error( (string) $payload['first_name'], 'minor', 'start' )->get_error_message(),
+				'notice_code' => 'jlife_minor_cannot_start',
+			) : jlife_auth_do_join( $user_id, $payload );
 		}
 	);
 	if ( is_wp_error( $done['error'] ) ) {
@@ -247,13 +317,195 @@ function jlife_auth_complete( $email, $code ) {
 		'notice'      => $done['notice'],
 		'notice_code' => $done['notice_code'],
 	);
-	if ( $done['started'] ) {
-		$result['started'] = $done['started'];
+	if ( $group ) {
+		$result['group_id'] = (int) $group['id'];
 	}
 	if ( ! empty( $done['waiting'] ) ) {
 		$result['waiting'] = true;
 	}
 	return $result;
+}
+
+/**
+ * Is the person an active member of this group?
+ *
+ * @param int   $user_id Participant.
+ * @param array $group   Group row.
+ * @return bool
+ */
+function jlife_auth_is_in_group( $user_id, $group ) {
+	$ids = array_column( jlife_challenges_active_memberships( (int) $group['campaign_id'], $user_id ), 'group_id' );
+	return in_array( (int) $group['id'], array_map( 'intval', $ids ), true );
+}
+
+/**
+ * Transient key for a person's saved join.
+ *
+ * @param int $user_id Participant.
+ * @return string
+ */
+function jlife_auth_pending_join_key( $user_id ) {
+	return 'jlife_auth_pending_join_' . (int) $user_id;
+}
+
+/**
+ * Save a join until the person confirms it. A newer one replaces it.
+ *
+ * @param int        $user_id Participant whose email was just verified.
+ * @param array      $payload Join details from the code request.
+ * @param array|null $group   Group row the invitation opens; null for solo and start.
+ */
+function jlife_auth_save_pending_join( $user_id, $payload, $group ) {
+	$group_id = $group ? (int) $group['id'] : 0;
+	set_transient(
+		jlife_auth_pending_join_key( $user_id ),
+		array(
+			// The group (0 for none) and a random part: a form carries this, so it can only confirm what it showed.
+			'id'       => $group_id . '-' . bin2hex( random_bytes( 16 ) ),
+			'group_id' => $group_id,
+			'payload'  => $payload,
+		),
+		JLIFE_AUTH_PENDING_JOIN_TTL
+	);
+}
+
+/**
+ * The person's saved join, while it can still be made: an invitation that still
+ * opens its group, which they are not in yet; or solo or start, in the campaign
+ * open now (solo only while they are not enrolled in it).
+ *
+ * @param int $user_id Signed-in participant.
+ * @return array|null { id: string, mode: invite|solo|start, payload: array, group: array|null, campaign_id: int }
+ */
+function jlife_auth_pending_join( $user_id ) {
+	$saved = $user_id > 0 && jlife_auth_email_code_allowed( $user_id ) ? get_transient( jlife_auth_pending_join_key( $user_id ) ) : false;
+	if ( ! is_array( $saved ) ) {
+		return null;
+	}
+	$payload = $saved['payload'];
+	$mode    = jlife_auth_join_mode( (string) ( $payload['mode'] ?? '' ) );
+	$group   = null;
+	if ( 'invite' === $mode ) {
+		$group = jlife_challenges_joinable_group_for_invite( (string) $payload['invite_code'] );
+		if ( ! $group || (int) $group['id'] !== $saved['group_id'] || jlife_auth_is_in_group( $user_id, $group ) ) {
+			return null;
+		}
+		$campaign_id = (int) $group['campaign_id'];
+	} else {
+		$campaign    = jlife_challenges_open_campaign();
+		$campaign_id = $campaign ? (int) $campaign['id'] : 0;
+		if ( ! $campaign_id || ( 'solo' === $mode && jlife_challenges_active_enrollment( $campaign_id, $user_id ) ) ) {
+			return null;
+		}
+		$payload['campaign_id'] = $campaign_id;
+	}
+	return array(
+		'id'          => $saved['id'],
+		'mode'        => $mode,
+		'payload'     => $payload,
+		'group'       => $group,
+		'campaign_id' => $campaign_id,
+	);
+}
+
+/**
+ * Take the saved join a form showed, to make it or to drop it. Only one request
+ * can; anything replaced, used or expired since the form was shown gives null.
+ *
+ * @param int    $user_id Signed-in participant.
+ * @param string $shown   The `id` the form carried.
+ * @return array|null As jlife_auth_pending_join().
+ */
+function jlife_auth_claim_pending_join( $user_id, $shown ) {
+	$pending = jlife_auth_pending_join( $user_id );
+	if ( ! $pending || ! hash_equals( $pending['id'], (string) $shown ) ) {
+		return null;
+	}
+	if ( ! delete_transient( jlife_auth_pending_join_key( $user_id ) ) ) {
+		wp_cache_delete( '_transient_' . jlife_auth_pending_join_key( $user_id ), 'options' ); // Another request took it: forget the copy read above.
+		return null;
+	}
+	return $pending;
+}
+
+/**
+ * Let one confirm form at a time work for a person: a second tap waits here until
+ * the first request has ended (which frees the lock), then finds its result.
+ * Without the lock (a timeout) jlife_auth_claim_pending_join() still lets only
+ * one request make the join.
+ *
+ * @param int $user_id Signed-in participant.
+ */
+function jlife_auth_lock_confirm( $user_id ) {
+	jlife_auth_lock( 'confirm|' . (int) $user_id );
+}
+
+/**
+ * Take the saved join a form confirmed. The name and age are checked first, so a
+ * mistake loses nothing. They count only for an account with no stored age band;
+ * otherwise what was posted is ignored.
+ *
+ * @param int    $user_id Signed-in participant.
+ * @param string $shown   The `id` the form carried.
+ * @param array  $typed   { first_name?, age_band? } as posted.
+ * @return array|WP_Error|null As jlife_auth_claim_pending_join(), or what to correct.
+ */
+function jlife_auth_confirm_pending_join( $user_id, $shown, $typed ) {
+	$pending = jlife_auth_pending_join( $user_id );
+	if ( ! $pending || ! hash_equals( $pending['id'], (string) $shown ) ) {
+		return null;
+	}
+	$user  = get_userdata( $user_id );
+	$first = trim( mb_substr( (string) ( $typed['first_name'] ?? '' ), 0, 60 ) );
+	$band  = jlife_auth_stored_age_band( $user_id );
+	$asked = '' === $band;
+	if ( $asked ) {
+		$band = (string) ( $typed['age_band'] ?? '' );
+	}
+	$wrong = jlife_auth_details_error( $asked ? $first : $user->user_login, $band, $pending['mode'] );
+	if ( $wrong ) {
+		return $wrong;
+	}
+	$pending = jlife_auth_claim_pending_join( $user_id, $shown );
+	if ( ! $pending ) {
+		return null;
+	}
+	$pending['payload']['age_band'] = $band;
+	if ( $asked && $user->first_name !== $first ) {
+		wp_update_user(
+			array(
+				'ID'           => $user_id,
+				'first_name'   => wp_slash( $first ),
+				'nickname'     => wp_slash( $first ),
+				'display_name' => wp_slash( $first ),
+			)
+		);
+	}
+	return $pending;
+}
+
+/**
+ * Make a confirmed join. Every rule is checked again by the join itself, and a
+ * stored age band wins over the one typed on the form.
+ *
+ * @param int   $user_id Signed-in participant.
+ * @param array $pending jlife_auth_claim_pending_join().
+ * @return array { notice: string, started: array|null } `notice` is why it was not made, or ''; `started` is the new group: { id, invite_code, name }.
+ */
+function jlife_auth_make_pending_join( $user_id, $pending ) {
+	$payload = $pending['payload'];
+	$band    = jlife_auth_stored_age_band( $user_id );
+	if ( '' !== $band ) {
+		$payload['age_band'] = $band;
+	}
+	$done = jlife_auth_do_join( $user_id, $payload );
+	if ( is_wp_error( $done['error'] ) ) {
+		$done['notice'] = $done['error']->get_error_message();
+	}
+	return array(
+		'notice'  => 'jlife_already_enrolled' === $done['notice_code'] ? '' : $done['notice'],
+		'started' => $done['started'],
+	);
 }
 
 /**
@@ -282,6 +534,7 @@ function jlife_auth_do_join( $user_id, $payload ) {
 		}
 		return $out;
 	}
+	$enrolled = array_map( 'intval', array_column( jlife_challenges_user_enrollments( $user_id ), 'campaign_id' ) );
 	if ( 'solo' === $mode ) {
 		$joined = jlife_challenges_enroll_solo( $user_id, (int) ( $payload['campaign_id'] ?? 0 ), $payload['age_band'] );
 	} elseif ( 'start' === $mode ) {
@@ -311,9 +564,10 @@ function jlife_auth_do_join( $user_id, $payload ) {
 		$out['notice_code'] = $joined->get_error_code();
 	}
 	// The unticked "email me each morning's reading" box: only a ticked box opts in, in the language chosen on the form.
+	// Someone already enrolled in that campaign keeps the choice they have; they change it on Today or My Marathon.
 	if ( ! empty( $payload['reminders'] ) && function_exists( 'jlife_challenges_reminder_campaign_id' ) ) {
 		$campaign_id = jlife_challenges_reminder_campaign_id( $user_id );
-		if ( $campaign_id > 0 ) {
+		if ( $campaign_id > 0 && ! in_array( $campaign_id, $enrolled, true ) ) {
 			jlife_challenges_set_reminder( $user_id, $user_id, $campaign_id, true, (string) ( $payload['locale'] ?? '' ) );
 		}
 	}

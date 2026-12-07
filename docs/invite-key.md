@@ -1,7 +1,8 @@
 # Invitation key (`JLIFE_INVITE_KEY`) runbook
 
 Operator runbook for the key that encrypts group invite codes so a group's
-starter can share the same code again (#330 PR 2; design:
+starter and other active members can share the same code again (#330 PR 2,
+members since #372; design:
 [challenges-engine-design.md](challenges-engine-design.md) §4c "Recoverable
 invitations"). Owner decision 2026-12-04 (Option A on #330).
 
@@ -76,6 +77,8 @@ readiness check above is the gate. Tracked as an operational follow-up of
   this group's current code again" until they make a new code or the right key
   is restored. Nothing breaks silently: the readiness check and the admin notice
   report a missing key; a wrong key shows up as starters getting the prompt.
+  Other members meanwhile see only that the group starter or an organizer can
+  help (#372); this holds wherever this runbook says starters get a prompt.
 
 ## Loss
 

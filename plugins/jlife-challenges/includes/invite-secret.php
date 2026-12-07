@@ -4,8 +4,9 @@
  * Option A). Design doc §2 (`groups`), §4c and the access matrix.
  *
  * Next to the unchanged HMAC lookup hash (`invite_hash`), a group keeps an
- * encrypted copy of its current code in `invite_secret`, so its active starter
- * can share the same code again on later visits:
+ * encrypted copy of its current code in `invite_secret`, so the same code can be
+ * shared again on later visits, by the group's active members (#372; the
+ * starter only until then):
  *
  * - libsodium XChaCha20-Poly1305 (IETF) AEAD; stored as `v1:` + base64(nonce ‖
  *   ciphertext) with a fresh random 24-byte nonce every time, so the same code
@@ -185,9 +186,12 @@ function jlife_challenges_decrypt_invite( $value, $group_id, $campaign_id, $key 
 }
 
 /**
- * What the starter of a group can be shown on My Group. The only reader is the
- * active starter of an active group (jlife_challenges_is_group_starter());
- * everyone else, organizers included, gets `denied` and no code.
+ * What an active member of a group can be shown on My Group (#372, owner
+ * decision 2026-12-07, revising the starter-only reading of #330). The gate is
+ * the group feed's (jlife_challenges_can_read_feed()): an active membership on
+ * an active enrollment in that exact, active group. Everyone else, organizers
+ * who are not members included, gets `denied` and no code. Reading never
+ * creates, replaces or extends a code.
  *
  * States: denied | closed (the campaign takes no new members) | none (no code,
  * e.g. revoked) | expired | unavailable (the key is not ready: one-time reveal
@@ -200,12 +204,12 @@ function jlife_challenges_decrypt_invite( $value, $group_id, $campaign_id, $key 
  * @param int $group_id Group.
  * @return array { state: string, code: string }
  */
-function jlife_challenges_starter_invite( $user_id, $group_id ) {
+function jlife_challenges_member_invite( $user_id, $group_id ) {
 	$out = static fn( $state, $code = '' ) => array(
 		'state' => $state,
 		'code'  => $code,
 	);
-	if ( ! jlife_challenges_is_group_starter( (int) $user_id, (int) $group_id ) ) {
+	if ( ! jlife_challenges_can_read_feed( (int) $user_id, (int) $group_id ) ) {
 		return $out( 'denied' );
 	}
 	$group    = jlife_challenges_get_group( (int) $group_id );
@@ -236,6 +240,26 @@ function jlife_challenges_starter_invite( $user_id, $group_id ) {
 		return $out( 'mismatch' );
 	}
 	return $out( 'ok', $code );
+}
+
+/**
+ * The same states for the group's active starter only
+ * (jlife_challenges_is_group_starter()): `denied` for everyone else, other
+ * members included. Starter-only actions (the replayed new-code form) use this;
+ * showing and sharing the code uses jlife_challenges_member_invite().
+ *
+ * @param int $user_id  Viewer.
+ * @param int $group_id Group.
+ * @return array { state: string, code: string }
+ */
+function jlife_challenges_starter_invite( $user_id, $group_id ) {
+	if ( ! jlife_challenges_is_group_starter( (int) $user_id, (int) $group_id ) ) {
+		return array(
+			'state' => 'denied',
+			'code'  => '',
+		);
+	}
+	return jlife_challenges_member_invite( $user_id, $group_id );
 }
 
 /**

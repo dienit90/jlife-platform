@@ -156,7 +156,7 @@ class Test_Help_Links extends WP_UnitTestCase {
 		$priv = $this->publish( 'privacy', 'Privacy' );
 		$body = jlife_auth_consent_body();
 		$this->assertStringContainsString( '<p><a href="' . esc_url( get_permalink( $priv ) ) . '">Read the full privacy summary</a></p>', $body );
-		$this->assertLessThan( strpos( $body, '<form' ), strpos( $body, 'Read the full privacy summary' ), 'before the agree box, so it is read first' );
+		$this->assertLessThan( strpos( $body, 'name="agree"' ), strpos( $body, 'Read the full privacy summary' ), 'before the agree box, so it is read first' );
 
 		wp_update_post(
 			array(

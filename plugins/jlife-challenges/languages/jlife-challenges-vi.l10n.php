@@ -828,5 +828,8 @@ return array(
 		'Starters see a new invitation code only once and cannot share it again later. Set the key as described in the invitation-key runbook, then check with: wp jlife invite-key status' => 'Người lập nhóm chỉ thấy mã tự mời mới một lần và không thể chia sẻ lại sau đó. Hãy đặt khóa theo hướng dẫn vận hành khóa lời mời, rồi kiểm tra bằng: wp jlife invite-key status',
 		// My Group jump links (#323 item 2). Wording approved by the owner.
 		'Join with an invitation code' => 'Tham gia bằng mã tự mời nhóm',
+		// Group members can share the invitation (#372). DRAFT for native-speaker review.
+		'Send this link or invitation code only to people you want in this group. It stays the same unless the group starter or an organizer makes a new one. You can find it again on My Group.' => 'Chỉ gửi liên kết hoặc mã tự mời này cho những người bạn muốn mời vào nhóm. Mã không đổi, trừ khi người lập nhóm hoặc ban tổ chức tạo mã mới. Bạn có thể xem lại mã trong Nhóm của tôi.',
+		'We can\'t share an invitation for this group right now. The group starter or an organizer can help.' => 'Hiện chúng tôi chưa thể chia sẻ lời mời của nhóm này. Người lập nhóm hoặc ban tổ chức có thể giúp bạn.',
 	),
 );

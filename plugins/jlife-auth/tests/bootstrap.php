@@ -31,3 +31,26 @@ tests_add_filter(
 );
 
 require "{$_tests_dir}/includes/bootstrap.php";
+
+/**
+ * Make a person's saved join, as the consent and /join/ forms do once confirmed.
+ *
+ * @param int $user_id Participant.
+ * @return array|null { notice, started }, or null when nothing was saved.
+ */
+function jlife_auth_test_make_join( $user_id ) {
+	$pending = jlife_auth_pending_join( $user_id );
+	$pending = $pending ? jlife_auth_claim_pending_join( $user_id, $pending['id'] ) : null;
+	return $pending ? jlife_auth_make_pending_join( $user_id, $pending ) : null;
+}
+
+/**
+ * The same, when only the outcome matters.
+ *
+ * @param int $user_id Participant.
+ * @return string|null Why it was not made, '' when it was, null when nothing was saved.
+ */
+function jlife_auth_test_confirm_join( $user_id ) {
+	$done = jlife_auth_test_make_join( $user_id );
+	return $done ? $done['notice'] : null;
+}

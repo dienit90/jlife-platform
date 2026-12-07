@@ -12,6 +12,19 @@ main{max-width:34rem;margin:0 auto;padding:1rem 1rem 3rem}
 h1{font-size:1.5rem;margin:.5rem 0}h2{font-size:1.25rem;margin:.25rem 0 .5rem}h3{font-size:1rem;margin:1rem 0 .4rem;color:var(--muted)}
 .jl-day{color:var(--muted);margin:.5rem 0 0;font-weight:600}
 .jl-member-count{font-size:.875em;font-weight:400;white-space:nowrap}
+/* My Group's name line (#372): name, member count, invite icon. The name takes what is left and truncates; the line wraps only when 6rem of name, the count and the icon do not fit. Opening the name shows it in full. */
+.jl-group-head{display:flex;flex-wrap:wrap;align-items:center;column-gap:.5rem;margin:.5rem 0 0;color:var(--muted)}
+.jl-group-name{flex:1 1 6rem;min-width:0;max-width:max-content}
+.jl-group-name>summary{display:block;min-height:2.75rem;padding:.6rem 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;list-style:none;cursor:pointer}
+.jl-group-name>summary::-webkit-details-marker{display:none}
+.jl-group-name[open]>summary{overflow:visible;white-space:normal;overflow-wrap:anywhere}
+.jl-group-head .jl-member-count{flex:none}
+.jl-invite-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;border:1px solid var(--line);border-radius:.6rem;background:var(--soft);color:var(--accent)}
+.jl-invite-icon svg{width:1.5rem;height:1.5rem}
+.jl-group-name>summary:focus-visible,.jl-invite-icon:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.jl-invite-target{scroll-margin-top:6rem}
+/* .jl-button's display:block beats the hidden attribute: without Web Share (or JavaScript) the share button must not show. */
+.jl-invite [data-share-url][hidden]{display:none}
 .jl-daynav{display:grid;grid-template-columns:2.75rem minmax(0,1fr) 2.75rem;align-items:center;gap:.25rem;margin:.5rem 0 0}
 .jl-daynav .jl-day{margin:0;text-align:center;overflow-wrap:anywhere}
 .jl-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

@@ -141,6 +141,7 @@ class Test_Wait_Choice extends WP_UnitTestCase {
 	public function test_a_nov_29_sign_up_defaults_to_the_pilot() {
 		$this->assertTrue( jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
 		$this->assertNotNull( jlife_challenges_get_enrollment( $this->pilot, $r['user_id'] ) );
 		$this->assertNull( jlife_challenges_get_enrollment( $this->marathon, $r['user_id'] ) );
 		$this->assertFalse( jlife_challenges_is_waiting_for_official( $r['user_id'] ), 'no flag unless asked' );
@@ -160,6 +161,19 @@ class Test_Wait_Choice extends WP_UnitTestCase {
 		$this->assertSame( 'Linh', get_userdata( $r['user_id'] )->first_name );
 		$this->assertSame( '', $r['notice'], 'not an error' );
 		$this->assertTrue( ! empty( $r['waiting'] ) );
+	}
+
+	/**
+	 * Choosing to wait replaces an earlier choice that was never confirmed, so the consent page cannot still make it.
+	 */
+	public function test_waiting_replaces_an_unconfirmed_join() {
+		jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) );
+		$me = jlife_auth_complete( 'reader@example.test', $this->last_code() )['user_id'];
+		$this->assertNotNull( jlife_auth_pending_join( $me ) );
+		jlife_auth_start_join( $this->input( array( 'mode' => 'wait' ) ) );
+		$this->assertTrue( jlife_auth_complete( 'reader@example.test', $this->last_code() )['waiting'] );
+		$this->assertNull( jlife_auth_pending_join( $me ) );
+		$this->assertSame( array(), jlife_challenges_user_enrollments( $me ) );
 	}
 
 	/**
