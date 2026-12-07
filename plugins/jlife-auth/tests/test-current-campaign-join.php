@@ -141,6 +141,7 @@ class Test_Current_Campaign_Join extends WP_UnitTestCase {
 		$this->now = new DateTimeImmutable( '2026-12-07 18:00:00', new DateTimeZone( 'UTC' ) );
 		$this->assertTrue( jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
 		$this->assertNotNull( jlife_challenges_get_enrollment( $this->pilot, $r['user_id'] ) );
 		$this->assertNull( jlife_challenges_get_enrollment( $this->marathon, $r['user_id'] ) );
 	}
@@ -161,9 +162,23 @@ class Test_Current_Campaign_Join extends WP_UnitTestCase {
 				)
 			)
 		);
-		$r = jlife_auth_complete( 'starter@example.test', $this->last_code() );
-		$this->assertIsArray( $r['started'] );
-		$this->assertSame( $this->pilot, (int) jlife_challenges_get_group( $r['started']['id'] )['campaign_id'] );
+		$r       = jlife_auth_complete( 'starter@example.test', $this->last_code() );
+		$started = jlife_auth_test_make_join( $r['user_id'] )['started'];
+		$this->assertIsArray( $started );
+		$this->assertSame( $this->pilot, (int) jlife_challenges_get_group( $started['id'] )['campaign_id'] );
+	}
+
+	/**
+	 * A saved solo join confirmed after the pilot closed goes to the Marathon, the campaign open then.
+	 */
+	public function test_a_solo_join_saved_in_the_pilot_and_confirmed_after_it_joins_the_marathon() {
+		$this->now = new DateTimeImmutable( '2026-12-14 07:50:00', new DateTimeZone( 'UTC' ) );
+		jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) );
+		$r         = jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$this->now = new DateTimeImmutable( '2026-12-14 08:10:00', new DateTimeZone( 'UTC' ) );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
+		$this->assertNull( jlife_challenges_get_enrollment( $this->pilot, $r['user_id'] ) );
+		$this->assertNotNull( jlife_challenges_get_enrollment( $this->marathon, $r['user_id'] ) );
 	}
 
 	/**
@@ -173,6 +188,7 @@ class Test_Current_Campaign_Join extends WP_UnitTestCase {
 		$this->now = new DateTimeImmutable( '2026-12-14 08:00:00', new DateTimeZone( 'UTC' ) );
 		$this->assertTrue( jlife_auth_start_join( $this->input( array( 'mode' => 'solo' ) ) ) );
 		$r = jlife_auth_complete( 'reader@example.test', $this->last_code() );
+		$this->assertSame( '', jlife_auth_test_confirm_join( $r['user_id'] ) );
 		$this->assertNotNull( jlife_challenges_get_enrollment( $this->marathon, $r['user_id'] ) );
 		$this->assertNull( jlife_challenges_get_enrollment( $this->pilot, $r['user_id'] ) );
 

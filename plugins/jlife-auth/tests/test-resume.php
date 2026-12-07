@@ -1,6 +1,6 @@
 <?php
 /**
- * The email's "Continue signing in" button and the confirmed invitation join (#323).
+ * The email's "Continue signing in" button and the confirmed join (#323).
  *
  * @package jlife-auth
  */
@@ -112,7 +112,7 @@ class Test_Resume extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Send a form found on a page, with its own hidden fields.
+	 * Send a form found on a page, with its own fields as they stand.
 	 *
 	 * @param string $path  signin|join|consent.
 	 * @param string $html  Page holding the form.
@@ -123,8 +123,9 @@ class Test_Resume extends WP_UnitTestCase {
 	private function send_form( $path, $html, $typed, $step ) {
 		foreach ( explode( '<form', $html ) as $form ) {
 			if ( false !== strpos( $form, 'name="step" value="' . $step . '"' ) ) {
-				preg_match_all( '/<input type="hidden"(?: id="[^"]*")? name="([^"]+)" value="([^"]*)"/', $form, $m );
-				return $this->request( $path, array(), $typed + array_map( 'html_entity_decode', array_combine( $m[1], $m[2] ) ) );
+				preg_match_all( '/<input(?: id="[^"]*")? type="(?:hidden|text)"(?: id="[^"]*")? name="([^"]+)" value="([^"]*)"/', $form, $m );
+				preg_match_all( '/<input type="radio" name="([^"]+)" value="([^"]*)" checked/', $form, $radio );
+				return $this->request( $path, array(), $typed + array_map( 'html_entity_decode', array_combine( $m[1], $m[2] ) + array_combine( $radio[1], $radio[2] ) ) );
 			}
 		}
 		$this->fail( "no {$step} form on the page" );
@@ -169,6 +170,21 @@ class Test_Resume extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Ask to read on one's own, or to start "New Group", and return the email.
+	 *
+	 * @param string $mode solo|start.
+	 * @param array  $over Overrides.
+	 * @return array As mail().
+	 */
+	private function ask_mode( $mode, $over = array() ) {
+		$mine = array(
+			'mode'       => $mode,
+			'group_name' => 'New Group',
+		);
+		return $this->ask( 'Grace Alpha', $over + $mine );
+	}
+
+	/**
 	 * Enter an email's code from its button, with no cookies (another browser).
 	 *
 	 * @param array $mail As mail().
@@ -186,7 +202,12 @@ class Test_Resume extends WP_UnitTestCase {
 	 * @return int
 	 */
 	private function returning( $email = 'linh@example.test' ) {
-		$id = self::factory()->user->create( array( 'user_email' => $email ) );
+		$id = self::factory()->user->create(
+			array(
+				'user_email' => $email,
+				'first_name' => 'Linh',
+			)
+		);
 		jlife_auth_record_consent( $id );
 		return $id;
 	}
@@ -302,7 +323,6 @@ class Test_Resume extends WP_UnitTestCase {
 		$page = $this->request( 'join' );
 		$this->assertStringContainsString( '<strong>Grace Alpha</strong>', $page );
 		$this->assertStringNotContainsString( 'name="agree"', $page );
-		$this->assertStringNotContainsString( 'name="age_band"', $page );
 		$this->assertSame( array(), $this->groups_of( $me ) );
 		$this->assertSame( $this->my_group( 'Grace Alpha' ), $this->send_form( 'join', $page, array(), 'confirm' ) );
 		$this->assertSame( array( 'Grace Alpha' ), $this->groups_of( $me ) );
@@ -413,8 +433,7 @@ class Test_Resume extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Two taps at once: the second one also ends in My Group, whether it loses the
-	 * claim itself or arrives while the first is still joining.
+	 * Two taps at once: the one that loses the claim also ends in My Group.
 	 *
 	 * @dataProvider data_confirm_forms
 	 *
@@ -437,21 +456,6 @@ class Test_Resume extends WP_UnitTestCase {
 		add_action( "delete_transient_{$key}", $first );
 		$this->assertSame( $this->my_group( 'Grace Alpha' ), $this->send_form( $path, $page, array( 'agree' => '1' ), $step ), 'lost the claim' );
 		$this->assertSame( array( 'Grace Alpha' ), $this->groups_of( $me ) );
-
-		jlife_auth_complete( 'linh@example.test', $this->ask( 'Grace Beta' )['code'] );
-		$page  = $this->request( $path );
-		$taken = jlife_auth_claim_pending_join( $me, jlife_auth_pending_join( $me )['id'] );
-		$looks = 0;
-		$slow  = static function ( $sql ) use ( &$slow, &$looks, $me, $taken ) {
-			if ( false !== strpos( $sql, 'm.enrollment_id, m.group_id' ) && 2 === ++$looks ) {
-				remove_filter( 'query', $slow );
-				jlife_auth_make_pending_join( $me, $taken ); // The first tap finishes while the second waits.
-			}
-			return $sql;
-		};
-		add_filter( 'query', $slow );
-		$this->assertSame( $this->my_group( 'Grace Beta' ), $this->send_form( $path, $page, array( 'agree' => '1' ), $step ), 'the first tap was still joining' );
-		$this->assertSame( array( 'Grace Alpha', 'Grace Beta' ), $this->groups_of( $me ) );
 	}
 
 	/**
@@ -495,26 +499,234 @@ class Test_Resume extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Solo, start and sign-in also finish from the link with no cookies.
+	 * "Read on my own": nothing is made before the tap, which then opens Today, also when sent twice.
+	 *
+	 * @dataProvider data_confirm_forms
+	 *
+	 * @param string $path Page.
+	 * @param string $step The form's step.
 	 */
-	public function test_other_journeys_finish_from_the_link() {
-		$solo = array(
-			'email' => 'solo@example.test',
-			'mode'  => 'solo',
-		);
-		$this->assertStringStartsWith( '-> ' . home_url( '/consent/' ), $this->enter( $this->ask( 'Grace Alpha', $solo ) ) );
-		$this->assertNotNull( jlife_challenges_get_enrollment( $this->campaign, get_current_user_id() ) );
-		$start = array(
-			'email'      => 'start@example.test',
-			'mode'       => 'start',
-			'group_name' => 'New Group',
-		);
-		$this->assertStringContainsString( 'Your group is ready', $this->enter( $this->ask( 'Grace Alpha', $start ) ) );
-		$this->assertSame( array( 'New Group' ), $this->groups_of( get_current_user_id() ) );
+	public function test_solo_is_made_by_the_tap( $path, $step ) {
+		if ( 'join' === $path ) {
+			$this->returning();
+		}
+		$this->assertStringStartsWith( '-> ' . home_url( "/{$path}/" ), $this->enter( $this->ask_mode( 'solo' ) ) );
+		$me   = get_current_user_id();
+		$page = $this->request( $path );
+		$this->assertSame( array(), jlife_challenges_user_enrollments( $me ) );
+		$this->assertStringContainsString( 'You’re joining the Bible Marathon to read on your own.', $page );
+		$this->assertStringContainsString( '>Start the Marathon</button>', $page );
+		$this->assertSame( 'join' === $path, str_contains( $page, '>Not now</button>' ) );
+		for ( $i = 0; $i < 2; $i++ ) {
+			$this->assertSame( '-> ' . home_url( '/today/' ), $this->send_form( $path, $page, array( 'agree' => '1' ), $step ) );
+			$this->assertCount( 1, jlife_challenges_user_enrollments( $me ) );
+		}
+		$this->assertSame( JLIFE_AUTH_CONSENT_VERSION, jlife_challenges_get_enrollment( $this->campaign, $me )['consent_version'] );
+		$this->assertSame( array(), $this->groups_of( $me ) );
+		$this->assertSame( '-> ' . home_url( '/' ), $this->enter( $this->ask_mode( 'solo' ) ), 'already enrolled: nothing to confirm' );
+	}
+
+	/**
+	 * "Start a group": nothing is made before the tap. The tap shows the invitation; a second tap or a reload opens that group.
+	 *
+	 * @dataProvider data_confirm_forms
+	 *
+	 * @param string $path Page.
+	 * @param string $step The form's step.
+	 */
+	public function test_a_group_is_started_by_the_tap_and_only_once( $path, $step ) {
+		if ( 'join' === $path ) {
+			$this->returning();
+		}
+		$this->assertStringStartsWith( '-> ' . home_url( "/{$path}/" ), $this->enter( $this->ask_mode( 'start', array( 'group_name' => 'Tom & Mai' ) ) ) );
+		$me   = get_current_user_id();
+		$page = $this->request( $path );
+		$this->assertSame( array(), jlife_challenges_user_enrollments( $me ) );
+		$this->assertStringContainsString( 'You’re starting the group <strong>Tom &amp; Mai</strong>.', $page );
+		$this->assertStringContainsString( '>Start the group</button>', $page );
+		$ready = $this->send_form( $path, $page, array( 'agree' => '1' ), $step );
+		$this->assertStringContainsString( 'Your group is ready', $ready );
+		$this->assertStringContainsString( 'href="' . home_url( '/today/' ) . '"', $ready );
+		$mine = jlife_challenges_active_memberships( $this->campaign, $me );
+		$this->assertCount( 1, $mine );
+		$this->assertSame( '-> ' . home_url( '/group/?g=' . $mine[0]['group_id'] ), $this->send_form( $path, $page, array( 'agree' => '1' ), $step ) );
+		$this->assertCount( 1, $this->groups_of( $me ) );
+	}
+
+	/**
+	 * The way out of a saved start or solo join makes nothing, and does not need the name or age.
+	 */
+	public function test_starting_or_solo_can_be_declined() {
+		$this->enter( $this->ask_mode( 'start', array( 'email' => 'new@example.test' ) ) );
+		$page = $this->request( 'consent' );
+		$this->assertStringContainsString( '>Continue without starting a group</button>', $page );
+		$page = $this->send_form( 'consent', $page, array( 'jl_skip' => '1', 'first_name' => '' ), 'agree' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- test data.
+		$this->assertStringNotContainsString( 'New Group', $page );
+		$this->assertStringNotContainsString( 'name="first_name"', $page );
+		$this->assertSame( array(), jlife_challenges_user_enrollments( get_current_user_id() ) );
+
 		$me = $this->returning();
-		jlife_auth_request_code( 'linh@example.test', 'signin' );
-		$this->assertSame( '-> ' . home_url( '/' ), $this->enter( $this->mail() ) );
+		$this->enter( $this->ask_mode( 'solo' ) );
+		$this->assertSame( '-> ' . home_url( '/' ), $this->send_form( 'join', $this->request( 'join' ), array( 'jl_skip' => '1' ), 'confirm' ) );
+		$this->assertNull( jlife_auth_pending_join( $me ) );
+		$this->assertSame( array(), jlife_challenges_user_enrollments( $me ) );
+	}
+
+	/**
+	 * If the per-person lock cannot be had, a form sent again still makes nothing twice.
+	 */
+	public function test_without_the_lock_nothing_is_made_twice() {
+		$this->enter( $this->ask_mode( 'start' ) );
+		$me    = get_current_user_id();
+		$page  = $this->request( 'consent' );
+		$tries = 0;
+		$deny  = static function ( $sql ) use ( &$tries ) {
+			if ( false === strpos( $sql, 'GET_LOCK' ) ) {
+				return $sql;
+			}
+			++$tries;
+			return 'SELECT 0';
+		};
+		add_filter( 'query', $deny );
+		$taken = jlife_auth_claim_pending_join( $me, jlife_auth_pending_join( $me )['id'] );
+		$this->assertStringContainsString( 'This page is out of date.', $this->send_form( 'consent', $page, array( 'agree' => '1' ), 'agree' ), 'the first tap is still working' );
+		$this->assertSame( 1, $tries );
+		$this->assertTrue( jlife_auth_needs_consent( $me ) );
+		$this->assertSame( array(), $this->groups_of( $me ) );
+		jlife_auth_make_pending_join( $me, $taken );
+		$this->send_form( 'consent', $page, array( 'agree' => '1' ), 'agree' );
+		$this->assertSame( array( 'New Group' ), $this->groups_of( $me ) );
+	}
+
+	/**
+	 * With no stored age band the person can correct the name and age someone typed for them.
+	 * A mistake loses nothing, and what they typed is kept.
+	 *
+	 * @dataProvider data_confirm_forms
+	 *
+	 * @param string $path Page.
+	 * @param string $step The form's step.
+	 */
+	public function test_name_and_age_can_be_corrected( $path, $step ) {
+		if ( 'join' === $path ) {
+			$this->returning();
+		}
+		$this->enter( $this->ask( 'Grace Alpha', array( 'first_name' => 'join' === $path ? 'Stranger' : 'Linh' ) ) );
+		$me   = get_current_user_id();
+		$page = $this->request( $path );
+		$this->assertStringContainsString( 'name="first_name" value="Linh"', $page, 'the account\'s own name' );
+		$this->assertMatchesRegularExpression( '/value="adult" checked/', $page );
+
+		$typed = array(
+			'agree'      => '1',
+			'first_name' => ' ',
+			'age_band'   => 'minor',
+		);
+		$page  = $this->send_form( $path, $page, $typed, $step );
+		$this->assertStringContainsString( 'Please enter your first name.', $page );
+		$this->assertMatchesRegularExpression( '/value="minor" checked/', $page, 'kept' );
+		$page = $this->send_form( $path, $page, array( 'age_band' => 'child', 'first_name' => 'Lan' ) + $typed, $step ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- test data.
+		$this->assertStringContainsString( 'Please choose your age group.', $page );
+		$this->assertStringContainsString( 'name="first_name" value="Lan"', $page, 'kept' );
+		$this->assertSame( array(), jlife_challenges_user_enrollments( $me ) );
+		$this->assertSame( 'Linh', get_userdata( $me )->first_name );
+
+		$this->assertSame( $this->my_group( 'Grace Alpha' ), $this->send_form( $path, $page, array( 'first_name' => "L'An " . str_repeat( 'x', 70 ) ) + $typed, $step ) );
+		$user = get_userdata( $me );
+		$name = "L'An " . str_repeat( 'x', 55 );
+		$this->assertSame( array( $name, $name, $name ), array( $user->first_name, $user->nickname, $user->display_name ) );
+		$this->assertSame( 'minor', jlife_challenges_get_enrollment( $this->campaign, $me )['age_band'] );
+	}
+
+	/**
+	 * Someone who corrects the age to 13-17 cannot start a group; nothing is made, and the rest of the page still works.
+	 */
+	public function test_correcting_to_minor_stops_a_start() {
+		$this->enter( $this->ask_mode( 'start' ) );
+		$me    = get_current_user_id();
+		$minor = array(
+			'agree'    => '1',
+			'age_band' => 'minor',
+		);
+		$page  = $this->send_form( 'consent', $this->request( 'consent' ), $minor, 'agree' );
+		$this->assertStringContainsString( 'Only adults (18 or older) can start a group.', $page );
+		$this->assertMatchesRegularExpression( '/name="agree" value="1" checked/', $page );
+		$this->assertTrue( jlife_auth_needs_consent( $me ) );
+		$this->assertSame( array(), jlife_challenges_user_enrollments( $me ) );
+		$this->assertNotNull( jlife_auth_pending_join( $me ) );
+		$this->assertStringContainsString( 'Your group is ready', $this->send_form( 'consent', $page, array( 'age_band' => 'adult' ) + $minor, 'agree' ) );
+	}
+
+	/**
+	 * With a stored age band the form asks for neither, and posted values change nothing.
+	 */
+	public function test_a_stored_age_band_hides_the_fields_and_wins() {
+		$me = $this->returning();
+		jlife_challenges_set_waiting_for_official( $me, 'minor' );
+		$this->enter( $this->ask() );
+		$page = $this->request( 'join' );
+		$this->assertDoesNotMatchRegularExpression( '/name="(first_name|age_band)"/', $page );
+		$crafted = array(
+			'first_name' => 'Other',
+			'age_band'   => 'adult',
+		);
+		$this->assertSame( $this->my_group( 'Grace Alpha' ), $this->send_form( 'join', $page, $crafted, 'confirm' ) );
+		$this->assertSame( 'minor', jlife_challenges_get_enrollment( $this->campaign, $me )['age_band'] );
+		$this->assertSame( 'Linh', get_userdata( $me )->first_name );
+	}
+
+	/**
+	 * Ask for a sign-in code as the /signin/ form does, and return the email.
+	 *
+	 * @param string $back Page to return to.
+	 * @return array As mail().
+	 */
+	private function ask_signin( $back ) {
+		wp_set_current_user( 0 );
+		$page = $this->request( 'signin', array( 'redirect_to' => $back ) );
+		$this->send_form( 'signin', $page, array( 'email' => 'linh@example.test' ), 'request' );
+		return $this->mail();
+	}
+
+	/**
+	 * Signing in from the button opens the page the person was going to, in any browser, also
+	 * after a new code. The address is never in the email or on the code screen.
+	 */
+	public function test_sign_in_returns_to_the_page_asked_for() {
+		$me   = $this->returning();
+		$back = home_url( '/share/?day=3' );
+		$mail = $this->ask_signin( $back );
+		$page = $this->request( 'signin', array( 'resume' => $mail['token'] ) );
+		$this->send_form( 'signin', $page, array(), 'resend' );
+		$new   = $this->mail();
+		$page .= $this->request( 'signin', array( 'resume' => $new['token'] ) );
+		$this->assertStringNotContainsString( '/share', $page . $mail['body'] . $new['body'] );
+		$this->assertSame( '-> ' . $back, $this->enter( $new ) );
 		$this->assertSame( $me, get_current_user_id() );
+
+		// A saved join comes first; declining it goes on to the page.
+		jlife_auth_complete( 'linh@example.test', $this->ask( 'Grace Alpha', array( 'email' => 'linh@example.test' ) )['code'] );
+		$this->assertSame( '-> ' . home_url( '/join/?redirect_to=' . rawurlencode( $back ) ), '-> ' . jlife_auth_next_url( $me, $back ) );
+		$skip = array(
+			'step'        => 'confirm',
+			'jl_skip'     => '1',
+			'jl_pending'  => jlife_auth_pending_join( $me )['id'],
+			'_jlife_auth' => wp_create_nonce( 'jlife_auth_join_confirm' ),
+		);
+		$this->assertSame( '-> ' . $back, $this->request( 'join', array( 'redirect_to' => $back ), $skip ) );
+	}
+
+	/**
+	 * An address on another site is never followed, not even one that got into the stored record.
+	 */
+	public function test_sign_in_never_returns_to_another_site() {
+		$this->returning();
+		$this->assertSame( '-> ' . home_url( '/' ), $this->enter( $this->ask_signin( 'https://evil.test/x' ) ) );
+		foreach ( array( array( 'redirect_to' => 'https://evil.test/x' ), array( 'redirect_to' => '//evil.test' ), array() ) as $i => $payload ) {
+			jlife_auth_request_code( 'linh@example.test', 'signin', $payload );
+			$this->assertSame( '-> ' . home_url( '/' ), $this->enter( $this->mail() ), "case {$i}" );
+			delete_transient( 'jlife_auth_rl_' . substr( jlife_auth_hash( 'rl|email|linh@example.test' ), 0, 40 ) );
+		}
 	}
 
 	/**
