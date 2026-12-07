@@ -416,6 +416,26 @@ function jlife_auth_send_code_mail( $email, $message ) {
 }
 
 /**
+ * Use up the code that was just checked, atomically: two requests at once never
+ * both use it, and a newer code saved in the meantime is left alone (this one is
+ * then refused). The row stays, emptied, until it expires.
+ *
+ * @param string $key   jlife_auth_code_key().
+ * @param array  $state The pending record that was checked.
+ * @return bool
+ */
+function jlife_auth_claim_code( $key, $state ) {
+	if ( wp_using_ext_object_cache() ) {
+		return delete_transient( $key ); // Not in the options table: single use still holds.
+	}
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the atomic claim; the cached copy is dropped below.
+	$claimed = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = '' WHERE option_name = %s AND option_value LIKE %s", '_transient_' . $key, '%' . $wpdb->esc_like( $state['hash'] ) . '%' ) );
+	wp_cache_delete( '_transient_' . $key, 'options' );
+	return 1 === $claimed;
+}
+
+/**
  * Check a code. Single use; void after too many wrong guesses or expiry. The
  * record of an unusable code is kept, so its email's button can still offer a
  * new one.
@@ -445,8 +465,7 @@ function jlife_auth_check_code( $email, $code, $token = '' ) {
 		set_transient( $tries, (int) get_transient( $tries ) + 1, JLIFE_AUTH_CODE_TTL );
 		return $invalid;
 	}
-	// The claim: only one request's delete succeeds, so two at once never both use the code.
-	if ( ! delete_transient( $key ) ) {
+	if ( ! jlife_auth_claim_code( $key, $state ) ) {
 		return $invalid;
 	}
 	delete_transient( jlife_auth_resume_key( (string) ( $state['resume'] ?? '' ) ) );
