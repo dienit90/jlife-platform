@@ -99,14 +99,28 @@ class Test_Code_Page extends WP_UnitTestCase {
 	 * @return string
 	 */
 	private function resend( $handler, $fields ) {
-		$_SERVER['REQUEST_METHOD'] = 'POST';
-		$_POST                     = array_merge(
-			array(
-				'step'          => 'resend',
-				'_jlife_resend' => wp_create_nonce( 'jlife_auth_resend' ),
-			),
-			$fields
+		return $this->submit(
+			$handler,
+			array_merge(
+				array(
+					'step'          => 'resend',
+					'_jlife_resend' => wp_create_nonce( 'jlife_auth_resend' ),
+				),
+				$fields
+			)
 		);
+	}
+
+	/**
+	 * POST a form and return the page body.
+	 *
+	 * @param string $handler Page function.
+	 * @param array  $fields  POST fields, with the step and its nonce.
+	 * @return string
+	 */
+	private function submit( $handler, $fields ) {
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$_POST                     = $fields;
 		$_REQUEST                  = $_POST;  // phpcs:ignore WordPress.Security.NonceVerification.Missing -- test fixture.
 		$stop                      = static function ( $title, $body ) {
 			throw new RuntimeException( $body ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- a test seam, never output.
@@ -200,8 +214,6 @@ class Test_Code_Page extends WP_UnitTestCase {
 			'locale'      => 'vi',
 		);
 		$this->assertTrue( jlife_auth_start_join( $input ) );
-		$html = jlife_auth_code_form( 'newcomer@example.test' );
-		$this->assertStringContainsString( 'name="jl_join" value="1"', $html, 'the form carries the join details from the waiting code' );
 		reset_phpmailer_instance();
 		$fields = array(
 			'email'       => 'newcomer@example.test',
@@ -303,5 +315,164 @@ class Test_Code_Page extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'If staff@example.test can sign in, we just sent it a 6-digit verification code.', $staff );
 		$this->assertStringContainsString( 'We sent a new verification code.', $staff );
 		$this->assertFalse( get_transient( jlife_auth_code_key( 'staff@example.test' ) ), 'no code is stored for staff' );
+	}
+
+	/**
+	 * The answer to the join form keeps that form's own details through the
+	 * language switch and "Send a new code", and the new code still joins.
+	 */
+	public function test_join_request_keeps_its_own_details() {
+		$own = array(
+			'mode'        => 'invite',
+			'invite_code' => $this->invite,
+			'group_name'  => '',
+			'first_name'  => 'Linh',
+			'age_band'    => 'adult',
+			'locale'      => 'en_US',
+			'reminders'   => '',
+		);
+		$this->visit( 'en' );
+		$page = $this->submit(
+			'jlife_auth_page_join',
+			$own + array(
+				'step'        => 'request',
+				'email'       => 'own@example.test',
+				'_jlife_auth' => wp_create_nonce( 'jlife_auth_join' ),
+			)
+		);
+		$this->assert_keeps( $own, $page, 'code page' );
+		$page = $this->submit(
+			'jlife_auth_page_join',
+			$own + array(
+				'step'        => 'verify',
+				'email'       => 'own@example.test',
+				'jl_join'     => '1',
+				'jl_relang'   => 'vi',
+				'_jlife_auth' => wp_create_nonce( 'jlife_auth_verify' ),
+			)
+		);
+		$this->assert_keeps( $own, $page, 'language switch' );
+		reset_phpmailer_instance();
+		$page = $this->resend(
+			'jlife_auth_page_join',
+			$own + array(
+				'email'   => 'own@example.test',
+				'jl_join' => '1',
+			)
+		);
+		$this->assert_keeps( $own, $page, 'resend' );
+		$this->assertCount( 1, $this->sent() );
+		$r = jlife_auth_complete( 'own@example.test', $this->last_code() );
+		$this->assertSame( 'join', $r['purpose'] );
+		$this->assertSame( 'Linh', get_userdata( $r['user_id'] )->first_name );
+	}
+
+	/**
+	 * Both forms on the page carry these join details.
+	 *
+	 * @param array  $own  Join fields.
+	 * @param string $page Page body.
+	 * @param string $step Where, for the message.
+	 */
+	private function assert_keeps( $own, $page, $step ) {
+		foreach ( array( 'jl_join' => '1' ) + $own as $name => $value ) {
+			$this->assertSame( 2, substr_count( $page, 'name="' . $name . '" value="' . $value . '"' ), "{$step}: {$name}" );
+		}
+	}
+
+	/**
+	 * The join form's answer is the same page for every kind of address.
+	 */
+	public function test_join_request_page_is_the_same_for_every_address() {
+		self::factory()->user->create(
+			array(
+				'role'       => 'administrator',
+				'user_email' => 'staff@example.test',
+			)
+		);
+		self::factory()->user->create( array( 'user_email' => 'member@example.test' ) );
+		$pages = array();
+		foreach ( array( 'staff@example.test', 'member@example.test', 'new@example.test' ) as $email ) {
+			$this->visit( 'en' );
+			$page    = $this->submit(
+				'jlife_auth_page_join',
+				array(
+					'step'        => 'request',
+					'mode'        => 'invite',
+					'invite_code' => $this->invite,
+					'first_name'  => 'Linh',
+					'age_band'    => 'adult',
+					'locale'      => 'en_US',
+					'email'       => $email,
+					'_jlife_auth' => wp_create_nonce( 'jlife_auth_join' ),
+				)
+			);
+			$pages[] = str_replace( $email, 'EMAIL', $page );
+		}
+		$this->assertSame( $pages[0], $pages[1] );
+		$this->assertSame( $pages[0], $pages[2] );
+	}
+
+	/**
+	 * Each way to reach the code page with a form that carries no join details,
+	 * for an address with and without an account.
+	 *
+	 * @return array[]
+	 */
+	public function data_forms_without_join_details() {
+		$out = array();
+		foreach ( array( 'request', 'verify', 'language', 'resend', 'resend limited' ) as $step ) {
+			foreach ( array( false, true ) as $account ) {
+				$out[ $step . ( $account ? ', account' : ', no account' ) ] = array( $step, $account );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The code page keeps only the details its own form sent.
+	 *
+	 * @dataProvider data_forms_without_join_details
+	 *
+	 * @param string $step    Which form is sent.
+	 * @param bool   $account Does the address have an account.
+	 */
+	public function test_code_page_keeps_only_the_details_its_own_form_sent( $step, $account ) {
+		if ( $account ) {
+			self::factory()->user->create( array( 'user_email' => 'waiting@example.test' ) );
+		}
+		for ( $i = 'resend limited' === $step ? JLIFE_AUTH_EMAIL_LIMIT : 1; $i > 0; $i-- ) {
+			$this->assertTrue(
+				jlife_auth_start_join(
+					array(
+						'email'       => 'waiting@example.test',
+						'first_name'  => 'Linh',
+						'invite_code' => $this->invite,
+						'age_band'    => 'minor',
+						'locale'      => 'en_US',
+					)
+				)
+			);
+		}
+		$this->visit( 'en' );
+		$fields = array( 'email' => 'waiting@example.test' );
+		if ( 'request' === $step ) {
+			$fields += array(
+				'step'        => 'request',
+				'_jlife_auth' => wp_create_nonce( 'jlife_auth_signin' ),
+			);
+		} elseif ( 'verify' === $step || 'language' === $step ) {
+			$fields += array(
+				'step'        => 'verify',
+				'code'        => '',
+				'_jlife_auth' => wp_create_nonce( 'jlife_auth_verify' ),
+			);
+			$fields += 'language' === $step ? array( 'jl_relang' => 'vi' ) : array();
+		}
+		$page = isset( $fields['step'] ) ? $this->submit( 'jlife_auth_page_signin', $fields ) : $this->resend( 'jlife_auth_page_signin', $fields );
+		$this->assertStringContainsString( 'id="jl-resend"', $page, 'this is the code page' );
+		$this->assertStringNotContainsString( 'name="jl_join"', $page );
+		$this->assertStringNotContainsString( $this->invite, $page );
+		$this->assertStringNotContainsString( 'Linh', $page );
 	}
 }
