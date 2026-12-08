@@ -601,13 +601,13 @@ function jlife_challenges_group_post_html( $p ) {
 	$meta   = sprintf( __( '%1$s · Day %2$d', 'jlife-challenges' ), $p['author'], (int) $p['index'] );
 	$leader = ! empty( $p['leader'] );
 	// With Reply on, a post whose content changed after it was shared says so and when: replies stay under it (#298, owner decision 2).
-	$edited = isset( $p['replies'] ) && '' !== (string) ( $p['edited'] ?? '' ) ? jlife_challenges_feed_time( (string) $p['edited'] ) : '';
+	$edited = isset( $p['replies'] ) && '' !== (string) ( $p['edited'] ?? '' ) ? jlife_challenges_feed_time_html( (string) $p['edited'], (string) ( $p['timezone'] ?? '' ) ) : '';
 	$out    = '<article id="jl-post-' . (int) ( $p['id'] ?? 0 ) . '" class="jl-post' . ( $p['mine'] ? ' jl-mine' : '' ) . ( $leader ? ' jl-leader-post' : '' ) . '">'
 		. ( $leader ? '<p class="jl-leader-label">' . esc_html__( 'Group starter', 'jlife-challenges' ) . '</p>' : '' )
 		. '<p class="jl-post-meta"><strong>' . esc_html( $meta ) . '</strong>'
 		. ( '' !== $p['refs'] ? ' · ' . esc_html( $p['refs'] ) : '' )
 		/* translators: %s: date and time the post was last edited. */
-		. ( '' !== $edited ? ' · <span class="jl-edited">' . esc_html( sprintf( __( 'Edited %s', 'jlife-challenges' ), $edited ) ) . '</span>' : '' ) . '</p>'
+		. ( '' !== $edited ? ' · <span class="jl-edited">' . sprintf( esc_html__( 'Edited %s', 'jlife-challenges' ), $edited ) . '</span>' : '' ) . '</p>'
 		. ( '' !== trim( (string) $p['body'] ) ? '<p id="jl-body-' . (int) ( $p['id'] ?? 0 ) . '" class="jl-excerpt">' . jlife_challenges_linkify_text( (string) $p['body'] ) . '</p>' : '' )
 		. jlife_challenges_shared_photo_html( (int) ( $p['photo_id'] ?? 0 ) )
 		. jlife_challenges_encourage_html( $p )

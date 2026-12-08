@@ -180,8 +180,18 @@ function jlife_challenges_hours_before_release( $campaign, $index, $moment = nul
  * @return string
  */
 function jlife_challenges_release_label( $campaign, $index ) {
-	$moment = jlife_challenges_release_moment( $campaign, $index );
-	$vi     = 0 === strpos( (string) determine_locale(), 'vi' );
+	return jlife_challenges_moment_label( jlife_challenges_release_moment( $campaign, $index ) );
+}
+
+/**
+ * "December 5, 2026 at 4:56 PM PST": a moment in its own timezone, with the zone
+ * named, in the page language.
+ *
+ * @param DateTimeImmutable $moment Moment, already in the timezone to show.
+ * @return string
+ */
+function jlife_challenges_moment_label( DateTimeImmutable $moment ) {
+	$vi = 0 === strpos( (string) determine_locale(), 'vi' );
 	/* translators: 1: date, 2: time with time zone. */
 	return sprintf( __( '%1$s at %2$s', 'jlife-challenges' ), jlife_challenges_format_date( $moment->format( 'Y-m-d' ) ), $moment->format( $vi ? 'H:i T' : 'g:i A T' ) );
 }

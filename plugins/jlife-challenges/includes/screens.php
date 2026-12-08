@@ -96,13 +96,14 @@ function jlife_challenges_page_html( $title, $body, $active = '', $script = '', 
 
 	$scripts  = '';
 	$versions = array(
-		'soap'     => 11,
-		'share'    => 4,
-		'reminder' => 2,
-		'bible'    => 1,
-		'language' => 1,
-		'launcher' => 1,
-		'see-more' => 2,
+		'soap'       => 11,
+		'share'      => 4,
+		'reminder'   => 2,
+		'bible'      => 1,
+		'language'   => 1,
+		'launcher'   => 1,
+		'see-more'   => 2,
+		'local-time' => 1,
 	);
 	if ( false !== strpos( $body, 'jl-launcher-hint' ) ) {
 		$script = array_merge( (array) $script, array( 'launcher' ) );
@@ -110,6 +111,10 @@ function jlife_challenges_page_html( $title, $body, $active = '', $script = '', 
 	// See more / See less (#308): only on My Group, only when a day section qualifies (server-computed flag; participant text is escaped, so it cannot fake the attribute).
 	if ( 'group' === $active && false !== strpos( $body, ' data-jl-clamp="1"' ) ) {
 		$script = array_merge( (array) $script, array( 'see-more' ) );
+	}
+	// Feed times in the reader's own timezone (#340). Participant text is escaped, so it cannot fake the element.
+	if ( false !== strpos( $body, '<time class="jl-time"' ) ) {
+		$script = array_merge( (array) $script, array( 'local-time' ) );
 	}
 	foreach ( (array) $script as $file ) {
 		if ( isset( $versions[ $file ] ) ) {

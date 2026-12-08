@@ -161,7 +161,7 @@ function jlife_challenges_reports_admin_list_html( array $rows ) {
 	}
 	$out .= '<table class="widefat striped"><thead><tr><th scope="col">' . esc_html__( 'Reported', 'jlife-challenges' ) . '</th><th scope="col">' . esc_html__( 'What', 'jlife-challenges' ) . '</th><th scope="col">' . esc_html__( 'Group', 'jlife-challenges' ) . '</th><th scope="col">' . esc_html__( 'Author', 'jlife-challenges' ) . '</th><th scope="col">' . esc_html__( 'Reported by', 'jlife-challenges' ) . '</th><th scope="col">' . esc_html__( 'Reason', 'jlife-challenges' ) . '</th><th scope="col">' . esc_html__( 'Item now', 'jlife-challenges' ) . '</th><th scope="col"><span class="screen-reader-text">' . esc_html__( 'Actions', 'jlife-challenges' ) . '</span></th></tr></thead><tbody>';
 	foreach ( $rows as $r ) {
-		$out .= '<tr><td>' . esc_html( jlife_challenges_feed_time( (string) $r['created'] ) ) . '</td>'
+		$out .= '<tr><td>' . esc_html( jlife_challenges_feed_time( (string) $r['created'], jlife_challenges_reports_timezone( (int) $r['campaign_id'] ) ) ) . '</td>'
 			. '<td>' . esc_html( jlife_challenges_reports_kind_label( (string) $r['kind'] ) ) . '</td>'
 			. '<td>' . esc_html( '' !== $r['group_name'] ? $r['group_name'] : __( 'A group', 'jlife-challenges' ) ) . '</td>'
 			. '<td>' . esc_html( (string) $r['author'] ) . '</td>'
@@ -171,6 +171,17 @@ function jlife_challenges_reports_admin_list_html( array $rows ) {
 			. '<td><a href="' . esc_url( jlife_challenges_reports_admin_url( array( 'report' => (int) $r['id'] ) ) ) . '">' . esc_html__( 'Review', 'jlife-challenges' ) . '</a></td></tr>';
 	}
 	return $out . '</tbody></table>';
+}
+
+/**
+ * The timezone a report's times are shown in: its campaign's.
+ *
+ * @param int $campaign_id Campaign.
+ * @return string IANA timezone ('' when the campaign is gone).
+ */
+function jlife_challenges_reports_timezone( $campaign_id ) {
+	$campaign = jlife_challenges_get_campaign( $campaign_id );
+	return $campaign ? (string) $campaign['timezone'] : '';
 }
 
 /**
@@ -189,7 +200,7 @@ function jlife_challenges_reports_admin_review_html( array $review ) {
 		. '<tr><th scope="row">' . esc_html__( 'Author', 'jlife-challenges' ) . '</th><td>' . esc_html( (string) $review['author'] ) . '</td></tr>'
 		. '<tr><th scope="row">' . esc_html__( 'Reported by', 'jlife-challenges' ) . '</th><td><ul class="jl-reporters">';
 	foreach ( (array) $review['reporters'] as $by ) {
-		$out .= '<li><strong>' . esc_html( (string) $by['name'] ) . '</strong> · ' . esc_html( jlife_challenges_feed_time( (string) $by['created'] ) ) . ' · '
+		$out .= '<li><strong>' . esc_html( (string) $by['name'] ) . '</strong> · ' . esc_html( jlife_challenges_feed_time( (string) $by['created'], jlife_challenges_reports_timezone( (int) $report['campaign_id'] ) ) ) . ' · '
 			. ( '' !== (string) $by['reason'] ? esc_html( (string) $by['reason'] ) : '<em>' . esc_html__( 'No reason given', 'jlife-challenges' ) . '</em>' ) . '</li>';
 	}
 	$out .= '</ul></td></tr></tbody></table>';

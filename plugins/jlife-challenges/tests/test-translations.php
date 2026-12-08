@@ -45,6 +45,13 @@ class Test_Translations extends Jlife_Challenges_TestCase {
 	}
 
 	/**
+	 * A feed time in Vietnamese keeps the Vietnamese order and names its timezone (#340).
+	 */
+	public function test_feed_time_in_vietnamese() {
+		$this->assertSame( '16:56 PST, 5 tháng 12, 2026', jlife_challenges_feed_time( '2026-12-06 00:56:00', 'America/Los_Angeles' ) );
+	}
+
+	/**
 	 * The catalog is a marked draft and covers the strings the group features added.
 	 */
 	public function test_the_catalog_is_a_marked_draft_with_the_group_strings() {
