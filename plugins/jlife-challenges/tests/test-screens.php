@@ -1174,6 +1174,9 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 	 * that day's /soap page since Today has moved on.
 	 */
 	public function test_today_form_sent_after_midnight_saves_to_its_own_day() {
+		if ( function_exists( 'jlife_auth_record_consent' ) ) {
+			jlife_auth_record_consent( $this->u['a'] );
+		}
 		$typed = $this->soap( 'late-night' );
 		$this->post_soap( $this->u['a'], 'd001', 'submit', $typed );
 		$this->set_now( '2026-12-21 18:00:00' ); // Day 2, 10:00 AM Pacific.

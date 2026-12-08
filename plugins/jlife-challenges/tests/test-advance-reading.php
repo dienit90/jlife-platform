@@ -702,6 +702,9 @@ class Test_Advance_Reading extends Jlife_Challenges_TestCase {
 				$user = $this->s[ $role ];
 				$this->set_now( '2026-12-13 18:00:00' );
 				$this->assertIsInt( jlife_challenges_enroll_solo( $user, $pilot, 'adult' ) );
+				if ( function_exists( 'jlife_auth_record_consent' ) ) {
+					jlife_auth_record_consent( $user );
+				}
 				wp_set_current_user( $user );
 				$opened = jlife_challenges_day_view( $user );
 				$this->assertSame( array( $pilot, 'd015' ), array( (int) $opened['campaign']['id'], $opened['day_key'] ) );
@@ -743,6 +746,9 @@ class Test_Advance_Reading extends Jlife_Challenges_TestCase {
 			$pilot_only = $this->u['outsider'];
 			$this->set_now( '2026-12-13 18:00:00' );
 			$this->assertIsInt( jlife_challenges_enroll_solo( $pilot_only, $pilot, 'adult' ) );
+			if ( function_exists( 'jlife_auth_record_consent' ) ) {
+				jlife_auth_record_consent( $pilot_only );
+			}
 			wp_set_current_user( $pilot_only );
 			$_POST                = $bound;
 			$_POST['_jlife_soap'] = wp_create_nonce( 'jlife_soap_' . $pilot . '_d015' );
