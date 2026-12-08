@@ -1,27 +1,21 @@
 /* SOAP form enhancements (M6, #61; one textbox, #98): debounced server
- * autosave of the single text, a local backup if the network drops (an older
- * four-field backup is joined under the headings, not lost), no double
- * submit. (The reference chips are gone, #188: the reference is typed under S.) The form works fully without this script. */
+ * autosave of the single text, a scoped device copy, and no double submit.
+ * The form works without this script. */
 (function () {
 	'use strict';
 	var form = document.querySelector('form.jl-soap');
 	if (!form) { return; }
 	var box = form.elements.jl_text;
 	if (!box) { return; }
-	var key = 'jl-soap-' + form.dataset.campaign + '-' + form.dataset.day;
+	var key = 'jl-soap-' + form.dataset.owner + '-' + form.dataset.campaign + '-' + form.dataset.day;
 	var status = form.querySelector('.jl-saved');
 	var template = form.dataset.template || '';
 	var prefill = form.dataset.prefill || ''; // the question(s) an older draft may hold untouched (#225; no longer typed into the box, #302)
-	var headings = ['S \u2014 Scripture', 'O \u2014 Observation', 'A \u2014 Application', 'P \u2014 Prayer'];
-	var legacyKeys = ['scripture', 'observation', 'application', 'prayer'];
 	var timer = null;
-	var msg = { saving: '\u2026', saved: '\u2713', local: '\u2713', restored: '\u2713', leave_failed: '', leave_unsaved: '' };
-	var lastSaved = box.value; // what the server holds, as far as this page knows
+	var msg = { saving: '\u2026', saved: '\u2713', local: '\u2713', restored: '\u2713', leave_failed: '', leave_unsaved: '', save_failed: '' };
+	var trustedText = box.defaultValue;
+	var lastSaved = form.dataset.unsaved === '1' ? null : trustedText;
 	try { msg = JSON.parse(form.dataset.i18n); } catch (e) { /* keep fallbacks */ }
-	try {
-		var h = JSON.parse(form.dataset.headings);
-		if (Array.isArray(h) && h.length === 4) { headings = h; }
-	} catch (e) { /* keep English headings */ }
 
 	// Anything beyond the headings? A blank box or the untouched template isn't a draft yet (#142).
 	var headingOnly = /^[ \t]*[SOAP][ \t]*(?::|[\u2014\u2013]+|-+)[ \t]*(?:Scripture|Observation|Application|Prayer|Kinh Th\u00e1nh|Quan s\u00e1t|\u00c1p d\u1ee5ng|C\u1ea7u nguy\u1ec7n)?[\s:.\u2014\u2013-]*$/i;
@@ -34,29 +28,36 @@
 	// A practice draft brought over for this day (#305): '' (not one), 'untouched' or 'edited'.
 	var carried = form.dataset.carried || '';
 	var fresh = false; // writing made without the carried draft replaces it: the next save says so
-	var ticks = form.querySelectorAll('input[name="jl_share_groups[]"]');
+	var ticks = Array.from(form.querySelectorAll('input[name="jl_share_groups[]"]'));
+	var trustedTicks = ticks.map(function (tick) { return tick.defaultChecked; });
+	var recover = form.querySelector('.jl-recover-writing');
+	var snapshot = null;
+	var sequence = 0;
+	var pageId = Date.now() + '-' + Math.random();
 
 	function backup() {
-		// "carried" marks writing made on top of a carried draft, as opposed to writing made without one.
-		try { localStorage.setItem(key, JSON.stringify({ v: 2, text: box.value, carried: carried !== '' })); } catch (e) { /* storage unavailable */ }
+		snapshot = JSON.stringify({ text: trustedText, carried: carried !== '', version: pageId + '-' + (++sequence) });
+		try { localStorage.setItem(key, snapshot); } catch (e) { /* storage unavailable */ }
 	}
-	function clearBackup() {
+	function deviceCopy() {
+		try { return localStorage.getItem(key); } catch (e) { return null; }
+	}
+	function acknowledge(copy) {
+		// A delayed response or another tab must never clear a newer device copy.
+		if (copy === null || deviceCopy() !== copy) { return; }
 		try { localStorage.removeItem(key); } catch (e) { /* storage unavailable */ }
 	}
 
-	// A backup made before the single textbox held four parts: join them under the headings.
-	function joinLegacy(old) {
-		if (!legacyKeys.some(function (k) { return typeof old[k] === 'string'; })) { return null; }
-		return headings.map(function (heading, i) {
-			var text = String(old[legacyKeys[i]] || '').trim();
-			return text ? heading + '\n' + text : heading;
-		}).join('\n\n');
-	}
-	function backupData(raw) {
-		var saved = JSON.parse(raw || 'null');
-		if (!saved || typeof saved !== 'object') { return null; }
-		var text = typeof saved.text === 'string' ? saved.text : joinLegacy(saved);
-		return text === null ? null : { text: text, carried: saved.carried === true };
+	function reconcile() {
+		var changed = box.value !== trustedText;
+		if (changed) { box.value = trustedText; }
+		ticks.forEach(function (tick, index) {
+			if (tick.checked !== trustedTicks[index]) {
+				tick.checked = trustedTicks[index];
+				changed = true;
+			}
+		});
+		return changed;
 	}
 
 	// The person's own writing, made without the carried draft, takes its place: no ticks, no carried note or photo.
@@ -64,7 +65,8 @@
 		fresh = true;
 		carried = '';
 		form.dataset.carried = '';
-		ticks.forEach(function (t) { t.checked = false; });
+		trustedTicks.fill(false);
+		reconcile();
 		var note = form.querySelector('.jl-carried-note');
 		if (note) { note.hidden = true; }
 		var flag = document.createElement('input'); // for Save draft or Submit, if the save below does not get through
@@ -84,62 +86,93 @@
 		}
 	}
 
-	// Restore a local backup only when the server copy is untouched (empty, just the template, just an older draft's prefilled questions, or a carried practice draft nobody has changed).
-	var replaced = false;
+	// Only read copies scoped to this account, site, campaign and day. Older
+	// browser copies had no owner, so they cannot safely be attached to an account.
+	var raw = deviceCopy();
 	try {
-		var kept = backupData(localStorage.getItem(key));
-		var restored = kept ? kept.text : null;
-		var current = box.value.replace(/\s+$/, '');
-		var untouched = carried === 'untouched' || current === '' || current === template.replace(/\s+$/, '') || (prefill !== '' && current === prefill.replace(/\s+$/, ''));
-		// Writing made without a carried draft wins over it, but only real writing (not a bare template).
-		var own = carried === 'untouched' && kept !== null && !kept.carried;
-		if (restored !== null && untouched && restored.replace(/\s+$/, '') !== current && restored.trim() !== '' && (!own || hasWriting(restored))) {
-			box.value = restored;
-			status.textContent = msg.restored;
-			replaced = own;
+		var kept = JSON.parse(raw);
+		if (kept && typeof kept.text === 'string') {
+			if (lastSaved !== null && kept.text.trim() === lastSaved.trim()) {
+				// A fresh server-rendered page is the acknowledgement for a plain POST.
+				acknowledge(raw);
+			} else {
+				var current = trustedText.trim();
+				var untouched = lastSaved !== null && form.dataset.status !== 'submitted'
+					&& (carried === 'untouched' || current === '' || current === template.trim() || (prefill !== '' && current === prefill.trim()));
+				var restore = function () {
+					if (deviceCopy() !== raw) { return; }
+					trustedText = kept.text;
+					snapshot = raw;
+					if (carried === 'untouched' && !kept.carried) { dropCarried(); }
+					reconcile();
+					status.textContent = msg.restored;
+					if (recover) { recover.hidden = true; }
+				};
+				if (untouched && hasWriting(kept.text)) {
+					restore();
+				} else if (recover && (hasWriting(kept.text) || !untouched)) {
+					recover.hidden = false;
+					recover.addEventListener('click', restore);
+				}
+			}
 		}
 	} catch (e) { /* ignore */ }
+	reconcile();
 
+	var saving = null;
 	function save() {
-		backup();
+		if (submitting || queuedSubmit) { return Promise.resolve(false); }
 		if (form.dataset.status === 'submitted') { return Promise.resolve(false); } // Edits to a submitted entry are saved with the button.
-		var sent = box.value;
+		if (saving) { return saving.then(save); } // Keep autosaves on this page in request order.
+		var sent = trustedText;
+		var copy = snapshot;
+		var sentFresh = fresh;
+		if (sent === lastSaved && carried === '' && !sentFresh) {
+			acknowledge(copy);
+			return Promise.resolve(true);
+		}
 		var written = hasWriting(sent);
 		var data = { campaign_id: Number(form.dataset.campaign), day_key: form.dataset.day, text: sent };
 		if (carried !== '') { // a carried draft remembers which boxes are ticked
 			data.share_groups = Array.prototype.filter.call(ticks, function (t) { return t.checked; }).map(function (t) { return Number(t.value); });
 		}
-		if (fresh) { data.fresh = true; }
+		if (sentFresh) { data.fresh = true; }
 		status.textContent = written ? msg.saving : '';
-		return fetch(form.dataset.rest, {
+		saving = fetch(form.dataset.rest, {
 			method: 'POST',
 			credentials: 'same-origin',
 			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': form.dataset.nonce },
 			body: JSON.stringify(data)
 		}).then(function (r) {
 			if (!r.ok) { throw new Error(String(r.status)); }
-			status.textContent = written ? msg.saved : '';
+			if (trustedText === sent) { status.textContent = written ? msg.saved : ''; }
 			lastSaved = sent;
-			fresh = false;
-			var flag = form.querySelector('input[name="jl_fresh"]');
-			if (flag) { flag.remove(); }
-			clearBackup();
+			if (sentFresh) {
+				fresh = false;
+				var flag = form.querySelector('input[name="jl_fresh"]');
+				if (flag) { flag.remove(); }
+			}
+			acknowledge(copy);
 			return true;
-		}).catch(function () { status.textContent = written ? msg.local : ''; return false; });
+		}).catch(function () {
+			status.textContent = snapshot !== null && deviceCopy() === snapshot ? msg.local : msg.save_failed;
+			return false;
+		}).then(function (ok) { saving = null; return ok; });
+		return saving;
 	}
 
-	if (replaced) {
-		dropCarried();
-		save();
-	}
-	ticks.forEach(function (t) {
+	ticks.forEach(function (t, index) {
 		t.addEventListener('change', function () {
+			trustedTicks[index] = t.checked;
 			if (carried !== '') { save(); }
 		});
 	});
 
+	box.addEventListener('beforeinput', reconcile);
 	box.addEventListener('input', function () {
+		trustedText = box.value;
 		backup();
+		if (recover) { recover.hidden = true; }
 		clearTimeout(timer);
 		timer = setTimeout(save, 1500);
 	});
@@ -152,7 +185,7 @@
 	document.querySelectorAll('a.jl-daynav-link').forEach(function (link) {
 		link.addEventListener('click', function (e) {
 			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
-			if (box.value === lastSaved) { return; } // nothing unsaved: follow the link
+			if (trustedText === lastSaved) { return; } // nothing unsaved: follow the link
 			e.preventDefault();
 			clearTimeout(timer);
 			if (form.dataset.status === 'submitted') {
@@ -186,7 +219,7 @@
 			var after = text.slice(at);
 			var lead = before.trim() === '' ? '' : (/\n\n$/.test(before) ? '' : (/\n$/.test(before) ? '\n' : '\n\n'));
 			var tail = after.trim() === '' ? '' : (/^\n\n/.test(after) ? '' : (/^\n/.test(after) ? '\n' : '\n\n'));
-			var caret = before.length + lead.length + headings[0].length + 1;
+			var caret = before.length + lead.length + template.split('\n')[0].length + 1;
 			box.value = before + lead + template + tail + after;
 			box.focus();
 			box.setSelectionRange(caret, caret);
@@ -272,17 +305,43 @@
 		}
 	}
 
+	var submitting = false;
+	var queuedSubmit = false;
+	var submitTimer = null;
+	var buttons = form.querySelectorAll('button[type=submit]');
+	window.addEventListener('pageshow', function (event) {
+		reconcile();
+		if (!event.persisted || !submitting) { return; }
+		submitting = false;
+		clearTimeout(submitTimer);
+		buttons.forEach(function (button) { button.disabled = false; });
+	});
 	form.addEventListener('submit', function (e) {
-		if (photoBusy) { // a photo is still being saved: wait for it, so Submit sees it
+		if (photoBusy || submitting || queuedSubmit) {
 			e.preventDefault();
 			return;
 		}
+		if (reconcile()) { // History restoration can occur after pageshow.
+			e.preventDefault();
+			status.textContent = msg.review_restored;
+			return;
+		}
 		clearTimeout(timer);
-		var btn = e.submitter;
-		if (btn && btn.value === 'submit') { clearBackup(); }
-		form.querySelectorAll('button[type=submit]').forEach(function (b) {
-			setTimeout(function () { b.disabled = true; }, 0); // after the submitter's value is captured
-		});
+		if (trustedText !== lastSaved) { backup(); }
+		if (saving && typeof form.requestSubmit === 'function') {
+			// Finish an older draft request before the server handles this submission.
+			e.preventDefault();
+			queuedSubmit = true;
+			saving.then(function () {
+				queuedSubmit = false;
+				if (e.submitter) { form.requestSubmit(e.submitter); } else { form.requestSubmit(); }
+			});
+			return;
+		}
+		submitting = true;
+		submitTimer = setTimeout(function () {
+			buttons.forEach(function (button) { button.disabled = true; });
+		}, 0); // after the submitter's value is captured
 	});
 }());
 

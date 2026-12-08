@@ -1186,7 +1186,7 @@ class Test_Photo_Reflections extends Jlife_Challenges_TestCase {
 	 */
 	public function test_the_form_offers_one_button_for_camera_and_library() {
 		$html = jlife_challenges_render_soap_panel( jlife_challenges_day_view( $this->u['a'] ) );
-		$this->assertStringContainsString( '<form method="post" class="jl-soap" enctype="multipart/form-data"', $html );
+		$this->assertStringContainsString( '<form method="post" class="jl-soap" autocomplete="off" enctype="multipart/form-data"', $html );
 		$this->assertStringContainsString( 'type="file" id="jl-photo" name="jl_photo" class="jl-photo-input" accept="image/jpeg,image/png"', $html );
 		$this->assertStringNotContainsString( 'capture', $html, 'capture would hide the photo library on some phones' );
 		$this->assertStringContainsString( 'Add a photo of my handwritten reflection', $html );
@@ -1283,7 +1283,8 @@ class Test_Photo_Reflections extends Jlife_Challenges_TestCase {
 				'jl_text'     => $text,
 				'jl_action'   => $action,
 				'jl_day'      => 'd001',
-				'_jlife_soap' => wp_create_nonce( 'jlife_soap_d001' ),
+				'jl_campaign' => (string) $this->campaign,
+				'_jlife_soap' => wp_create_nonce( 'jlife_soap_' . $this->campaign . '_d001' ),
 			);
 			if ( $groups ) {
 				$data['jl_share_groups'] = array_map( 'strval', $groups );

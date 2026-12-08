@@ -417,11 +417,12 @@ class Test_Carry_Forward extends JLife_Challenges_TestCase {
 		$this->assertSame( array( $this->mg['friday'] ), jlife_challenges_carried_ticks( $this->open_day() ) );
 
 		// Save draft without JavaScript, every box unticked.
-		$view                    = jlife_challenges_screen_day_view( $this->p['me'], 'd001' );
-		$_POST['jl_action']      = 'draft';
-		$_POST['jl_text']        = $entry['body'];
-		$_POST['_jlife_soap']    = wp_create_nonce( 'jlife_soap_d001' );
-		$_REQUEST['_jlife_soap'] = wp_create_nonce( 'jlife_soap_d001' );
+		$view                 = jlife_challenges_screen_day_view( $this->p['me'], 'd001' );
+		$_POST['jl_action']   = 'draft';
+		$_POST['jl_text']     = $entry['body'];
+		$_POST['jl_day']      = 'd001';
+		$_POST['jl_campaign'] = (string) $this->official;
+		$_POST['_jlife_soap'] = wp_create_nonce( 'jlife_soap_' . $this->official . '_d001' );
 		$this->assertSame( '', jlife_challenges_process_soap_request( $this->p['me'], $view, 'today' )['error'] );
 		unset( $_POST['jl_action'] );
 		$this->assertSame( array(), jlife_challenges_carried_ticks( $this->open_day() ) );

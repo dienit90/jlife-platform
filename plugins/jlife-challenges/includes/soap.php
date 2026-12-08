@@ -151,11 +151,23 @@ function jlife_challenges_save_draft( $user_id, $campaign_id, $day_key, $text, $
 			$set['carried_untouched'] = 0;
 		}
 	}
-	$wpdb->update(
+	$saved = $wpdb->update(
 		jlife_challenges_table( 'soap_entries' ),
 		$set,
-		array( 'id' => (int) $entry['id'] )
+		array(
+			'id'     => (int) $entry['id'],
+			'status' => 'draft',
+		)
 	);
+	if ( false === $saved ) {
+		return new WP_Error( 'jlife_db', 'Could not save.' );
+	}
+	if ( 0 === $saved ) {
+		$current = jlife_challenges_find_entry( $user_id, $campaign_id, $day['day_key'] );
+		if ( 'draft' !== ( $current['status'] ?? '' ) || ( $current['body'] ?? null ) !== $clean ) {
+			return new WP_Error( 'jlife_already_submitted', __( 'This entry is already submitted. Use Save changes instead.', 'jlife-challenges' ) );
+		}
+	}
 	return (int) $entry['id'];
 }
 

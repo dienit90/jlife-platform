@@ -1307,4 +1307,81 @@ class Test_Replies extends Jlife_Challenges_TestCase {
 		$this->assertStringNotContainsString( '<script', $html );
 		$this->assertSame( 1, substr_count( $html, '</textarea>' ) );
 	}
+
+	/**
+	 * Feed times name the campaign's timezone, whatever the WordPress site timezone
+	 * is, and follow daylight saving; unreadable values show nothing (#340).
+	 */
+	public function test_feed_time_is_labeled_campaign_time() {
+		foreach ( array( 'UTC', 'Asia/Ho_Chi_Minh' ) as $site ) {
+			update_option( 'timezone_string', $site );
+			foreach ( array(
+				array( '2026-12-06 00:56:00', 'America/Los_Angeles', 'December 5, 2026 at 4:56 PM PST' ),
+				array( '2026-12-06 07:59:59', 'America/Los_Angeles', 'December 5, 2026 at 11:59 PM PST' ),
+				array( '2026-12-06 08:00:00', 'America/Los_Angeles', 'December 6, 2026 at 12:00 AM PST' ),
+				array( '2027-03-14 09:59:00', 'America/Los_Angeles', 'March 14, 2027 at 1:59 AM PST' ),
+				array( '2027-03-14 10:00:00', 'America/Los_Angeles', 'March 14, 2027 at 3:00 AM PDT' ),
+				array( '2027-11-07 08:30:00', 'America/Los_Angeles', 'November 7, 2027 at 1:30 AM PDT' ),
+				array( '2027-11-07 09:30:00', 'America/Los_Angeles', 'November 7, 2027 at 1:30 AM PST' ),
+				array( '2026-12-06 00:56:00', 'Asia/Ho_Chi_Minh', 'December 6, 2026 at 7:56 AM +07' ),
+				array( '2026-12-06 00:56:00', 'Asia/Kathmandu', 'December 6, 2026 at 6:41 AM +0545' ),
+				array( '2026-12-06 12:00:00', 'Pacific/Kiritimati', 'December 7, 2026 at 2:00 AM +14' ),
+				array( '1970-01-01 00:00:00', '', 'January 1, 1970 at 12:00 AM UTC' ),
+				array( '1970-01-01 00:00:00', 'invalid-zone', 'January 1, 1970 at 12:00 AM UTC' ),
+			) as $case ) {
+				$this->assertSame( $case[2], jlife_challenges_feed_time( $case[0], $case[1] ), $site );
+			}
+		}
+	}
+
+	/**
+	 * Malformed stored values are refused before they can throw or normalize.
+	 */
+	public function test_feed_time_rejects_malformed_stored_values() {
+		foreach ( array( "2026-12-06 00:56:00\0", null, 0, array(), '', '0000-00-00 00:00:00', '2026-02-30 00:00:00', '2026-12-06 24:00:00', '2026-12-06T00:56:00Z', 'nope' ) as $bad ) {
+			$this->assertSame( '', jlife_challenges_feed_time( $bad, 'America/Los_Angeles' ) );
+			$this->assertSame( '', jlife_challenges_feed_time_html( $bad, 'America/Los_Angeles' ) );
+		}
+	}
+
+	/**
+	 * A reply and an edited post print the exact UTC moment for the script, with the
+	 * campaign time as text, and the page loads the script only when it has a time (#340).
+	 */
+	public function test_feed_cards_carry_the_utc_moment() {
+		$html = jlife_challenges_group_post_html(
+			array(
+				'id'          => 5,
+				'incarnation' => 1,
+				'author'      => 'Ann',
+				'index'       => 1,
+				'day_key'     => 'd001',
+				'refs'        => '',
+				'body'        => 'text',
+				'mine'        => false,
+				'timezone'    => 'America/Los_Angeles',
+				'edited'      => '2026-12-21 18:30:00',
+				'replies'     => array(
+					'can'   => false,
+					'items' => array(
+						array(
+							'id'      => 9,
+							'author'  => 'Ben',
+							'body'    => 'hello',
+							'created' => '2026-12-22 00:56:00',
+							'mine'    => false,
+						),
+					),
+				),
+			)
+		);
+		$this->assertStringContainsString( 'Edited <time class="jl-time" datetime="2026-12-21T18:30:00Z">December 21, 2026 at 10:30 AM PST</time>', $html );
+		$this->assertStringContainsString( '<strong>Ben</strong> · <time class="jl-time" datetime="2026-12-22T00:56:00Z">December 21, 2026 at 4:56 PM PST</time>', $html );
+		$this->assertStringContainsString( 'assets/local-time.js?v=2', jlife_challenges_page_html( 'My Group', $html, 'group' ) );
+		$this->assertStringNotContainsString( 'local-time.js', jlife_challenges_page_html( 'My Group', '<p>&lt;time class="jl-time"</p>', 'group' ) );
+
+		$this->enable();
+		$post = $this->post();
+		$this->assertSame( 'America/Los_Angeles', $this->view_post( 'b', $post['share'] )['timezone'] );
+	}
 }

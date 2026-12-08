@@ -653,7 +653,8 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 			'jl_text'     => $text,
 			'jl_action'   => $action,
 			'jl_day'      => $day_key,
-			'_jlife_soap' => wp_create_nonce( 'jlife_soap_' . $day_key ),
+			'jl_campaign' => (string) $this->campaign,
+			'_jlife_soap' => wp_create_nonce( 'jlife_soap_' . $this->campaign . '_' . $day_key ),
 		);
 		if ( true === $share ) {
 			$groups = jlife_challenges_active_memberships( $this->campaign, $user_id );
@@ -1173,22 +1174,68 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 	 * that day's /soap page since Today has moved on.
 	 */
 	public function test_today_form_sent_after_midnight_saves_to_its_own_day() {
+		if ( function_exists( 'jlife_auth_record_consent' ) ) {
+			jlife_auth_record_consent( $this->u['a'] );
+		}
 		$typed = $this->soap( 'late-night' );
 		$this->post_soap( $this->u['a'], 'd001', 'submit', $typed );
 		$this->set_now( '2026-12-21 18:00:00' ); // Day 2, 10:00 AM Pacific.
 		$this->assertSame( 'd001', jlife_challenges_posted_day_key() );
 
-		$view  = jlife_challenges_day_view( $this->u['a'], jlife_challenges_posted_day_key() );
-		$state = jlife_challenges_process_soap_request( $this->u['a'], $view, 'today' );
-
-		$this->assertSame( '', $state['error'] );
-		$this->assertSame( add_query_arg( 'done', 1, add_query_arg( 'day', 'd001', home_url( '/soap/' ) ) ), $state['redirect'] );
+		$stop = static function ( $url ) {
+			throw new RuntimeException( $url );
+		};
+		add_filter( 'wp_redirect', $stop );
+		try {
+			foreach ( array( array( 'today', array() ), array( 'soap', array() ), array( 'soap', array( 'day' => 'd002' ) ) ) as list( $route, $query ) ) {
+				set_query_var( 'jlife_screen', $route );
+				$_GET = $query;
+				try {
+					jlife_challenges_route();
+					$this->fail( 'A valid form goes back to its own day.' );
+				} catch ( RuntimeException $e ) {
+					$this->assertSame( add_query_arg( 'done', 1, add_query_arg( 'day', 'd001', home_url( '/soap/' ) ) ), $e->getMessage() );
+				}
+			}
+		} finally {
+			remove_filter( 'wp_redirect', $stop );
+			set_query_var( 'jlife_screen', '' );
+			$_GET = array();
+		}
 		$this->assertSame( $typed, jlife_challenges_find_entry( $this->u['a'], $this->campaign, 'd001' )['body'] );
 		$this->assertNull( jlife_challenges_find_entry( $this->u['a'], $this->campaign, 'd002' ) );
 		$this->assertSame( 1, $this->ledger_rows( $this->u['a'] ) );
 
 		$this->clear_request();
 		$this->assertNull( jlife_challenges_posted_day_key(), 'a plain visit means today' );
+	}
+
+	/**
+	 * The form names its campaign and day, and the browser may not refill it with
+	 * another day's text and group ticks when someone comes back to Today (#340).
+	 */
+	public function test_form_carries_its_identity_and_is_not_refilled_by_the_browser() {
+		wp_set_current_user( $this->u['a'] );
+		$html = jlife_challenges_soap_body( jlife_challenges_day_view( $this->u['a'] ), array() );
+		$this->assertStringContainsString( '<form method="post" class="jl-soap" autocomplete="off"', $html );
+		$this->assertStringContainsString( '<input type="hidden" name="jl_day" value="d001">', $html );
+		$this->assertStringContainsString( '<input type="hidden" name="jl_campaign" value="' . $this->campaign . '">', $html );
+	}
+
+	/**
+	 * Repeating a bound form adds no second point or share (#340).
+	 */
+	public function test_bound_form_retry_keeps_one_point_and_share() {
+		$typed = $this->soap( 'practice-form' );
+		$this->post_soap( $this->u['a'], 'd001', 'submit', $typed, true );
+		$_POST['jl_campaign'] = (string) $this->campaign;
+		for ( $i = 0; $i < 2; $i++ ) {
+			$state = jlife_challenges_process_soap_request( $this->u['a'], jlife_challenges_day_view( $this->u['a'], 'd001' ), 'today' );
+			$this->assertSame( '', $state['error'] );
+			$this->assertSame( 1, $this->ledger_rows( $this->u['a'] ) );
+			$this->assertSame( 1, $this->share_rows() );
+		}
+		unset( $_POST['jl_campaign'] );
 	}
 
 	/**
@@ -1268,7 +1315,7 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 		$this->assertStringNotContainsString( 'jl-reminder-toggle', jlife_challenges_soap_body( $view ) );
 
 		$html = jlife_challenges_page_html( 'Today', $body, 'today', array( 'soap', 'reminder' ) );
-		$this->assertStringContainsString( 'assets/soap.js?v=11', $html );
+		$this->assertStringContainsString( 'assets/soap.js?v=12', $html );
 		$this->assertStringContainsString( 'assets/reminder.js?v=2', $html );
 		$this->assertStringContainsString( 'assets/screens.css?v=39', $html );
 		$this->assertStringNotContainsString( 'reminder.js', jlife_challenges_page_html( 'SOAP', '', 'today', 'soap' ) );

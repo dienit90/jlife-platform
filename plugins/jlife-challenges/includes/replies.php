@@ -461,14 +461,63 @@ function jlife_challenges_handle_left_reply_post( $user_id ) {
 }
 
 /**
- * A stored UTC time in the site's date and time format, for the feed.
+ * A stored UTC time as labeled campaign time ("December 5, 2026 at 4:56 PM PST"),
+ * plain text (#340). Never the WordPress site timezone, which is UTC on some sites
+ * and was shown without saying so.
  *
- * @param string $utc MySQL DATETIME in UTC.
+ * @param mixed  $utc      MySQL DATETIME in UTC.
+ * @param string $timezone The campaign's IANA timezone ('' = UTC).
+ * @return string '' for an empty or unreadable time.
+ */
+function jlife_challenges_feed_time( $utc, $timezone ) {
+	$moment = jlife_challenges_stored_moment( $utc );
+	return $moment ? jlife_challenges_feed_moment_label( $moment, $timezone ) : '';
+}
+
+/**
+ * The same time for a participant page: a <time> element that assets/local-time.js
+ * rewrites in the reader's own timezone. Labeled campaign time without the script.
+ *
+ * @param mixed  $utc      MySQL DATETIME in UTC.
+ * @param string $timezone The campaign's IANA timezone ('' = UTC).
+ * @return string Escaped HTML, '' for an empty or unreadable time.
+ */
+function jlife_challenges_feed_time_html( $utc, $timezone ) {
+	$moment = jlife_challenges_stored_moment( $utc );
+	return $moment ? '<time class="jl-time" datetime="' . esc_attr( $moment->format( 'Y-m-d\TH:i:s\Z' ) ) . '">' . esc_html( jlife_challenges_feed_moment_label( $moment, $timezone ) ) . '</time>' : '';
+}
+
+/**
+ * Display a UTC moment in the campaign timezone, or in UTC if it is unavailable.
+ *
+ * @param DateTimeImmutable $moment   The stored UTC moment.
+ * @param string            $timezone Campaign timezone.
  * @return string
  */
-function jlife_challenges_feed_time( $utc ) {
-	$ts = strtotime( (string) $utc . ' UTC' );
-	return $ts ? (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $ts ) : '';
+function jlife_challenges_feed_moment_label( DateTimeImmutable $moment, $timezone ) {
+	if ( '' !== $timezone ) {
+		try {
+			$moment = $moment->setTimezone( new DateTimeZone( $timezone ) );
+		} catch ( Exception $e ) {
+			// Older or unavailable campaign metadata must not hide the timestamp.
+			$moment = $moment->setTimezone( new DateTimeZone( 'UTC' ) );
+		}
+	}
+	return jlife_challenges_moment_label( $moment );
+}
+
+/**
+ * A stored MySQL DATETIME (UTC) as a moment.
+ *
+ * @param mixed $utc MySQL DATETIME in UTC.
+ * @return DateTimeImmutable|null Null for an empty, zero or unreadable value.
+ */
+function jlife_challenges_stored_moment( $utc ) {
+	if ( ! is_string( $utc ) || ! preg_match( '/\A(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\z/', $utc ) ) {
+		return null;
+	}
+	$moment = DateTimeImmutable::createFromFormat( '!Y-m-d H:i:s', $utc, new DateTimeZone( 'UTC' ) );
+	return $moment && $moment->format( 'Y-m-d H:i:s' ) === $utc ? $moment : null;
 }
 
 /**
@@ -498,7 +547,7 @@ function jlife_challenges_replies_html( $p ) {
 	if ( $items ) {
 		$out .= '<ol class="jl-reply-list">';
 		foreach ( $items as $it ) {
-			$out .= '<li id="jl-reply-' . (int) $it['id'] . '" class="jl-reply' . ( $it['mine'] ? ' jl-mine' : '' ) . '"><p class="jl-post-meta"><strong>' . esc_html( (string) $it['author'] ) . '</strong> · ' . esc_html( jlife_challenges_feed_time( (string) $it['created'] ) ) . '</p>'
+			$out .= '<li id="jl-reply-' . (int) $it['id'] . '" class="jl-reply' . ( $it['mine'] ? ' jl-mine' : '' ) . '"><p class="jl-post-meta"><strong>' . esc_html( (string) $it['author'] ) . '</strong> · ' . jlife_challenges_feed_time_html( (string) $it['created'], (string) ( $p['timezone'] ?? '' ) ) . '</p>'
 				. '<p class="jl-excerpt">' . jlife_challenges_linkify_text( (string) $it['body'] ) . '</p>';
 			if ( ! empty( $it['hidden'] ) ) {
 				/* translators: %s: the organizer's reason. */

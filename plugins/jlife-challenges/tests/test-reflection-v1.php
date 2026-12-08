@@ -289,7 +289,8 @@ class Test_Reflection_V1 extends Jlife_Challenges_TestCase {
 			'jl_text'     => $text,
 			'jl_action'   => $action,
 			'jl_day'      => 'd001',
-			'_jlife_soap' => wp_create_nonce( 'jlife_soap_d001' ),
+			'jl_campaign' => (string) $this->campaign,
+			'_jlife_soap' => wp_create_nonce( 'jlife_soap_' . $this->campaign . '_d001' ),
 		);
 		$_POST    = $data;
 		$_REQUEST = $data;
@@ -342,7 +343,7 @@ class Test_Reflection_V1 extends Jlife_Challenges_TestCase {
 		$this->assertStringContainsString( 'e.preventDefault()', $js );
 		$this->assertStringContainsString( "dispatchEvent(new Event('input'", $js, 'autosave sees the change' );
 		$html = jlife_challenges_page_html( 'Today', '', 'today', 'soap' );
-		$this->assertStringContainsString( 'assets/soap.js?v=11', $html );
+		$this->assertStringContainsString( 'assets/soap.js?v=12', $html );
 	}
 
 	/**
