@@ -1321,12 +1321,24 @@ class Test_Replies extends Jlife_Challenges_TestCase {
 				array( '2026-12-06 08:00:00', 'America/Los_Angeles', 'December 6, 2026 at 12:00 AM PST' ),
 				array( '2027-03-14 09:59:00', 'America/Los_Angeles', 'March 14, 2027 at 1:59 AM PST' ),
 				array( '2027-03-14 10:00:00', 'America/Los_Angeles', 'March 14, 2027 at 3:00 AM PDT' ),
+				array( '2027-11-07 08:30:00', 'America/Los_Angeles', 'November 7, 2027 at 1:30 AM PDT' ),
+				array( '2027-11-07 09:30:00', 'America/Los_Angeles', 'November 7, 2027 at 1:30 AM PST' ),
 				array( '2026-12-06 00:56:00', 'Asia/Ho_Chi_Minh', 'December 6, 2026 at 7:56 AM +07' ),
+				array( '2026-12-06 00:56:00', 'Asia/Kathmandu', 'December 6, 2026 at 6:41 AM +0545' ),
+				array( '2026-12-06 12:00:00', 'Pacific/Kiritimati', 'December 7, 2026 at 2:00 AM +14' ),
+				array( '1970-01-01 00:00:00', '', 'January 1, 1970 at 12:00 AM UTC' ),
+				array( '1970-01-01 00:00:00', 'invalid-zone', 'January 1, 1970 at 12:00 AM UTC' ),
 			) as $case ) {
 				$this->assertSame( $case[2], jlife_challenges_feed_time( $case[0], $case[1] ), $site );
 			}
 		}
-		foreach ( array( '', '0000-00-00 00:00:00', '2026-02-30 00:00:00', 'nope' ) as $bad ) {
+	}
+
+	/**
+	 * Malformed stored values are refused before they can throw or normalize.
+	 */
+	public function test_feed_time_rejects_malformed_stored_values() {
+		foreach ( array( "2026-12-06 00:56:00\0", null, 0, array(), '', '0000-00-00 00:00:00', '2026-02-30 00:00:00', '2026-12-06 24:00:00', '2026-12-06T00:56:00Z', 'nope' ) as $bad ) {
 			$this->assertSame( '', jlife_challenges_feed_time( $bad, 'America/Los_Angeles' ) );
 			$this->assertSame( '', jlife_challenges_feed_time_html( $bad, 'America/Los_Angeles' ) );
 		}
@@ -1365,7 +1377,7 @@ class Test_Replies extends Jlife_Challenges_TestCase {
 		);
 		$this->assertStringContainsString( 'Edited <time class="jl-time" datetime="2026-12-21T18:30:00Z">December 21, 2026 at 10:30 AM PST</time>', $html );
 		$this->assertStringContainsString( '<strong>Ben</strong> · <time class="jl-time" datetime="2026-12-22T00:56:00Z">December 21, 2026 at 4:56 PM PST</time>', $html );
-		$this->assertStringContainsString( 'assets/local-time.js?v=1', jlife_challenges_page_html( 'My Group', $html, 'group' ) );
+		$this->assertStringContainsString( 'assets/local-time.js?v=2', jlife_challenges_page_html( 'My Group', $html, 'group' ) );
 		$this->assertStringNotContainsString( 'local-time.js', jlife_challenges_page_html( 'My Group', '<p>&lt;time class="jl-time"</p>', 'group' ) );
 
 		$this->enable();
