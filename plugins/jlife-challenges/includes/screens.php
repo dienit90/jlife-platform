@@ -96,7 +96,7 @@ function jlife_challenges_page_html( $title, $body, $active = '', $script = '', 
 
 	$scripts  = '';
 	$versions = array(
-		'soap'     => 11,
+		'soap'     => 12,
 		'share'    => 4,
 		'reminder' => 2,
 		'bible'    => 1,
@@ -828,7 +828,7 @@ function jlife_challenges_append_soap_template( $text ) {
 }
 
 /**
- * The text as typed in a SOAP form POST.
+ * The text from a SOAP form POST, normalized for storage.
  *
  * @return string
  */
@@ -856,8 +856,23 @@ function jlife_challenges_posted_photo() {
  * @return string|null Day key, or null (today) when this is not a form POST.
  */
 function jlife_challenges_posted_day_key() {
-	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- only picks which day's nonce to check; the nonce is checked next.
-	return isset( $_POST['jl_action'], $_POST['jl_day'] ) ? sanitize_key( wp_unslash( $_POST['jl_day'] ) ) : null;
+	// phpcs:disable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only selector; validate the key shape and verify the compound nonce before writes.
+	$day = isset( $_POST['jl_action'], $_POST['jl_day'] ) && is_string( $_POST['jl_day'] ) ? wp_unslash( $_POST['jl_day'] ) : '';
+	return preg_match( '/\Ad[0-9]{3,}\z/', $day ) ? $day : null;
+	// phpcs:enable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+}
+
+/** Send a copy-only response. Never put refused text into another writable form. */
+function jlife_challenges_recover_soap_post() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- reflect only bounded, escaped text from this request; do not save it.
+	$text  = isset( $_POST['jl_text'] ) && is_string( $_POST['jl_text'] ) ? mb_substr( wp_unslash( $_POST['jl_text'] ), 0, JLIFE_CHALLENGES_BODY_MAX ) : '';
+	$title = __( 'This reflection was not saved', 'jlife-challenges' );
+	$body  = '<h1>' . esc_html( $title ) . '</h1><p>'
+		. esc_html__( 'This page is out of date or the reading day is unavailable. Copy your words before opening Today again.', 'jlife-challenges' ) . '</p>'
+		. '<label for="jl-recovery-text">' . esc_html__( 'My reflection', 'jlife-challenges' ) . '</label><br>'
+		. '<textarea id="jl-recovery-text" rows="12" cols="34" readonly>' . esc_textarea( $text ) . '</textarea>'
+		. '<p><a href="' . esc_url( jlife_challenges_screen_url( 'today' ) ) . '">' . esc_html__( 'Today', 'jlife-challenges' ) . '</a></p>';
+	wp_die( $body, $title, array( 'response' => 409 ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped when built.
 }
 
 /**
@@ -901,20 +916,23 @@ function jlife_challenges_process_soap_request( $user_id, $view, $screen ) {
 	if ( ! isset( $_POST['jl_action'] ) ) {
 		return $state;
 	}
-	check_admin_referer( 'jlife_soap_' . $view['day_key'], '_jlife_soap' );
-	$text          = jlife_challenges_posted_text();
-	$state['text'] = $text;
-	// A day key means a different day in each campaign. A form opened in one campaign (the practice) and sent once another is current must never save, score or share there (#340). A form without the field was opened before this check existed.
-	if ( isset( $_POST['jl_campaign'] ) && absint( wp_unslash( $_POST['jl_campaign'] ) ) !== (int) $view['campaign']['id'] ) {
-		$state['share_groups'] = array();
-		$state['error']        = __( 'This page was opened during a different reading period, so nothing was saved. Copy your words if you want to keep them, then open Today again.', 'jlife-challenges' );
-		return $state;
+	// phpcs:disable WordPress.Security.NonceVerification.Missing -- verify the nonce against the actual campaign and day before any write.
+	$campaign = isset( $_POST['jl_campaign'] ) && is_string( $_POST['jl_campaign'] ) ? sanitize_text_field( wp_unslash( $_POST['jl_campaign'] ) ) : '';
+	$day      = jlife_challenges_posted_day_key();
+	$nonce    = isset( $_POST['_jlife_soap'] ) && is_string( $_POST['_jlife_soap'] ) ? sanitize_text_field( wp_unslash( $_POST['_jlife_soap'] ) ) : '';
+	$action   = isset( $_POST['jl_action'] ) && is_string( $_POST['jl_action'] ) ? sanitize_key( wp_unslash( $_POST['jl_action'] ) ) : '';
+	if ( 'active' !== $view['state'] || ! empty( $view['closed'] ) || $day !== $view['day_key'] || $campaign !== (string) $view['campaign']['id']
+		|| ! in_array( $action, array( 'submit', 'draft', 'template', 'photo_remove' ), true ) || ! wp_verify_nonce( $nonce, 'jlife_soap_' . $campaign . '_' . $day ) ) {
+		jlife_challenges_recover_soap_post();
 	}
+	// phpcs:enable WordPress.Security.NonceVerification.Missing
+	$text            = jlife_challenges_posted_text();
+	$state['text']   = $text;
+	$state['posted'] = true;
 	// One box per group; only the ticked ones arrive. IDs are checked against the author's own groups by the gate.
 	$state['share_groups'] = isset( $_POST['jl_share_groups'] ) ? jlife_challenges_clean_group_ids( array_map( 'sanitize_text_field', (array) wp_unslash( $_POST['jl_share_groups'] ) ) ) : array();
 	$return                = jlife_challenges_soap_return_url( $view, $screen );
 	$cid                   = (int) $view['campaign']['id'];
-	$action                = sanitize_key( wp_unslash( $_POST['jl_action'] ) );
 	if ( 'template' === $action ) {
 		// "Use SOAP template" without JavaScript: show the form again with the headings added. Nothing is saved, scored or shared.
 		$state['text'] = jlife_challenges_append_soap_template( $text );
@@ -1198,12 +1216,12 @@ function jlife_challenges_render_soap_panel_parts( $view, $state = array() ) {
 	$reading   = jlife_challenges_render_reader( $view )
 		. jlife_challenges_render_devotional( $view );
 	// The starters' thoughts open the writing column, immediately before the form's heading (#333), so on wide screens they sit with the writing area rather than at the foot of the reading column; on a phone the order is the same.
-	// autocomplete="off": on Back, a browser otherwise puts the text and group ticks of the day that was open into the new day's form (#340). soap.js keeps its own backup per campaign and day.
+	// Discourage browser refill. soap.js checks live controls against the page and scopes its own backup to this reader and day.
 	$out = jlife_challenges_render_leader_thoughts( $view )
 		. '<form method="post" class="jl-soap" autocomplete="off"' . ( $photos ? ' enctype="multipart/form-data"' : '' ) . ' data-status="' . esc_attr( $submitted ? 'submitted' : 'draft' ) . '"'
 		. ( $photos ? ' data-photo-rest="' . esc_url( rest_url( 'jlife/v1/soap/photo' ) ) . '" data-photo-remove="' . esc_url( rest_url( 'jlife/v1/soap/photo/remove' ) ) . '"' : '' )
 		. ' data-rest="' . esc_url( rest_url( 'jlife/v1/soap/draft' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '"'
-		. ' data-template="' . esc_attr( jlife_challenges_soap_template() ) . '" data-prefill="' . esc_attr( $prefill ) . '" data-headings="' . esc_attr( (string) wp_json_encode( array_values( $headings ) ) ) . '"'
+		. ' data-template="' . esc_attr( jlife_challenges_soap_template() ) . '" data-prefill="' . esc_attr( $prefill ) . '"'
 		. ' data-i18n="' . esc_attr(
 			(string) wp_json_encode(
 				array(
@@ -1213,12 +1231,14 @@ function jlife_challenges_render_soap_panel_parts( $view, $state = array() ) {
 					'restored'      => __( 'Restored your unsaved draft', 'jlife-challenges' ),
 					'leave_failed'  => __( 'Could not save your writing, so you stayed on this day. Nothing was lost. Please try again.', 'jlife-challenges' ),
 					'leave_unsaved' => __( 'You have unsaved edits. Save them with the button below before you leave this day.', 'jlife-challenges' ),
+					'save_failed'   => __( 'Could not save. Keep this page open or copy your words before leaving.', 'jlife-challenges' ),
 				) + ( $photos ? jlife_challenges_photo_js_strings() : array() )
 			)
 		) . '"'
-		. ' data-campaign="' . esc_attr( (string) $view['campaign']['id'] ) . '" data-day="' . esc_attr( $view['day_key'] ) . '"'
+		. ' data-owner="' . esc_attr( get_current_blog_id() . '-' . get_current_user_id() ) . '" data-campaign="' . esc_attr( (string) $view['campaign']['id'] ) . '" data-day="' . esc_attr( $view['day_key'] ) . '"'
+		. ( empty( $state['posted'] ) ? '' : ' data-unsaved="1"' )
 		. ( $carried ? ' data-carried="' . ( (int) $entry['carried_untouched'] ? 'untouched' : 'edited' ) . '"' : '' ) . '>'
-		. wp_nonce_field( 'jlife_soap_' . $view['day_key'], '_jlife_soap', true, false )
+		. wp_nonce_field( 'jlife_soap_' . $view['campaign']['id'] . '_' . $view['day_key'], '_jlife_soap', true, false )
 		. '<input type="hidden" name="jl_day" value="' . esc_attr( $view['day_key'] ) . '">'
 		. '<input type="hidden" name="jl_campaign" value="' . esc_attr( (string) $view['campaign']['id'] ) . '">'
 		. ( $carried ? jlife_challenges_render_carried_note( $groups, jlife_challenges_carried_ticks( $entry ) ) : '' )
@@ -1268,6 +1288,7 @@ function jlife_challenges_render_soap_panel_parts( $view, $state = array() ) {
 			. ( $photos ? '<p class="jl-soap-def">' . esc_html__( 'You can also add a photo of your handwritten page.', 'jlife-challenges' ) . '</p>' . jlife_challenges_render_photo_field( $photo, (bool) $groups ) : '' );
 	}
 	$out .= '<p class="jl-saved" aria-live="polite"></p>'
+		. '<button type="button" class="jl-button jl-recover-writing" hidden>' . esc_html__( 'Restore unsaved writing from this device', 'jlife-challenges' ) . '</button>'
 		. jlife_challenges_render_share_boxes( $groups, (array) $state['share_groups'], ! empty( $view['ahead'] ) ? (string) $view['release_label'] : '' );
 	$out .= '<button type="submit" name="jl_action" value="submit" class="jl-button jl-primary">' . esc_html( $submitted ? __( 'Save changes', 'jlife-challenges' ) : ( $guided || $free ? __( 'Submit', 'jlife-challenges' ) : __( 'Submit SOAP', 'jlife-challenges' ) ) ) . '</button>'
 		. ( $submitted ? '' : '<button type="submit" name="jl_action" value="draft" class="jl-button" formnovalidate>' . esc_html__( 'Save draft', 'jlife-challenges' ) . '</button>' )
@@ -1475,7 +1496,7 @@ function jlife_challenges_soap_body( $view, $state = array() ) {
  *
  * @param string $screen  'today' or 'soap'.
  * @param string $title   Page title.
- * @param array  $view    Day view (active).
+ * @param array  $view    Day view.
  * @param int    $user_id Participant.
  */
 function jlife_challenges_run_soap_screen( $screen, $title, $view, $user_id ) {
@@ -1485,10 +1506,15 @@ function jlife_challenges_run_soap_screen( $screen, $title, $view, $user_id ) {
 		exit;
 	}
 	$state['flags'] = jlife_challenges_return_flags();
-	if ( 'today' !== $screen ) {
+	$saved          = isset( $_GET['reminders'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display flag after a redirect.
+	$none           = jlife_challenges_render_no_day( $view );
+	if ( null !== $none ) {
+		$body = 'today' === $screen ? jlife_challenges_today_no_day_body( $view, $none, $user_id, $saved ) : $none;
+		jlife_challenges_send_page( $title, $body, 'today', $body !== $none ? 'reminder' : '' );
+	}
+	if ( 'soap' === $screen ) {
 		jlife_challenges_send_page( $title, jlife_challenges_soap_body( $view, $state ), 'today', 'soap' );
 	}
-	$saved = isset( $_GET['reminders'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display flag after a redirect.
 	jlife_challenges_send_page( $title, jlife_challenges_today_page_body( $view, $state, $user_id, $saved ), 'today', array( 'soap', 'reminder' ) );
 }
 
@@ -1518,12 +1544,6 @@ function jlife_challenges_screen_today() {
 		exit;
 	}
 	$view = jlife_challenges_screen_day_view( $user_id, jlife_challenges_posted_day_key() );
-	$none = jlife_challenges_render_no_day( $view );
-	if ( null !== $none ) {
-		$saved = isset( $_GET['reminders'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display flag after a redirect.
-		$body  = jlife_challenges_today_no_day_body( $view, $none, $user_id, $saved );
-		jlife_challenges_send_page( __( 'Today', 'jlife-challenges' ), $body, 'today', $body !== $none ? 'reminder' : '' );
-	}
 	jlife_challenges_run_soap_screen( 'today', __( 'Today', 'jlife-challenges' ), $view, $user_id );
 }
 
@@ -1552,12 +1572,8 @@ function jlife_challenges_today_no_day_body( $view, $none, $user_id, $saved = fa
 function jlife_challenges_screen_soap() {
 	$user_id = jlife_challenges_require_participant();
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only day selector.
-	$day_key = isset( $_GET['day'] ) ? sanitize_key( wp_unslash( $_GET['day'] ) ) : jlife_challenges_posted_day_key();
+	$day_key = jlife_challenges_posted_day_key() ?? ( isset( $_GET['day'] ) ? sanitize_key( wp_unslash( $_GET['day'] ) ) : null );
 	$view    = jlife_challenges_screen_day_view( $user_id, $day_key );
-	$none    = jlife_challenges_render_no_day( $view );
-	if ( null !== $none ) {
-		jlife_challenges_send_page( __( 'SOAP', 'jlife-challenges' ), $none, 'today' );
-	}
 	jlife_challenges_run_soap_screen( 'soap', __( 'SOAP', 'jlife-challenges' ), $view, $user_id );
 }
 

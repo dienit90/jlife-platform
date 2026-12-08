@@ -555,7 +555,8 @@ class Test_Multi_Group_Sharing extends Jlife_Challenges_TestCase {
 			'jl_text'         => $text,
 			'jl_action'       => $action,
 			'jl_day'          => 'd001',
-			'_jlife_soap'     => wp_create_nonce( 'jlife_soap_d001' ),
+			'jl_campaign'     => (string) $this->campaign,
+			'_jlife_soap'     => wp_create_nonce( 'jlife_soap_' . $this->campaign . '_d001' ),
 			'jl_share_groups' => array_map( 'strval', $groups ),
 		);
 		foreach ( $data as $key => $value ) {

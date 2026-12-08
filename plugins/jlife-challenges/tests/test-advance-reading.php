@@ -680,41 +680,104 @@ class Test_Advance_Reading extends Jlife_Challenges_TestCase {
 	}
 
 	/**
-	 * The last practice form, opened by a starter before Dec 14 00:00 Pacific and sent
-	 * after it, when their current campaign is already the Marathon and they may read
-	 * ahead: it must not become an early Marathon Day 15 entry, point or share (#340).
+	 * Both participant routes decline ambiguous and stale forms, including after
+	 * the pilot closes. A declined form can be copied but cannot be submitted again.
 	 */
 	public function test_a_practice_form_sent_after_the_practice_never_lands_in_the_marathon() {
-		$user  = $this->s['starter'];
-		$pilot = (int) jlife_challenges_create_pilot_campaign( $this->u['organizer'] )['campaign_id'];
-		$this->set_now( '2026-12-13 18:00:00' );
-		$this->assertIsInt( jlife_challenges_enroll_solo( $user, $pilot, 'adult' ) );
-		wp_set_current_user( $user );
-		$this->set_now( '2026-12-14 07:59:50' ); // Dec 13, 23:59:50 Pacific.
-		$opened = jlife_challenges_day_view( $user );
-		$this->assertSame( array( $pilot, 'd015' ), array( (int) $opened['campaign']['id'], $opened['day_key'] ) );
-		$this->assertSame( 1, preg_match( '#name="jl_campaign" value="(\d+)"#', jlife_challenges_soap_body( $opened, array() ), $m ) );
-		$post = array(
-			'jl_action'   => 'submit',
-			'jl_day'      => 'd015',
-			'jl_campaign' => $m[1],
-			'jl_text'     => $this->soap( 'last-practice-day' ),
-			'_jlife_soap' => wp_create_nonce( 'jlife_soap_d015' ),
-		);
-		foreach ( $post as $key => $value ) {
-			$_POST[ $key ]    = $value;
-			$_REQUEST[ $key ] = $value;
+		$pilot     = (int) jlife_challenges_create_pilot_campaign( $this->u['organizer'] )['campaign_id'];
+		$typed     = $this->soap( 'last-practice-day' ) . ' </textarea><b>literal</b>';
+		$throw_die = function ( $body, $title, $args ) {
+			$this->assertSame( 409, $args['response'] );
+			throw new WPDieException( $body );
+		};
+		$die       = static fn() => $throw_die;
+		$redirect  = static function () {
+			throw new RuntimeException( 'A stale reflection reached the redirect for a successful write.' );
+		};
+		add_filter( 'wp_die_handler', $die, 99 );
+		add_filter( 'wp_redirect', $redirect );
+		// phpcs:disable WordPress.Security.NonceVerification -- test fixture posts through the public dispatcher.
+		try {
+			foreach ( array( 'starter', 'member' ) as $role ) {
+				$user = $this->s[ $role ];
+				$this->set_now( '2026-12-13 18:00:00' );
+				$this->assertIsInt( jlife_challenges_enroll_solo( $user, $pilot, 'adult' ) );
+				wp_set_current_user( $user );
+				$opened = jlife_challenges_day_view( $user );
+				$this->assertSame( array( $pilot, 'd015' ), array( (int) $opened['campaign']['id'], $opened['day_key'] ) );
+				$html = jlife_challenges_soap_body( $opened, array() );
+				$this->assertSame( 1, preg_match( '#name="_jlife_soap" value="([^"]+)"#', $html, $nonce ) );
+				$bound  = array(
+					'jl_action'       => 'submit',
+					'jl_day'          => 'd015',
+					'jl_campaign'     => (string) $pilot,
+					'jl_text'         => wp_slash( $typed ),
+					'jl_share_groups' => array( (string) $this->s['group'] ),
+					'_jlife_soap'     => $nonce[1],
+				);
+				$legacy = $bound;
+				unset( $legacy['jl_campaign'] );
+				$legacy['_jlife_soap'] = wp_create_nonce( 'jlife_soap_d015' );
+				$rebound               = array_merge( $bound, array( 'jl_campaign' => (string) $this->campaign ) );
+
+				$this->set_now( '2026-12-14 08:00:05' );
+				$this->assertSame( $this->campaign, (int) jlife_challenges_day_view( $user, 'd015' )['campaign']['id'] );
+				foreach ( array( 'today', 'soap' ) as $route ) {
+					set_query_var( 'jlife_screen', $route );
+					foreach ( array( $legacy, $bound, $bound, $rebound ) as $post ) {
+						$_POST    = $post;
+						$_REQUEST = $post;
+						try {
+							jlife_challenges_route();
+							$this->fail( 'The public route must return the recovery response.' );
+						} catch ( WPDieException $e ) {
+							$this->assertStringContainsString( 'This reflection was not saved', $e->getMessage() );
+							$this->assertStringContainsString( esc_textarea( $typed ), $e->getMessage() );
+							$this->assertStringNotContainsString( '<form', $e->getMessage() );
+							$this->assertStringNotContainsString( 'name="jl_campaign"', $e->getMessage() );
+						}
+					}
+				}
+				$this->assertNull( jlife_challenges_find_entry( $user, $pilot, 'd015' ) );
+			}
+			$pilot_only = $this->u['outsider'];
+			$this->set_now( '2026-12-13 18:00:00' );
+			$this->assertIsInt( jlife_challenges_enroll_solo( $pilot_only, $pilot, 'adult' ) );
+			wp_set_current_user( $pilot_only );
+			$_POST                = $bound;
+			$_POST['_jlife_soap'] = wp_create_nonce( 'jlife_soap_' . $pilot . '_d015' );
+			$_REQUEST             = $_POST;
+			$this->set_now( '2026-12-14 08:00:05' );
+			$this->assertIsArray( jlife_challenges_close_campaign( $this->u['organizer'], $pilot ) );
+			$this->assertTrue( jlife_challenges_day_view( $pilot_only, 'd015' )['closed'] );
+			try {
+				jlife_challenges_route();
+				$this->fail( 'A closed campaign must return the recovery response.' );
+			} catch ( WPDieException $e ) {
+				$this->assertStringContainsString( esc_textarea( $typed ), $e->getMessage() );
+				$this->assertStringNotContainsString( '<form', $e->getMessage() );
+			}
+			$request = new WP_REST_Request( 'POST', '/jlife/v1/soap/draft' );
+			$request->set_body_params(
+				array(
+					'campaign_id' => $pilot,
+					'day_key'     => 'd015',
+					'text'        => $typed,
+				)
+			);
+			$this->assertSame( 'jlife_campaign_closed', rest_do_request( $request )->get_data()['code'] );
+			$this->assertNull( jlife_challenges_find_entry( $pilot_only, $pilot, 'd015' ) );
+			foreach ( array( 'soap_entries', 'score_ledger', 'group_shares' ) as $table ) {
+				$this->assertSame( 0, jlife_challenges_close_count( $table, $this->campaign ), 'a refusal must not populate the rollover destination' );
+			}
+		} finally {
+			remove_filter( 'wp_redirect', $redirect );
+			remove_filter( 'wp_die_handler', $die, 99 );
+			$_POST    = array();
+			$_REQUEST = array();
+			set_query_var( 'jlife_screen', '' );
+			wp_set_current_user( 0 );
 		}
-		$this->set_now( '2026-12-14 08:00:05' );
-		$view  = jlife_challenges_day_view( $user, jlife_challenges_posted_day_key() );
-		$state = jlife_challenges_process_soap_request( $user, $view, 'today' );
-		foreach ( array_keys( $post ) as $key ) {
-			unset( $_POST[ $key ], $_REQUEST[ $key ] );
-		}
-		$this->assertSame( $this->campaign, (int) $view['campaign']['id'], 'the Marathon is current now' );
-		$this->assertTrue( $view['ahead'] );
-		$this->assertStringContainsString( 'nothing was saved', $state['error'] );
-		$this->assertNull( jlife_challenges_find_entry( $user, $this->campaign, 'd015' ) );
-		$this->assertNull( jlife_challenges_ledger_row( $this->campaign, $user, 'd015' ) );
+		// phpcs:enable WordPress.Security.NonceVerification
 	}
 }

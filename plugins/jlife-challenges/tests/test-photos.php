@@ -1283,7 +1283,8 @@ class Test_Photo_Reflections extends Jlife_Challenges_TestCase {
 				'jl_text'     => $text,
 				'jl_action'   => $action,
 				'jl_day'      => 'd001',
-				'_jlife_soap' => wp_create_nonce( 'jlife_soap_d001' ),
+				'jl_campaign' => (string) $this->campaign,
+				'_jlife_soap' => wp_create_nonce( 'jlife_soap_' . $this->campaign . '_d001' ),
 			);
 			if ( $groups ) {
 				$data['jl_share_groups'] = array_map( 'strval', $groups );

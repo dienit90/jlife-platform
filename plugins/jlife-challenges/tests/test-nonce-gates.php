@@ -114,7 +114,7 @@ class Test_Nonce_Gates extends Jlife_Challenges_TestCase {
 		$cid   = (int) $this->campaign;
 		return array(
 			'entries'   => $count( 'soap_entries', "user_id = $uid AND campaign_id = $cid" ),
-			'revisions' => $count( 'soap_revisions', "user_id = $uid" ),
+			'revisions' => $count( 'soap_revisions', 'entry_id IN (SELECT id FROM ' . jlife_challenges_table( 'soap_entries' ) . " WHERE user_id = $uid AND campaign_id = $cid)" ),
 			'ledger'    => $count( 'score_ledger', "user_id = $uid AND campaign_id = $cid" ),
 			'shares'    => $count( 'group_shares', "campaign_id = $cid" ),
 		);
@@ -130,11 +130,12 @@ class Test_Nonce_Gates extends Jlife_Challenges_TestCase {
 		$this->assertSame( 'd001', $view['day_key'] );
 		$before = $this->written( $user );
 
-		foreach ( array( array(), array( '_jlife_soap' => 'bad' ), array( '_jlife_soap' => wp_create_nonce( 'jlife_soap_d002' ) ) ) as $extra ) {
+		foreach ( array( array(), array( '_jlife_soap' => 'bad' ), array( '_jlife_soap' => wp_create_nonce( 'jlife_soap_' . $this->campaign . '_d002' ) ) ) as $extra ) {
 			$_POST    = array(
 				'jl_text'         => $this->soap( 'nonce' ),
 				'jl_action'       => 'submit',
 				'jl_day'          => 'd001',
+				'jl_campaign'     => (string) $this->campaign,
 				'jl_share_groups' => array( (string) $this->g['g1'] ),
 			) + $extra;
 			$_REQUEST = $_POST;
@@ -151,7 +152,8 @@ class Test_Nonce_Gates extends Jlife_Challenges_TestCase {
 			'jl_text'     => $this->soap( 'nonce' ),
 			'jl_action'   => 'draft',
 			'jl_day'      => 'd001',
-			'_jlife_soap' => wp_create_nonce( 'jlife_soap_d001' ),
+			'jl_campaign' => (string) $this->campaign,
+			'_jlife_soap' => wp_create_nonce( 'jlife_soap_' . $this->campaign . '_d001' ),
 		);
 		$_REQUEST = $_POST;
 		$state    = jlife_challenges_process_soap_request( $user, $view, 'soap' );

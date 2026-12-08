@@ -439,7 +439,7 @@ class Test_Guided_Reflection extends Jlife_Challenges_TestCase {
 		$this->assertStringContainsString( jlife_challenges_soap_template(), $out );
 		$js = (string) file_get_contents( dirname( __DIR__ ) . '/assets/soap.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- plugin asset.
 		$this->assertStringContainsString( 'box.value = before + lead + template + tail + after;', $js, 'the script inserts at the cursor' );
-		$this->assertStringContainsString( 'current === prefill.replace', $js, 'a recovered backup never replaces anything but an untouched box' );
+		$this->assertStringContainsString( 'current === prefill.trim()', $js, 'an older untouched prefill is eligible for automatic recovery' );
 	}
 
 	/**
