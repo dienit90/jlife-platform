@@ -9,6 +9,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ## Unreleased
 
 ### Changed
+- **A reflection form stays with its own day and reading period** (#340). The form now names its campaign as well as its day: a practice form sent after the Marathon becomes the person's current campaign is refused with a message instead of becoming a Marathon entry, point or share. Browsers are told not to refill the form, so coming back to Today after midnight no longer puts the earlier day's text and group ticks into the new day's form. Scoring rules and existing points are unchanged. The Vietnamese message is a DRAFT.
 - **Help seed matches the live Help page, with group and invitation instructions** (#372, content only). Help is the one participant page that states the group limit (four); it explains how any member can invite others and what to do when a group's older code cannot be shown. The landing seed points to Help instead of repeating the limit. Seeds never change existing pages. The Vietnamese is for native-speaker review.
 - **A group in a closed campaign can no longer be enabled** (#183, owner decision 2026-11-23). Enable on J-Life → Groups and `wp jlife group enable` show the closed-reading-period refusal and change nothing; Disable still works, and open campaigns are unchanged.
 

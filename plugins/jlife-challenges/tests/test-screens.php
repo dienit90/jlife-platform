@@ -1192,6 +1192,48 @@ class Test_Screens extends Jlife_Challenges_TestCase {
 	}
 
 	/**
+	 * The form names its campaign and day, and the browser may not refill it with
+	 * another day's text and group ticks when someone comes back to Today (#340).
+	 */
+	public function test_form_carries_its_identity_and_is_not_refilled_by_the_browser() {
+		wp_set_current_user( $this->u['a'] );
+		$html = jlife_challenges_soap_body( jlife_challenges_day_view( $this->u['a'] ), array() );
+		$this->assertStringContainsString( '<form method="post" class="jl-soap" autocomplete="off"', $html );
+		$this->assertStringContainsString( '<input type="hidden" name="jl_day" value="d001">', $html );
+		$this->assertStringContainsString( '<input type="hidden" name="jl_campaign" value="' . $this->campaign . '">', $html );
+	}
+
+	/**
+	 * A form opened in another campaign saves, scores and shares nothing here and
+	 * keeps the typed text on the page. The right campaign works, and repeating it
+	 * adds no second point or share (#340).
+	 */
+	public function test_form_from_another_campaign_is_refused() {
+		$typed = $this->soap( 'practice-form' );
+		foreach ( array( 'submit', 'draft' ) as $action ) {
+			$this->post_soap( $this->u['a'], 'd001', $action, $typed, true );
+			$_POST['jl_campaign'] = (string) ( $this->campaign + 1000 );
+			$state                = jlife_challenges_process_soap_request( $this->u['a'], jlife_challenges_day_view( $this->u['a'], 'd001' ), 'today' );
+			$this->assertStringContainsString( 'nothing was saved', $state['error'] );
+			$this->assertSame( '', $state['redirect'] );
+			$this->assertSame( $typed, $state['text'] );
+			$this->assertSame( array(), $state['share_groups'], 'no box comes back ticked' );
+			$this->assertNull( jlife_challenges_find_entry( $this->u['a'], $this->campaign, 'd001' ) );
+			$this->assertSame( 0, $this->ledger_rows( $this->u['a'] ) );
+			$this->assertSame( 0, $this->share_rows() );
+		}
+		$this->post_soap( $this->u['a'], 'd001', 'submit', $typed, true );
+		$_POST['jl_campaign'] = (string) $this->campaign;
+		for ( $i = 0; $i < 2; $i++ ) {
+			$state = jlife_challenges_process_soap_request( $this->u['a'], jlife_challenges_day_view( $this->u['a'], 'd001' ), 'today' );
+			$this->assertSame( '', $state['error'] );
+			$this->assertSame( 1, $this->ledger_rows( $this->u['a'] ) );
+			$this->assertSame( 1, $this->share_rows() );
+		}
+		unset( $_POST['jl_campaign'] );
+	}
+
+	/**
 	 * /soap?day=dNNN (My Marathon and share links) still renders the reading, the
 	 * reader and the same textbox for that day, with the same markup Today uses.
 	 */

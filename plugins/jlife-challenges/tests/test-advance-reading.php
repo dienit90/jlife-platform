@@ -678,4 +678,43 @@ class Test_Advance_Reading extends Jlife_Challenges_TestCase {
 		$this->assertSame( 2, jlife_challenges_adjacent_days( jlife_challenges_day_view( $this->s['starter'], 'd001' ) )['next'] );
 		$this->assertSame( 0, jlife_challenges_adjacent_days( jlife_challenges_day_view( $this->s['member'], 'd001' ) )['next'] );
 	}
+
+	/**
+	 * The last practice form, opened by a starter before Dec 14 00:00 Pacific and sent
+	 * after it, when their current campaign is already the Marathon and they may read
+	 * ahead: it must not become an early Marathon Day 15 entry, point or share (#340).
+	 */
+	public function test_a_practice_form_sent_after_the_practice_never_lands_in_the_marathon() {
+		$user  = $this->s['starter'];
+		$pilot = (int) jlife_challenges_create_pilot_campaign( $this->u['organizer'] )['campaign_id'];
+		$this->set_now( '2026-12-13 18:00:00' );
+		$this->assertIsInt( jlife_challenges_enroll_solo( $user, $pilot, 'adult' ) );
+		wp_set_current_user( $user );
+		$this->set_now( '2026-12-14 07:59:50' ); // Dec 13, 23:59:50 Pacific.
+		$opened = jlife_challenges_day_view( $user );
+		$this->assertSame( array( $pilot, 'd015' ), array( (int) $opened['campaign']['id'], $opened['day_key'] ) );
+		$this->assertSame( 1, preg_match( '#name="jl_campaign" value="(\d+)"#', jlife_challenges_soap_body( $opened, array() ), $m ) );
+		$post = array(
+			'jl_action'   => 'submit',
+			'jl_day'      => 'd015',
+			'jl_campaign' => $m[1],
+			'jl_text'     => $this->soap( 'last-practice-day' ),
+			'_jlife_soap' => wp_create_nonce( 'jlife_soap_d015' ),
+		);
+		foreach ( $post as $key => $value ) {
+			$_POST[ $key ]    = $value;
+			$_REQUEST[ $key ] = $value;
+		}
+		$this->set_now( '2026-12-14 08:00:05' );
+		$view  = jlife_challenges_day_view( $user, jlife_challenges_posted_day_key() );
+		$state = jlife_challenges_process_soap_request( $user, $view, 'today' );
+		foreach ( array_keys( $post ) as $key ) {
+			unset( $_POST[ $key ], $_REQUEST[ $key ] );
+		}
+		$this->assertSame( $this->campaign, (int) $view['campaign']['id'], 'the Marathon is current now' );
+		$this->assertTrue( $view['ahead'] );
+		$this->assertStringContainsString( 'nothing was saved', $state['error'] );
+		$this->assertNull( jlife_challenges_find_entry( $user, $this->campaign, 'd015' ) );
+		$this->assertNull( jlife_challenges_ledger_row( $this->campaign, $user, 'd015' ) );
+	}
 }

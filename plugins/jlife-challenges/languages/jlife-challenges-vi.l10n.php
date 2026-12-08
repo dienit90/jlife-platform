@@ -228,6 +228,7 @@ return array(
 		'Sharing with your group starts once a parent or guardian has agreed.' => 'Việc chia sẻ với nhóm bắt đầu khi cha mẹ hoặc người giám hộ đã đồng ý.',
 		'There is nothing to share yet.' => 'Chưa có gì để chia sẻ.',
 		'An organizer hid your post for this day, so it was not posted again.' => 'Ban tổ chức đã ẩn bài của bạn cho ngày này, nên bài không được đăng lại.',
+		'This page was opened during a different reading period, so nothing was saved. Copy your words if you want to keep them, then open Today again.' => 'Trang này được mở trong một đợt đọc khác nên chưa có gì được lưu. Hãy sao chép phần bạn đã viết nếu muốn giữ lại, rồi mở lại trang Hôm nay.',
 		'That day is not available.' => 'Ngày đó không có sẵn.',
 		'This entry is already submitted. Use Save changes instead.' => 'Bài này đã được gửi. Hãy dùng Lưu thay đổi.',
 		'Not found or not allowed.' => 'Không tìm thấy hoặc không được phép.',
