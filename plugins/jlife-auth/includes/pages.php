@@ -139,9 +139,9 @@ function jlife_auth_page_html( $title, $body ) {
 		. '.jl-lang{order:-1;text-align:right;font-size:.9rem;margin:0}.jl-lang button{display:inline-block;width:auto;min-width:44px;min-height:44px;margin:0;padding:.5rem .6rem;font-size:.9rem;background:none;color:#2b5cab;text-decoration:underline;cursor:pointer}'
 		. '.jl-lang a{display:inline-block;box-sizing:border-box;min-width:44px;min-height:44px;padding:.6rem .5rem}.jl-lang [aria-current]{font-weight:700;color:#1d1d1f;text-decoration:none}'
 		. 'a.jl-btn{display:block;margin-top:1.25rem;padding:.9rem;text-align:center;border-radius:.5rem;background:#2b5cab;color:#fff;text-decoration:none;font-size:1.1rem}'
-		. '.jl-help-links{margin-top:2rem;text-align:center;font-size:.875rem}.jl-help-links a{display:inline-block;box-sizing:border-box;min-width:44px;min-height:44px;padding:.75rem .5rem}</style></head><body>'
+		. '.jl-busy{opacity:.5}.jl-help-links{margin-top:2rem;text-align:center;font-size:.875rem}.jl-help-links a{display:inline-block;box-sizing:border-box;min-width:44px;min-height:44px;padding:.75rem .5rem}</style></head><body>'
 		// The language switch comes last in the markup so Enter in a field still presses the form's own button; CSS shows it first.
-		. $hint . $body . jlife_auth_help_footer() . $lang . $history . '</body></html>';
+		. $hint . $body . jlife_auth_help_footer() . $lang . $history . ( false === strpos( $body, 'data-jl-busy-auth' ) ? jlife_auth_send_once_script() : '' ) . '</body></html>';
 }
 
 /**
@@ -337,25 +337,12 @@ function jlife_auth_code_field() {
 }
 
 /**
- * Switch a form's buttons off once it is sent, so a double tap does not send it
- * twice; back on when the page is shown again from history.
+ * Shared dimming-only feedback for accepted auth form submissions (#385).
  *
- * With `$sending` (the sign-in and join forms, whose button has no name to post)
- * the button is off at once and shows that text, and comes back after 15 seconds
- * if the page is still there. A language button changes nothing then.
- *
- * @param string $sending Text while sending, or ''.
- * @return string
+ * @return string Escaped HTML.
  */
-function jlife_auth_send_once_script( $sending = '' ) {
-	return '<script>(function(t){var lang=false;'
-		// A click always comes before the submit it causes, also for Enter and for the language field.
-		. 'document.addEventListener("click",function(e){lang=!!(t&&e.target.closest&&e.target.closest("button[name=jl_relang]"));});'
-		. 'document.querySelectorAll("form").forEach(function(f){var timer,all=f.querySelectorAll("button");'
-		. 'if(t){all.forEach(function(b){b.jlText=b.textContent;b.setAttribute("aria-live","polite");});}'
-		. 'function off(v){clearTimeout(timer);all.forEach(function(b){b.disabled=v;var s=v?t:b.jlText;if(t&&b.textContent!==s){b.textContent=s;}});}'
-		. 'f.addEventListener("submit",function(){if(!t){setTimeout(function(){off(true);},0);}else if(!lang){off(true);timer=setTimeout(function(){off(false);},15000);}});'
-		. 'window.addEventListener("pageshow",function(){off(false);});});})(' . wp_json_encode( $sending, JSON_HEX_TAG ) . ');</script>';
+function jlife_auth_send_once_script() {
+	return '<script defer data-jl-busy-auth src="' . esc_url( plugins_url( 'assets/busy.js?v=2', dirname( __DIR__ ) . '/jlife-auth.php' ) ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
 }
 
 /**
@@ -673,7 +660,7 @@ function jlife_auth_signin_body( $error = '', $email = '' ) {
 		. '<input type="hidden" name="jl_lang" value="' . esc_attr( 0 === strpos( determine_locale(), 'vi' ) ? 'vi' : 'en' ) . '">'
 		. '<label for="jl-email">' . esc_html__( 'Email', 'jlife-auth' ) . '</label>'
 		. '<input id="jl-email" type="email" name="email" value="' . esc_attr( $email ) . '" autocomplete="email" required autofocus>'
-		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>' . jlife_auth_send_once_script( __( 'Sending…', 'jlife-auth' ) )
+		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>' . jlife_auth_send_once_script()
 		. '<p><a href="' . esc_url( jlife_auth_keep_lang( home_url( '/join/' ) ) ) . '">' . esc_html__( 'New here? Join with a group invitation code, read on your own, or start a group.', 'jlife-auth' ) . '</a></p>';
 }
 
@@ -757,7 +744,7 @@ function jlife_auth_join_form( $mode, $input, $error = '' ) {
 		. '<small id="jl-lang-note">' . esc_html__( 'This is the language of this app and of your emails.', 'jlife-auth' ) . '</small>'
 		. ( 'wait' === $mode || ! jlife_auth_reminder_optin_offered() ? '' : '<label><input type="checkbox" name="reminders" value="1"' . checked( '' !== (string) $in['reminders'], true, false ) . '> ' . esc_html__( 'Email me each morning\'s reading', 'jlife-auth' ) . '</label>'
 		. '<small>' . esc_html__( 'Optional. We write in the language you chose above. You can turn it off at any time.', 'jlife-auth' ) . '</small>' )
-		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>' . jlife_auth_send_once_script( __( 'Sending…', 'jlife-auth' ) )
+		. '<button type="submit">' . esc_html__( 'Send verification code', 'jlife-auth' ) . '</button></form>' . jlife_auth_send_once_script()
 		// With JavaScript, choosing a language in the field also switches this page at once (it presses the language button); without it, the page follows after the next step.
 		. '<script>(function(){var s=document.getElementById("jl-lang");if(s){s.addEventListener("change",function(){var b=document.querySelector(\'button[name=jl_relang][value="\'+(s.value==="vi"?"vi":"en")+\'"]\');if(b){b.click();}});}})();</script>'
 		. $swap
@@ -954,7 +941,7 @@ function jlife_auth_signed_in_join_form( $mode, $user_id, $in, $error = '', $pen
 		. '<form method="post" id="jl-form" novalidate>' . wp_nonce_field( 'jlife_auth_join_' . $step, '_jlife_auth', true, false )
 		. '<input type="hidden" name="step" value="' . $step . '"><input type="hidden" name="mode" value="' . esc_attr( $mode ) . '">'
 		. $fields
-		. '<button type="submit">' . esc_html( $button ) . '</button>' . $skip . '</form>' . ( $pending ? jlife_auth_send_once_script() : '' );
+		. '<button type="submit">' . esc_html( $button ) . '</button>' . $skip . '</form>' . jlife_auth_send_once_script();
 }
 
 /**

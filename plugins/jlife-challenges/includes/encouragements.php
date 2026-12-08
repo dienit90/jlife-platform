@@ -365,7 +365,7 @@ function jlife_challenges_encourage_html( $p ) {
 	$out = '<div class="jl-encourage">';
 	if ( ! empty( $e['can'] ) ) {
 		$mine = ! empty( $e['mine'] );
-		$out .= '<form method="post" action="' . esc_url( home_url( '/group/' ) ) . '" class="jl-inline">' . wp_nonce_field( 'jlife_encourage', '_jlife_encourage', true, false )
+		$out .= '<form method="post" action="' . esc_url( home_url( '/group/' ) ) . '" class="jl-inline" data-jl-busy-form>' . wp_nonce_field( 'jlife_encourage', '_jlife_encourage', true, false )
 			. '<button type="submit" name="jl_encourage" value="' . esc_attr( (int) $p['id'] . '-' . (int) $p['incarnation'] . '-' . ( $mine ? 'off' : 'on' ) ) . '" class="jl-button jl-encourage-btn" aria-pressed="' . ( $mine ? 'true' : 'false' ) . '">'
 			. esc_html( $mine ? __( 'Encouraged', 'jlife-challenges' ) : __( 'Encourage', 'jlife-challenges' ) ) . '</button></form>';
 	}

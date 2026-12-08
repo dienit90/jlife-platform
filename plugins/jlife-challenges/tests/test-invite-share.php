@@ -49,7 +49,7 @@ class Test_Invite_Share extends Jlife_Challenges_TestCase {
 	public function test_share_button_and_data_attributes() {
 		$html = jlife_challenges_invite_reveal_html( 'Friends', 'ABCDEFGH' );
 		$this->assertMatchesRegularExpression( '#<button[^>]*data-share-text="[^"]*Friends[^"]*ABCDEFGH"[^>]*data-share-url="[^"]*/join/\?code=ABCDEFGH"[^>]*hidden>Invite someone</button>#', $html );
-		$this->assertStringContainsString( 'invite.js?v=3', $html );
+		$this->assertStringContainsString( 'invite.js?v=4', $html );
 		$this->assertStringNotContainsString( 'The invitation code works', $html, 'no promise without a stored expiry' );
 		$this->assertStringContainsString( 'This is the only time we show the invitation code.', $html );
 	}

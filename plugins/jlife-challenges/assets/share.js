@@ -19,7 +19,11 @@
 		var t = text();
 		var done = function () { note.textContent = data.copied; };
 		if (navigator.clipboard && navigator.clipboard.writeText) {
-			navigator.clipboard.writeText(t).then(done, function () { selectPreview(); });
+			var release = window.jlifeBusy ? window.jlifeBusy.hold(copy) : function () {};
+			if (!release) { return; }
+			try {
+				navigator.clipboard.writeText(t).then(done, selectPreview).then(release, release);
+			} catch (err) { release(); selectPreview(); }
 		} else { selectPreview(); }
 	}
 	function selectPreview() {
@@ -33,16 +37,13 @@
 	if (navigator.share) {
 		chat.hidden = false;
 		chat.addEventListener('click', function () {
-			navigator.share({ text: text() }).catch(function () { /* cancelled */ });
+			var release = window.jlifeBusy ? window.jlifeBusy.hold(chat) : function () {};
+			if (!release) { return; }
+			try { navigator.share({ text: text() }).then(release, release); }
+			catch (err) { release(); }
 		});
 	}
 	copy.hidden = false;
 	copy.addEventListener('click', copyText);
 
-	// No double posts from a double tap.
-	form.addEventListener('submit', function () {
-		form.querySelectorAll('button[type=submit]').forEach(function (b) {
-			setTimeout(function () { b.disabled = true; }, 0);
-		});
-	});
 }());

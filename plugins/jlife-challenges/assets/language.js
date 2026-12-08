@@ -17,9 +17,11 @@
 			status.textContent = text;
 			status.classList.toggle('jl-reminder-failed', !!failed);
 		}
-		function send() {
+		function send(control) {
 			var wanted = select.value;
 			if (busy || wanted === saved) { return; }
+			var release = window.jlifeBusy ? window.jlifeBusy.hold(control || select) : function () {};
+			if (!release) { return; }
 			busy = true;
 			select.disabled = true;
 			show(msg.saving, false);
@@ -33,8 +35,14 @@
 				return r.json();
 			}).then(function (data) {
 				if (!data || data.locale !== wanted) { throw new Error('bad response'); }
+				saved = wanted;
+				release();
+				busy = false;
+				select.disabled = false;
+				show('', false);
 				window.location.replace(form.dataset.done);
 			}).catch(function () {
+				release();
 				busy = false;
 				select.disabled = false;
 				select.value = saved;
@@ -42,10 +50,10 @@
 			});
 		}
 
-		select.addEventListener('change', send);
+		select.addEventListener('change', function () { send(select); });
 		form.addEventListener('submit', function (e) {
 			e.preventDefault();
-			send();
+			send(e.submitter || select);
 		});
 	});
 }());

@@ -609,6 +609,7 @@ class Test_Encouragements extends Jlife_Challenges_TestCase {
 		$this->assertStringContainsString( 'A &amp; &quot;B&quot;', $html );
 		$this->assertStringContainsString( 'aria-pressed="false"', $html );
 		$this->assertStringContainsString( 'value="5-3-on"', $html );
+		$this->assertStringContainsString( 'data-jl-busy-form', $html );
 		$this->assertStringContainsString( 'name="_jlife_encourage"', $html );
 		$this->assertStringContainsString( '<summary>2 people encouraged this</summary>', $html );
 

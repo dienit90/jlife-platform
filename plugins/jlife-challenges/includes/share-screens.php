@@ -343,7 +343,7 @@ function jlife_challenges_invite_reveal_html( $group_name, $code, $group_id = 0,
 		. '<p>' . ( $kept
 			? esc_html( $kept_text )
 			: esc_html__( 'This is the only time we show the invitation code. Send it only to people you want in your group. If you lose it, you can reset it from My Group: the old code then stops working.', 'jlife-challenges' ) ) . '</p></section>'
-		. '<script src="' . esc_url( $base . 'invite.js?v=3' ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
+		. '<script src="' . esc_url( $base . 'invite.js?v=4' ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- standalone page without wp_footer.
 }
 
 /**

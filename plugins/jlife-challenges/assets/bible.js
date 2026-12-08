@@ -13,7 +13,7 @@
 		var msg = { saved: 'Saved.', failed: 'Not saved. Please try again.' };
 		try { msg = JSON.parse(form.dataset.i18n); } catch (e) { /* keep fallbacks */ }
 		var saved = { v1: first.value, v2: second.value };
-		var latest = 0;
+		var busy = false;
 
 		function show(text, failed) {
 			status.textContent = text;
@@ -23,8 +23,13 @@
 			first.value = saved.v1;
 			second.value = saved.v2;
 		}
-		function send(body) {
-			var mine = ++latest;
+		function send(body, control) {
+			if (busy) { return; }
+			var release = window.jlifeBusy ? window.jlifeBusy.hold(control) : function () {};
+			if (!release) { return; }
+			busy = true;
+			var disabled = [first.disabled, second.disabled];
+			first.disabled = second.disabled = true;
 			show('', false);
 			fetch(form.dataset.rest, {
 				method: 'POST',
@@ -38,23 +43,25 @@
 				if (!data || typeof data.bible_version !== 'string' || typeof data.bible_version_2 !== 'string') {
 					throw new Error('bad response');
 				}
-				if (mine !== latest) { return; }
 				saved = { v1: data.bible_version, v2: data.bible_version_2 };
 				restore();
 				show(msg.saved, false);
 			}).catch(function () {
-				if (mine !== latest) { return; }
 				restore();
 				show(msg.failed, true);
+			}).finally(function () {
+				busy = false;
+				first.disabled = disabled[0]; second.disabled = disabled[1];
+				release();
 			});
 		}
 		function orNull(value) { return value === '' ? null : value; }
 
-		first.addEventListener('change', function () { send({ bible_version: orNull(first.value) }); });
-		second.addEventListener('change', function () { send({ bible_version_2: orNull(second.value) }); });
+		first.addEventListener('change', function () { send({ bible_version: orNull(first.value) }, first); });
+		second.addEventListener('change', function () { send({ bible_version_2: orNull(second.value) }, second); });
 		form.addEventListener('submit', function (e) {
 			e.preventDefault();
-			send({ bible_version: orNull(first.value), bible_version_2: orNull(second.value) });
+			send({ bible_version: orNull(first.value), bible_version_2: orNull(second.value) }, e.submitter || first);
 		});
 	});
 }());

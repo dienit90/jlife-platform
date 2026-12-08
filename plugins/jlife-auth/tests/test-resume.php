@@ -448,7 +448,7 @@ class Test_Resume extends WP_UnitTestCase {
 		$me   = get_current_user_id();
 		$key  = jlife_auth_pending_join_key( $me );
 		$page = $this->request( $path );
-		$this->assertStringContainsString( 'b.disabled=v', $page, 'the form is sent once' );
+		$this->assertStringContainsString( 'data-jl-busy-auth', $page, 'the form uses shared busy feedback' );
 		$first = static function () use ( &$first, $key, $me ) {
 			remove_action( "delete_transient_{$key}", $first );
 			jlife_auth_test_confirm_join( $me );
@@ -1041,15 +1041,17 @@ class Test_Resume extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The sign-in and join forms say "Sending…" in the page's language; the code page keeps its quiet script.
+	 * The sign-in, join and verification forms share language-independent feedback.
 	 */
-	public function test_first_forms_show_sending() {
-		$this->assertStringContainsString( '(' . wp_json_encode( 'Sending…' ) . ');</script>', $this->request( 'signin' ) );
+	public function test_first_forms_use_busy_feedback() {
+		$this->assertStringContainsString( 'data-jl-busy-auth', $this->request( 'signin' ) );
 		$lang = 'vi';
 		foreach ( array( 'invite', 'solo', 'start', 'wait' ) as $mode ) {
-			$this->assertStringContainsString( '(' . wp_json_encode( 'Đang gửi…' ) . ');</script>', $this->request( 'join', compact( 'mode', 'lang' ) ), $mode );
+			$page = $this->request( 'join', compact( 'mode', 'lang' ) );
+			$this->assertStringContainsString( 'data-jl-busy-auth', $page, $mode );
+			$this->assertStringNotContainsString( 'Đang gửi…', $page, $mode );
 		}
-		$this->assertStringContainsString( '("");</script>', $this->first_form( 'signin' ) );
+		$this->assertStringContainsString( 'data-jl-busy-auth', $this->first_form( 'signin' ) );
 	}
 
 	/**

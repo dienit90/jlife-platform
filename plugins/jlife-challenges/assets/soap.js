@@ -121,7 +121,7 @@
 
 	var saving = null;
 	function save() {
-		if (submitting || queuedSubmit) { return Promise.resolve(false); }
+		if (fallbackSubmitting || (window.jlifeBusy && window.jlifeBusy.isFormPending(form)) || queuedSubmit) { return Promise.resolve(false); }
 		if (form.dataset.status === 'submitted') { return Promise.resolve(false); } // Edits to a submitted entry are saved with the button.
 		if (saving) { return saving.then(save); } // Keep autosaves on this page in request order.
 		var sent = trustedText;
@@ -194,13 +194,21 @@
 				box.focus();
 				return;
 			}
+			var busy = window.jlifeBusy && window.jlifeBusy.beginNavigation(link);
+			if (window.jlifeBusy && !busy) { return; }
 			save().then(function (ok) {
+				if (busy && !busy.isCurrent()) { busy.release(); return; }
 				if (ok) {
 					window.location.href = link.href;
 				} else {
+					if (busy) { busy.release(); }
 					status.textContent = msg.leave_failed;
 					box.focus();
 				}
+			}, function () {
+				if (busy) { busy.release(); }
+				status.textContent = msg.leave_failed;
+				box.focus();
 			});
 		});
 	});
@@ -295,29 +303,32 @@
 				e.preventDefault();
 				if (photoBusy) { return; }
 				photoBusy = true;
+				var release = window.jlifeBusy ? window.jlifeBusy.hold(photoRemove) : function () {};
 				send(form.dataset.photoRemove).then(function () {
 					show(false, '', '');
 					say(msg.photo_removed, false);
 				}).catch(function (err) {
 					say(err && err.fromServer && err.message ? err.message : msg.photo_failed, true); // only the server's own (translated) text; a network error's English text never shows
-				}).then(function () { photoBusy = false; });
+				}).then(function () { photoBusy = false; if (release) { release(); } });
 			});
 		}
 	}
 
-	var submitting = false;
+	var fallbackSubmitting = false;
+	var fallbackTimer = null;
+	var fallbackButtons = [];
 	var queuedSubmit = false;
-	var submitTimer = null;
-	var buttons = form.querySelectorAll('button[type=submit]');
 	window.addEventListener('pageshow', function (event) {
 		reconcile();
-		if (!event.persisted || !submitting) { return; }
-		submitting = false;
-		clearTimeout(submitTimer);
-		buttons.forEach(function (button) { button.disabled = false; });
+		if (!event.persisted) { return; }
+		fallbackSubmitting = false;
+		clearTimeout(fallbackTimer);
+		fallbackButtons.forEach(function (button) { button.disabled = false; });
+		fallbackButtons = [];
+		queuedSubmit = false;
 	});
 	form.addEventListener('submit', function (e) {
-		if (photoBusy || submitting || queuedSubmit) {
+		if (photoBusy || fallbackSubmitting || queuedSubmit || (window.jlifeBusy && window.jlifeBusy.isFormPending(form))) {
 			e.preventDefault();
 			return;
 		}
@@ -331,17 +342,33 @@
 		if (saving && typeof form.requestSubmit === 'function') {
 			// Finish an older draft request before the server handles this submission.
 			e.preventDefault();
-			queuedSubmit = true;
+			var queued = {};
+			queuedSubmit = queued;
+			var release = window.jlifeBusy ? window.jlifeBusy.hold(window.jlifeBusy.getSubmitter(e)) : null;
 			saving.then(function () {
+				if (release) { release(); }
+				if (queuedSubmit !== queued) { return; }
 				queuedSubmit = false;
 				if (e.submitter) { form.requestSubmit(e.submitter); } else { form.requestSubmit(); }
+			}, function () {
+				if (release) { release(); }
+				if (queuedSubmit === queued) { queuedSubmit = false; }
 			});
 			return;
 		}
-		submitting = true;
-		submitTimer = setTimeout(function () {
-			buttons.forEach(function (button) { button.disabled = true; });
-		}, 0); // after the submitter's value is captured
+		// The shared native-form lifecycle locks the accepted POST after this handler.
+		if (!window.jlifeBusy) {
+			// Keep the original submit protection if the shared asset did not load.
+			fallbackSubmitting = true;
+			fallbackTimer = setTimeout(function () {
+				form.querySelectorAll('button[type=submit]').forEach(function (button) {
+					if (!button.disabled) {
+						fallbackButtons.push(button);
+						button.disabled = true;
+					}
+				});
+			}, 0); // after the submitter's value is captured
+		}
 	});
 }());
 
