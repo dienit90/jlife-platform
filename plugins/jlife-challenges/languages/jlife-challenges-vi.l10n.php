@@ -232,6 +232,7 @@ return array(
 		'This page is out of date or the reading day is unavailable. Copy your words before opening Today again.' => 'Trang này đã cũ hoặc ngày đọc này không còn khả dụng. Hãy sao chép phần bạn đã viết trước khi mở lại trang Hôm nay.',
 		'Restore unsaved writing from this device' => 'Khôi phục phần chưa lưu trên thiết bị này',
 		'Could not save. Keep this page open or copy your words before leaving.' => 'Không thể lưu. Hãy giữ trang này mở hoặc sao chép phần bạn đã viết trước khi rời trang.',
+		'Review your writing and sharing choices before trying again.' => 'Hãy kiểm tra phần bạn đã viết và các lựa chọn chia sẻ trước khi thử lại.',
 		'That day is not available.' => 'Ngày đó không có sẵn.',
 		'This entry is already submitted. Use Save changes instead.' => 'Bài này đã được gửi. Hãy dùng Lưu thay đổi.',
 		'Not found or not allowed.' => 'Không tìm thấy hoặc không được phép.',

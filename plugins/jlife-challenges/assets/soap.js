@@ -49,8 +49,15 @@
 	}
 
 	function reconcile() {
-		box.value = trustedText;
-		ticks.forEach(function (tick, index) { tick.checked = trustedTicks[index]; });
+		var changed = box.value !== trustedText;
+		if (changed) { box.value = trustedText; }
+		ticks.forEach(function (tick, index) {
+			if (tick.checked !== trustedTicks[index]) {
+				tick.checked = trustedTicks[index];
+				changed = true;
+			}
+		});
+		return changed;
 	}
 
 	// The person's own writing, made without the carried draft, takes its place: no ticks, no carried note or photo.
@@ -161,6 +168,7 @@
 		});
 	});
 
+	box.addEventListener('beforeinput', reconcile);
 	box.addEventListener('input', function () {
 		trustedText = box.value;
 		backup();
@@ -313,7 +321,11 @@
 			e.preventDefault();
 			return;
 		}
-		reconcile(); // A refetched page never adopts browser-restored text or ticks without input.
+		if (reconcile()) { // History restoration can occur after pageshow.
+			e.preventDefault();
+			status.textContent = msg.review_restored;
+			return;
+		}
 		clearTimeout(timer);
 		if (trustedText !== lastSaved) { backup(); }
 		if (saving && typeof form.requestSubmit === 'function') {

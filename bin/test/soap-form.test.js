@@ -51,7 +51,7 @@ function load({ serverText = TEMPLATE, backup, status = 'draft', storageThrows =
 			rest: '/wp-json/jlife/v1/soap/draft',
 			nonce: 'nonce123',
 			template: TEMPLATE,
-			i18n: JSON.stringify({ saving: 'Saving…', saved: 'Draft saved', local: 'Saved on this device (offline)', restored: 'Restored your unsaved draft', save_failed: 'Could not save' })
+			i18n: JSON.stringify({ saving: 'Saving…', saved: 'Draft saved', local: 'Saved on this device (offline)', restored: 'Restored your unsaved draft', save_failed: 'Could not save', review_restored: 'Review your writing' })
 		},
 		querySelector(sel) { return sel === '.jl-saved' ? saved : sel === '.jl-recover-writing' ? recover : (parts[sel] || null); },
 		querySelectorAll(sel) {
@@ -193,9 +193,13 @@ test('browser-restored controls cannot change a fresh form, and a live form keep
 	const page = load({ carried: 'untouched', serverText: 'Server copy' });
 	page.box.value = 'Browser refill from another day';
 	page.tick.checked = false;
-	page.events.submit({});
+	let prevented = false;
+	page.events.submit({ preventDefault() { prevented = true; } });
+	assert.ok(prevented, 'restored controls require a fresh decision before the POST');
+	assert.strictEqual(page.saved.textContent, 'Review your writing');
 	assert.strictEqual(page.box.value, 'Server copy');
 	assert.strictEqual(page.tick.checked, true);
+	page.events.submit({});
 	page.timers.at(-1).fn();
 	assert.strictEqual(page.button.disabled, true);
 	type(page, 'Text typed on this form');

@@ -1225,13 +1225,14 @@ function jlife_challenges_render_soap_panel_parts( $view, $state = array() ) {
 		. ' data-i18n="' . esc_attr(
 			(string) wp_json_encode(
 				array(
-					'saving'        => __( 'Saving…', 'jlife-challenges' ),
-					'saved'         => __( 'Draft saved', 'jlife-challenges' ),
-					'local'         => __( 'Saved on this device (offline)', 'jlife-challenges' ),
-					'restored'      => __( 'Restored your unsaved draft', 'jlife-challenges' ),
-					'leave_failed'  => __( 'Could not save your writing, so you stayed on this day. Nothing was lost. Please try again.', 'jlife-challenges' ),
-					'leave_unsaved' => __( 'You have unsaved edits. Save them with the button below before you leave this day.', 'jlife-challenges' ),
-					'save_failed'   => __( 'Could not save. Keep this page open or copy your words before leaving.', 'jlife-challenges' ),
+					'saving'          => __( 'Saving…', 'jlife-challenges' ),
+					'saved'           => __( 'Draft saved', 'jlife-challenges' ),
+					'local'           => __( 'Saved on this device (offline)', 'jlife-challenges' ),
+					'restored'        => __( 'Restored your unsaved draft', 'jlife-challenges' ),
+					'leave_failed'    => __( 'Could not save your writing, so you stayed on this day. Nothing was lost. Please try again.', 'jlife-challenges' ),
+					'leave_unsaved'   => __( 'You have unsaved edits. Save them with the button below before you leave this day.', 'jlife-challenges' ),
+					'save_failed'     => __( 'Could not save. Keep this page open or copy your words before leaving.', 'jlife-challenges' ),
+					'review_restored' => __( 'Review your writing and sharing choices before trying again.', 'jlife-challenges' ),
 				) + ( $photos ? jlife_challenges_photo_js_strings() : array() )
 			)
 		) . '"'
