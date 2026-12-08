@@ -9,6 +9,7 @@ The format follows the spirit of [Keep a Changelog](https://keepachangelog.com/e
 ## Unreleased
 
 ### Changed
+- **Help seed matches the live Help page, with group and invitation instructions** (#372, content only). Help is the one participant page that states the group limit (four); it explains how any member can invite others and what to do when a group's older code cannot be shown. The landing seed points to Help instead of repeating the limit. Seeds never change existing pages. The Vietnamese is for native-speaker review.
 - **A group in a closed campaign can no longer be enabled** (#183, owner decision 2026-11-23). Enable on J-Life → Groups and `wp jlife group enable` show the closed-reading-period refusal and change nothing; Disable still works, and open campaigns are unchanged.
 
 ### Added

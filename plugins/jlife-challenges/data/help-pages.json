@@ -1,39 +1,54 @@
 {
-	"_comment": "Starting copy for the three participant pages (#65): How it works, Rules, Privacy. Seeded ONCE, as DRAFTS, by `wp jlife help-pages seed` (includes/help-pages.php); after that the owner edits the live pages in wp-admin and nothing here is ever applied again. The wording is the OWNER's lane: every page opens with a DRAFT notice to delete once approved. Block types: h2 [text, optional anchor id], p [text], ul [items]. In text, **double asterisks** make bold. The two languages must have the same block types in the same order. Contact details are placeholders: the owner fills them in wp-admin. No real contact details here (CLAUDE.md, PRD §21).",
+	"_comment": "Starting copy for the three participant pages (#65): How it works, Rules, Privacy. Seeded ONCE, as DRAFTS, by `wp jlife help-pages seed` (includes/help-pages.php); after that the owner edits the live pages in wp-admin and nothing here is ever applied again. The wording is the OWNER's lane: every page opens with a DRAFT notice to delete once approved. Block types: h2 [text, optional anchor id], p [text], ul [items]. In text, **double asterisks** make bold. The two languages must have the same block types in the same order. Contact details are placeholders: the owner fills them in wp-admin. No real contact details here (CLAUDE.md, PRD §21). TEMPORARY: the help paragraph on practice-period invitations (December 13) must be revisited after the move to the official Marathon (#183, #377).",
 	"help": {
 		"en": {
 			"title": "How the Bible Marathon works",
 			"slug": "how-it-works",
 			"blocks": [
 				["p", "**DRAFT for the owner to review. This is starting wording, not approved wording. Edit this page in wp-admin and delete this notice when you approve it.**"],
-				["p", "The 104-Day Bible Marathon is a daily habit: read a short passage of Scripture, write a few honest sentences about it, and, if you want to, share what you wrote with your group. Day 1 is December 20, 2026 and Day 104 is April 2, 2027."],
-				["h2", "Four steps each day: Read, SOAP, Submit, Share"],
+				["p", "The 104-Day Bible Marathon is a daily habit: read a short passage of Scripture, write a few honest sentences about it, and, if you want to, share what you wrote with your group. Day 1 is December 20, 2026 and Day 104 is April 2, 2027. (This way we will read about Christ's birth on Christmas and His Resurrection on Easter Sunday)."],
+				["h2", "Four steps each day: Read, Reflect, Submit, Share"],
 				["ul", [
 					"**Read.** Open **Today**. It shows the day's reading. On **My Marathon** you can choose which Bible you read, where more than one is offered.",
-					"**SOAP.** Write your reflection in the one SOAP box, under its four headings (see below). A few honest sentences under each heading are enough.",
-					"**Submit.** Tap **Submit SOAP**. If all four parts have your own writing and it is in time, the day earns one point (see the Rules page). **Save draft** keeps your writing without submitting it, and you can come back and change it later.",
-					"**Share (optional).** Your entry is private unless you choose otherwise. To share, tick a group's box as you save: that group's members then see the whole entry, including your Prayer, with your first name. You can update or remove a share at any time on the share page."
+					"**Reflect.** Write a few honest sentences about the Scripture in your own words. You can write freely or use SOAP as an optional guide (see below).",
+					"**Submit.** Tap the submit button below your reflection. For the official Marathon, an on-time entry earns one point when it contains at least **20 words of your own, with at least 8 different words**. SOAP headings do not count toward the total. You do not have to use SOAP or complete all four sections to earn the point. See the Rules page for the full scoring and deadline details. **Save draft** keeps your writing without submitting it, and you can come back and change it later.",
+					"**Share (optional).** Your entry is private unless you choose otherwise. To share, tick a group's box as you save: that group's members then see the whole entry, including any prayer or personal details you wrote, with your first name. You can update or remove a share at any time on the share page."
 				]],
-				["h2", "What SOAP means", "what-is-soap"],
-				["p", "SOAP gives your reflection a shape. Write under each of the four headings, in this order:"],
+				["h2", "SOAP: an optional way to reflect", "what-is-soap"],
+				["p", "SOAP is an optional way to organize your reflection. If it helps you, use these four headings:"],
 				["ul", [
 					"**S: Scripture.** Write the verse or reference that stood out to you.",
 					"**O: Observation.** What does it say? What do you notice about Jesus?",
 					"**A: Application.** What will you believe, change, or do today?",
 					"**P: Prayer.** Talk to God about what you read."
 				]],
-				["p", "Keep the headings in the box: they help you and your group read it, and the app uses them to check that the entry is complete."],
+				["p", "If you use SOAP, the headings can help you and your group follow your thoughts. You can also write freely. We will teach SOAP gradually and suggest practice days as the series progresses. A suggested SOAP practice day uses the same participation rule: an eligible free-form reflection still earns the same point."],
 				["h2", "Where to find things"],
 				["ul", [
-					"**Today:** the day's reading and your SOAP box.",
-					"**My Group:** what members of your groups have shared, and where to join or start a group.",
-					"**My Marathon:** your progress through the 104 days, your points, your Bible choice, and your choice about the morning reading email.",
+					"**Today:** the day's reading and your reflection box.",
+					"**My Group:** what members of your groups have shared, and where to invite people or join or start a group.",
+					"**My Marathon:** your progress through the 104 days, your points, your language and Bible choices, and the morning reading email preference when reminders are available.",
 					"**The share page:** the entries you have shared, where you can update or remove a share."
 				]],
 				["h2", "On your own, or with groups"],
-				["p", "You can read on your own, or belong to up to four groups. Joining a group needs a group invitation code (letters and numbers) from someone in it. Everyone in a group can find its current code and link on My Group and invite others. They stay the same until a new code is made, and stop working when the campaign ends. Only adults (18 or older) can start a group. Groups never change your points: points are personal."],
+				["p", "You can read on your own, or belong to up to four groups at a time. To join a group, use an invitation link or group invitation code from someone in it. Only adults (18 or older) can start a group. Groups never change your points: points are personal."],
+				["h2", "Invite friends and family"],
+				["p", "Anyone in a group can invite others, not only the person who started it. Invite people who are 13 or older."],
+				["ul", [
+					"Open **My Group**. If you are in more than one group, choose the group first.",
+					"Tap the **person with a plus sign** next to the number of members.",
+					"Choose how to send the invitation, such as a text message or email. If no sharing menu opens, copy the link or the code and send it yourself.",
+					"Your friend opens the link and follows the steps to join."
+				]],
+				["p", "Send the invitation only to people you want in that group. Anyone who has it and meets the participation requirements on the Rules page can join."],
+				["p", "**If My Group cannot show your invitation:** the one sent earlier still works, so look for it in your messages. If you cannot find it, the person who started the group can tap **Make a new invitation code** on My Group. The old link and code then stop working, but everyone already in the group stays in it."],
+				["p", "Practice-period invitations work through December 13. Organizers will let groups know how to invite people to the 104-day Marathon."],
 				["h2", "If you started a group: reading ahead"],
-				["p", "A person who started a group, once at least one other person has joined it, can open the coming days, write them and submit them early. Submitting early earns the point for that reading day in the usual way, and nothing is scored again when the day opens. Your group sees nothing early. To share ahead, tick **Share with this group on the reading day** for a group you started: it stays hidden from everyone but you until that day opens in campaign time, you can update or withdraw it until then, and it is withdrawn if you leave the group. Withdrawing never removes a point you earned."],
+				["p", "Once at least one other person has joined your group, you can open coming days, write, and submit early. You earn the usual point. To share ahead, tick **Share with this group on the reading day**. Your group sees nothing until that day opens."],
+				["h2", "Analog Booklet and Handwritten Reflection"],
+				["p", "The numbers in brackets after the date, such as (1.3, 1.4), are the section numbers in the printed booklet for those who read from \"**Life and Teaching of Jesus Christ of Nazareth**\" from PlusNothing.com."],
+				["p", "You may add **a photo of your handwritten page** instead of typing. One photo per day. If what you typed already meets the rule above, that is your point. If it does not and you have added a photo, the photo earns the day's point. It is still **one point per day**, with the same deadline. Choosing a photo does not earn the point: pressing Submit does."],
+				["p", "The point for a photo depends on **taking part, not on what the photo shows**: nobody checks your handwriting, and nothing reads the picture. Because of that, the points are honor-based, and the organizer may review the photos of prize finalists, by download, before a prize is given. A day earned with a photo shows a small camera on the My Marathon grid."],
 				["h2", "Add LATOC to your Home Screen", "add-to-home-screen"],
 				["p", "You can put LATOC on your phone's Home Screen so it opens in one tap, like an app. It is the same website: nothing is installed from an app store."],
 				["ul", [
@@ -41,8 +56,21 @@
 					"**Android:** In Chrome, tap the menu (the three dots), then **Add to Home screen** or **Install app**."
 				]],
 				["p", "You may need to sign in the first time you open it."],
+				["h2", "Set a daily reminder"],
+				["p", "**Make an appointment with God.** Choose a regular time and place to read each day, and let your phone remind you. You are not just finishing a reading; you are developing a habit to commune with God."],
+				["ul", [
+					"**iPhone:** open **Clock** → **Alarms** → **+**. Pick your time, tap **Repeat** and select every day, set **Label** to \"LATOC\", then tap **Save**.",
+					"**Android:** open **Clock** → **Alarm** → **+**. Pick your time, tick every day of the week (or \"Daily\"), tap the label and type \"LATOC\"."
+				]],
+				["p", "When the alarm rings, open LATOC from your Home Screen and go to **Today**. LATOC cannot set an alarm on your phone for you. Only you can."],
 				["h2", "Questions"],
-				["p", "Questions or problems? Email [privacy contact email]."]
+				["p", "Questions or problems? Email [privacy contact email]."],
+				["h2", "Free Open-Source Technology"],
+				["p", "We believe technology that helps people become disciples of Jesus should be accessible to every church and ministry."],
+				["p", "LATOC is powered by J-Life Platform, free and open-source software licensed under the GNU General Public License (GPL-2.0-or-later). Churches and ministries are welcome to use, adapt, and share the software under the terms of this license."],
+				["p", "The devotionals, curriculum, Bible translations, illustrations, and other ministry materials retain their respective copyrights. They are not automatically covered by the software license."],
+				["p", "If you are a software developer, designer, or translator who shares our vision for disciplemaking, we welcome your contributions. Visit our GitHub repository to learn more and get involved."],
+				["p", "Together, we can build tools that help more people follow Jesus and make disciples."]
 			]
 		},
 		"vi": {
@@ -50,34 +78,49 @@
 			"slug": "cach-hoat-dong",
 			"blocks": [
 				["p", "**BẢN NHÁP (DRAFT) cho chủ dự án xem lại, và bản dịch tiếng Việt này cần người dịch xem lại trước khi dùng thật. Đây chỉ là lời văn khởi đầu, chưa được duyệt. Hãy chỉnh trang này trong wp-admin và xóa ghi chú này khi đã duyệt.**"],
-				["p", "Marathon Kinh Thánh 104 ngày là một thói quen mỗi ngày: đọc một đoạn Kinh Thánh ngắn, viết vài câu chân thật về đoạn đó, và nếu muốn, chia sẻ điều bạn viết với nhóm của mình. Ngày 1 là 20 tháng 12 năm 2026 và Ngày 104 là 2 tháng 4 năm 2027."],
-				["h2", "Bốn bước mỗi ngày: Đọc, SOAP, Gửi, Chia sẻ"],
+				["p", "Marathon Kinh Thánh 104 ngày giúp bạn xây dựng một thói quen hằng ngày: đọc một đoạn Kinh Thánh ngắn, viết vài câu chân thật về đoạn đó, và nếu muốn, chia sẻ điều bạn viết với nhóm của mình. Ngày thứ nhất là ngày 20 tháng 12 năm 2026 và ngày thứ 104 là ngày 2 tháng 4 năm 2027. (Với lịch đọc này, chúng ta sẽ đọc về sự giáng sinh của Đấng Christ vào lễ Giáng Sinh và sự phục sinh của Ngài vào Chúa nhật Phục Sinh.)"],
+				["h2", "Bốn bước mỗi ngày: Đọc, Suy ngẫm, Lưu nhập, Chia sẻ"],
 				["ul", [
-					"**Đọc.** Mở **Hôm nay**. Trang này cho thấy bài đọc của ngày. Trong **Marathon của tôi**, bạn có thể chọn bản Kinh Thánh mình đọc, khi có nhiều hơn một bản.",
-					"**SOAP.** Viết suy ngẫm của bạn trong một khung SOAP duy nhất, dưới bốn tiêu đề (xem bên dưới). Vài câu chân thật dưới mỗi tiêu đề là đủ.",
-					"**Gửi.** Nhấn **Gửi SOAP**. Nếu cả bốn phần đều có chữ do chính bạn viết và còn kịp hạn, ngày đó được một điểm (xem trang Quy định). **Lưu bản nháp** giữ lại điều bạn viết mà chưa gửi, và bạn có thể quay lại sửa sau.",
-					"**Chia sẻ (tùy chọn).** Bài của bạn là riêng tư, trừ khi bạn chọn khác. Để chia sẻ, hãy đánh dấu ô của một nhóm lúc lưu: các thành viên của nhóm đó sẽ thấy toàn bộ bài viết, kể cả phần Cầu nguyện, kèm tên của bạn. Bạn có thể cập nhật hoặc gỡ phần đã chia sẻ bất cứ lúc nào ở trang chia sẻ."
+					"**Đọc.** Mở **Hôm nay** để xem bài đọc của ngày. Trong **Marathon của tôi**, bạn có thể chọn bản Kinh Thánh mình đọc (trong nhiều bản).",
+					"**Suy ngẫm.** Viết vài câu chân thật về đoạn Kinh Thánh bằng lời của chính bạn. Bạn có thể viết tự do hoặc dùng SOAP như một cách hướng dẫn tùy chọn (xem bên dưới).",
+					"**Lưu nhập.** Nhấn nút gửi bên dưới khung viết suy ngẫm. Trong Marathon chính thức, bài gửi đúng hạn được một điểm khi có ít nhất **20 từ do chính bạn viết, trong đó có ít nhất 8 từ khác nhau**. Các tiêu đề SOAP không được tính vào tổng số từ. Bạn không bắt buộc phải dùng SOAP hoặc hoàn thành cả bốn phần để nhận điểm. Xem trang Quy định để biết đầy đủ cách tính điểm và thời hạn. **Lưu bản nháp** giữ lại điều bạn viết mà chưa gửi, và bạn có thể quay lại chỉnh sửa sau.",
+					"**Chia sẻ (tùy chọn).** Bài viết của bạn là riêng tư, trừ khi bạn chủ động chọn chia sẻ. Để chia sẻ, hãy đánh dấu ô của một nhóm khi lưu: các thành viên của nhóm đó sẽ thấy toàn bộ bài viết, kể cả lời cầu nguyện hoặc những chi tiết cá nhân bạn đã viết, kèm tên gọi của bạn. Bạn có thể cập nhật hoặc gỡ bài đã chia sẻ bất cứ lúc nào ở trang chia sẻ."
 				]],
-				["h2", "SOAP nghĩa là gì", "what-is-soap"],
-				["p", "SOAP giúp suy ngẫm của bạn có hình dạng rõ ràng. Hãy viết dưới từng tiêu đề trong bốn tiêu đề, theo thứ tự này:"],
+				["h2", "SOAP: một phương pháp suy ngẫm bạn có thể chọn dùng", "what-is-soap"],
+				["p", "SOAP là một cách sắp xếp bài suy ngẫm mà bạn có thể chọn dùng. Nếu thấy hữu ích, hãy dùng bốn tiêu đề sau:"],
 				["ul", [
-					"**S: Scripture (Kinh Thánh).** Ghi lại câu hoặc đoạn Kinh Thánh đã làm bạn chú ý.",
+					"**S: Scripture (Kinh Thánh).** Ghi lại câu hoặc địa chỉ Kinh Thánh khiến bạn chú ý.",
 					"**O: Observation (Quan sát).** Đoạn này nói gì? Bạn nhận thấy điều gì về Chúa Giê-xu?",
 					"**A: Application (Áp dụng).** Hôm nay bạn sẽ tin, thay đổi hoặc làm điều gì?",
 					"**P: Prayer (Cầu nguyện).** Hãy thưa chuyện với Chúa về điều bạn đã đọc."
 				]],
-				["p", "Hãy giữ nguyên các tiêu đề trong khung viết: chúng giúp bạn và nhóm dễ đọc, và ứng dụng dùng chúng để kiểm tra bài đã đầy đủ chưa."],
-				["h2", "Tìm mọi thứ ở đâu"],
+				["p", "Nếu dùng SOAP, các tiêu đề có thể giúp bạn và nhóm theo dõi ý tưởng của bạn. Bạn cũng có thể viết tự do. Chúng ta sẽ học SOAP từng bước và có những ngày được khuyến khích thực hành khi hành trình tiến triển. Những ngày thực hành SOAP được đề nghị vẫn áp dụng cùng một quy định tham gia: một bài suy ngẫm tự do đủ điều kiện vẫn nhận được cùng một điểm."],
+				["h2", "Tìm các mục ở đâu"],
 				["ul", [
-					"**Hôm nay:** bài đọc của ngày và khung viết SOAP của bạn.",
-					"**Nhóm của tôi:** những gì thành viên trong nhóm của bạn đã chia sẻ, và nơi để tham gia hoặc lập một nhóm.",
-					"**Marathon của tôi:** tiến độ của bạn qua 104 ngày, điểm của bạn, bản Kinh Thánh bạn chọn, và lựa chọn của bạn về email nhắc bài đọc mỗi sáng.",
-					"**Trang chia sẻ:** những bài bạn đã chia sẻ, nơi bạn cập nhật hoặc gỡ phần đã chia sẻ."
+					"**Hôm nay:** bài đọc của ngày và khung viết suy ngẫm của bạn.",
+					"**Nhóm của tôi:** những gì thành viên trong các nhóm của bạn đã chia sẻ, và nơi để mời thêm người, tham gia hoặc lập nhóm.",
+					"**Marathon của tôi:** tiến độ qua 104 ngày, điểm của bạn, lựa chọn ngôn ngữ và bản Kinh Thánh, cùng tùy chọn email bài đọc mỗi sáng khi có tính năng nhắc nhở.",
+					"**Trang chia sẻ:** những bài bạn đã chia sẻ, nơi bạn có thể cập nhật hoặc gỡ bài đã chia sẻ."
 				]],
-				["h2", "Đi một mình hoặc theo nhóm"],
-				["p", "Bạn có thể đọc một mình, hoặc tham gia tối đa bốn nhóm. Muốn vào một nhóm, bạn cần mã tự mời nhóm (gồm chữ cái và chữ số) từ một người trong nhóm đó. Mọi người trong nhóm có thể xem mã và liên kết hiện tại của nhóm trong Nhóm của tôi và mời thêm người. Mã và liên kết không đổi cho đến khi có mã mới được tạo, và ngừng dùng được khi chương trình kết thúc. Chỉ người lớn (từ 18 tuổi) mới lập được nhóm. Nhóm không làm thay đổi điểm của bạn: điểm là của riêng mỗi người."],
+				["h2", "Tự đọc hoặc đọc cùng nhóm"],
+				["p", "Bạn có thể đọc một mình hoặc tham gia tối đa bốn nhóm cùng lúc. Để tham gia một nhóm, hãy dùng liên kết mời hoặc mã tự mời nhóm từ một người trong nhóm đó. Chỉ người lớn (từ 18 tuổi trở lên) mới có thể lập nhóm. Nhóm không làm thay đổi điểm của bạn: điểm được tính riêng cho từng người."],
+				["h2", "Mời bạn bè và gia đình"],
+				["p", "Mọi thành viên trong nhóm đều có thể mời thêm người, không chỉ người lập nhóm. Hãy mời những người từ 13 tuổi trở lên."],
+				["ul", [
+					"Mở **Nhóm của tôi**. Nếu bạn ở trong nhiều nhóm, hãy chọn nhóm trước.",
+					"Nhấn **biểu tượng hình người có dấu cộng** bên cạnh số thành viên.",
+					"Chọn cách gửi lời mời, chẳng hạn tin nhắn hoặc email. Nếu bảng chia sẻ không mở ra, hãy sao chép liên kết hoặc mã rồi tự gửi.",
+					"Người được mời mở liên kết và làm theo các bước để tham gia."
+				]],
+				["p", "Chỉ gửi lời mời cho những người bạn muốn mời vào nhóm đó. Ai có lời mời và đáp ứng điều kiện tham gia trong trang Quy định đều có thể tham gia."],
+				["p", "**Nếu Nhóm của tôi không hiển thị được lời mời:** lời mời đã gửi trước đây vẫn dùng được, nên hãy tìm lại trong tin nhắn của bạn. Nếu không tìm thấy, người lập nhóm có thể nhấn **Tạo mã tự mời mới** trong Nhóm của tôi. Khi đó liên kết và mã cũ sẽ ngừng dùng được, nhưng những người đã ở trong nhóm vẫn ở lại nhóm."],
+				["p", "Lời mời trong giai đoạn thực hành dùng được đến hết ngày 13 tháng 12. Ban tổ chức sẽ thông báo cho các nhóm cách mời người tham gia Marathon 104 ngày."],
 				["h2", "Nếu bạn đã lập nhóm: đọc trước"],
-				["p", "Người đã lập nhóm, khi có ít nhất một người khác đã tham gia nhóm, có thể mở các ngày sắp tới, viết và gửi sớm. Gửi sớm vẫn được điểm của ngày đọc đó như thường lệ, và không chấm điểm lại khi ngày ấy mở. Nhóm không thấy gì sớm. Muốn chia sẻ trước, hãy đánh dấu **Chia sẻ với nhóm này vào ngày đọc** cho nhóm bạn đã lập: bài ẩn với mọi người trừ bạn cho đến khi ngày đó mở theo giờ của chiến dịch, bạn có thể cập nhật hoặc rút lại cho đến lúc đó, và bài sẽ bị rút lại nếu bạn rời nhóm. Rút lại không bao giờ làm mất điểm bạn đã có."],
+				["p", "Khi có ít nhất một người khác đã tham gia nhóm của bạn, bạn có thể mở các ngày sắp tới, viết và gửi sớm. Bạn vẫn được điểm như thường lệ. Để chia sẻ trước, hãy đánh dấu **Chia sẻ với nhóm này vào ngày đọc**. Nhóm sẽ không thấy gì cho đến khi ngày đó mở."],
+				["h2", "Đọc và viết trên giấy"],
+				["p", "Các con số trong ngoặc sau ngày, ví dụ (1.3, 1.4), là số phần trong sách in \"**Life and Teaching of Jesus Christ of Nazareth**\" (from PlusNothing.com), dành cho người đọc (sách tiếng Anh, không có tiếng Việt)."],
+				["p", "Nếu viết bài trên giấy, bạn có thể **chụp và gửi ảnh trang viết tay của mình** thay vì gõ chữ. Mỗi ngày một ảnh. Nếu phần bạn gõ đã đạt quy tắc ở trên thì đó là điểm của bạn. Nếu chưa đạt mà bạn đã gửi ảnh, thì ảnh được tính điểm cho ngày đó. Vẫn là **một điểm mỗi ngày**, cùng một hạn chót. Chọn và tải ảnh lên chưa được điểm: bấm Gửi mới được điểm."],
+				["p", "Điểm cho ảnh dựa trên việc **bạn có tham gia, không dựa trên nội dung ảnh**: không ai chấm chữ viết tay của bạn, và không có gì đọc ảnh. Vì vậy điểm dựa trên sự trung thực, và người tổ chức có thể xem ảnh của những người vào chung kết, bằng cách tải xuống, trước khi trao giải. Ngày nào được điểm nhờ ảnh thì có hình máy ảnh nhỏ trên lưới Marathon của tôi."],
 				["h2", "Thêm LATOC vào Màn hình chính", "add-to-home-screen"],
 				["p", "Bạn có thể đặt LATOC trên Màn hình chính của điện thoại để mở bằng một lần chạm, như một ứng dụng. Đây vẫn là trang web này: không cài gì từ cửa hàng ứng dụng."],
 				["ul", [
@@ -85,8 +128,21 @@
 					"**Android:** Trong Chrome, chạm menu (ba dấu chấm), rồi chọn **Thêm vào Màn hình chính** hoặc **Cài đặt ứng dụng**."
 				]],
 				["p", "Lần đầu mở, bạn có thể cần đăng nhập."],
+				["h2", "Đặt chuông nhắc mỗi ngày"],
+				["p", "**Hãy dành một cuộc hẹn với Chúa.** Chọn một giờ và một nơi nhất định để đọc Kinh Thánh mỗi ngày, rồi đặt lời nhắc trên điện thoại. Mục đích không chỉ là đọc xong phần Kinh Thánh được giao, mà là tập thói quen tương giao với Chúa mỗi ngày."],
+				["ul", [
+					"**iPhone:** Mở ứng dụng **Đồng hồ**, chọn **Báo thức**, rồi nhấn dấu **+**. Chọn giờ, chọn **Lặp lại** cho tất cả các ngày trong tuần, đặt **Nhãn** là \"LATOC\", rồi nhấn **Lưu**.",
+					"**Android:** Mở ứng dụng **Đồng hồ**, chọn **Báo thức**, rồi nhấn dấu **+**. Chọn giờ, đánh dấu tất cả các ngày trong tuần (hoặc chọn \"Hằng ngày\"), rồi đặt tên báo thức là \"LATOC\"."
+				]],
+				["p", "Khi chuông báo thức reo, hãy mở LATOC từ màn hình chính của điện thoại và vào mục **Hôm nay**. LATOC không thể đặt báo thức trên điện thoại thay bạn. Chỉ có bạn mới làm được điều đó."],
 				["h2", "Câu hỏi"],
-				["p", "Có câu hỏi hoặc vấn đề? Hãy gửi email đến [privacy contact email]."]
+				["p", "Có câu hỏi hoặc vấn đề? Hãy gửi email đến [privacy contact email]."],
+				["h2", "Phần mềm miễn phí và mã nguồn mở"],
+				["p", "Chúng tôi tin rằng công nghệ hỗ trợ việc đào tạo môn đồ của Chúa Giê-xu cần được phổ biến rộng rãi để mọi Hội Thánh và tổ chức mục vụ đều có thể sử dụng."],
+				["p", "LATOC được xây dựng trên nền tảng J-Life Platform, một phần mềm mã nguồn mở miễn phí theo giấy phép GNU General Public License (GPL-2.0-or-later). Các Hội Thánh và tổ chức mục vụ được tự do sử dụng, điều chỉnh và chia sẻ phần mềm này theo các điều khoản của giấy phép."],
+				["p", "Các bài tĩnh nguyện, giáo trình, bản dịch Kinh Thánh, hình minh họa và những tài liệu mục vụ khác vẫn thuộc bản quyền của các tác giả hoặc đơn vị sở hữu tương ứng. Những nội dung này không mặc nhiên nằm trong phạm vi giấy phép mã nguồn mở của phần mềm."],
+				["p", "Nếu bạn là lập trình viên, nhà thiết kế hoặc dịch thuật viên có cùng khải tượng đào tạo môn đồ với chúng tôi, chúng tôi hoan nghênh sự đóng góp của bạn. Hãy truy cập GitHub của dự án để tìm hiểu thêm và cùng tham gia phát triển."],
+				["p", "Chúng ta hãy cùng nhau xây dựng những công cụ giúp nhiều người theo Chúa Giê-xu và đào tạo môn đồ cho Ngài."]
 			]
 		}
 	},

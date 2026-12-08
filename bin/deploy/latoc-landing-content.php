@@ -287,7 +287,7 @@ $en = array(
 	'small_solo'  => 'Read each day at your own pace. Your reflections stay private.',
 	'small_group' => 'For adults. Get an invite link to read together with friends, family or the people you mentor.',
 	'small_code'  => 'Someone invited you? Enter their group invitation code (letters and numbers) to join.',
-	'cta_note'    => 'You can belong to up to three groups, for example one you lead and one with your friends. Sharing a reflection with a group is always your choice, one group at a time.',
+	'cta_note'    => 'You can belong to more than one group. Sharing a reflection with a group is always your choice, one group at a time. Help explains how groups and invitations work.',
 	'closing'     => '*This journey is not about points or prizes. It is about knowing and following Christ.*',
 );
 
@@ -336,7 +336,7 @@ $vi = array(
 	'small_solo'  => 'Đọc mỗi ngày theo nhịp của bạn. Những suy ngẫm của bạn được giữ riêng tư.',
 	'small_group' => 'Dành cho người lớn. Nhận đường dẫn mời để cùng đọc với bạn bè, gia đình hoặc những người bạn đang dìu dắt.',
 	'small_code'  => 'Có người mời bạn? Nhập mã tự mời nhóm của họ (gồm chữ cái và chữ số) để vào nhóm.',
-	'cta_note'    => 'Bạn có thể tham gia tối đa ba nhóm, ví dụ một nhóm bạn hướng dẫn và một nhóm với bạn bè. Việc chia sẻ suy ngẫm với nhóm luôn do bạn chọn, từng nhóm một.',
+	'cta_note'    => 'Bạn có thể tham gia nhiều nhóm. Việc chia sẻ suy ngẫm với nhóm luôn do bạn chọn, từng nhóm một. Trang Trợ giúp giải thích cách tham gia nhóm và mời người khác.',
 	'closing'     => '*Hành trình này không phải để lấy điểm hay giải thưởng. Đây là để biết Đấng Christ và theo Ngài.*',
 );
 

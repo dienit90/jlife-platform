@@ -116,7 +116,7 @@ A few honest sentences are enough. There is no right answer to perform.
 **Button 3:** I have an invitation code -> `/join/`
 *Small text:* Someone invited you? Enter their group invitation code (letters and numbers) to join.
 
-**Note under the buttons:** You can belong to up to three groups, for example one you lead and one with your friends. Sharing a reflection with a group is always your choice, one group at a time.
+**Note under the buttons:** You can belong to more than one group. Sharing a reflection with a group is always your choice, one group at a time. [How groups and invitations work] -> `/how-it-works/`
 
 **Secondary link:** Already joined? Sign in -> `/signin/`
 

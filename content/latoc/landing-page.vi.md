@@ -106,7 +106,7 @@ Vài câu chân thật là đủ. Không cần phải viết cho "đúng".
 **Nút 3:** Tôi có mã tự mời nhóm -> `/join/?lang=vi`
 *Chữ nhỏ:* Có người mời bạn? Nhập mã tự mời nhóm của họ (gồm chữ cái và chữ số) để vào nhóm.
 
-**Ghi chú dưới các nút:** Bạn có thể tham gia tối đa ba nhóm, ví dụ một nhóm bạn hướng dẫn và một nhóm với bạn bè. Việc chia sẻ suy ngẫm với nhóm luôn do bạn chọn, từng nhóm một.
+**Ghi chú dưới các nút:** Bạn có thể tham gia nhiều nhóm. Việc chia sẻ suy ngẫm với nhóm luôn do bạn chọn, từng nhóm một. [Cách tham gia nhóm và mời người khác] -> `/vi/cach-hoat-dong/`
 
 **Liên kết phụ:** Đã tham gia? Đăng nhập -> `/signin/?lang=vi`
 
